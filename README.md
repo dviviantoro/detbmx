@@ -9,7 +9,7 @@ All three devices are battery powered and measure their own battery. The big dis
 
 The two checkpoints are **not labeled**. The first one triggered starts the timer, the other one stops it. You can swap them or run the course in the opposite direction without changing anything.
 
-> **Build guide:** a step-by-step guide with materials, wiring diagrams, flashing instructions and an in-browser simulator lives in [`docs/`](docs/index.html) and is published with GitHub Pages at https://dviviantoro.github.io/bmx-trainer-v2/ (once Pages is enabled for the repository).
+> **Build guide (for people new to electronics):** a simple step-by-step guide in English and Bahasa Indonesia lives in [`docs/`](docs/index.html) and is published with GitHub Pages at https://dviviantoro.github.io/detbmx/ (once Pages is enabled for the repository). It has a try-it simulator, the parts list, wiring diagrams with tick boxes, a one-click **program installer** that works from Chrome or Edge, and how to read the display.
 
 > **Status:** the display driver and digit mapping were tested on the real display (segment order and digit order confirmed). The race logic, ESP-NOW link, battery monitoring, status screens, readiness indicator and checkpoint firmware build successfully, and their logic is ported to the in-browser simulator and checked there (`node tools/sim-test.js`), but the firmware itself has **not yet been tested on hardware**.
 
@@ -251,7 +251,11 @@ Digit 3 is mounted **upside down** on the display, which puts its dot at the top
 
 ## Build and flash
 
-Requires [PlatformIO](https://platformio.org/).
+**Easiest:** open the guide page, go to step 2 *Load program*, plug a board in and press its Install button (Chrome or Edge, no software needed). It writes the ready-made images from [`docs/firmware/`](docs/firmware/).
+
+**Developers:** after changing any firmware, run `tools/build-firmware.sh`. It builds both environments and refreshes `docs/firmware/` (one merged image and one manifest per board), which you then commit. Otherwise the installer on the page keeps flashing the old program.
+
+To build and flash by hand, install [PlatformIO](https://platformio.org/):
 
 ```bash
 # Display unit (ESP32-C3)
@@ -266,7 +270,7 @@ pio device monitor -b 115200 --port <port>
 
 The port on macOS looks like `/dev/cu.usbmodemXXXX`. Do not use `/dev/cu.Bluetooth-Incoming-Port`.
 
-**No USB-serial adapter (CP2102 / CH340)?** You only need one for a board with no USB connector. The ESP32-C3 display unit has native USB, and a normal ESP32 DevKit has a CP2102 or CH340 chip on the board. For a bare ESP32 module, wire an adapter (adapter TXD to RX0 / GPIO 3, RXD to TX0 / GPIO 1, GND to GND, GPIO 0 to GND while flashing). Alternatives and the full steps are in the build guide, step 07.
+**No USB-serial adapter (CP2102 / CH340)?** You only need one for a board with no USB connector. The ESP32-C3 display unit has native USB, and a normal ESP32 DevKit has a CP2102 or CH340 chip on the board. For a bare ESP32 module, wire an adapter (adapter TXD to RX0 / GPIO 3, RXD to TX0 / GPIO 1, GND to GND, GPIO 0 to GND while flashing). The guide page lists this under *For the technical helper* in step 2.
 
 ---
 
