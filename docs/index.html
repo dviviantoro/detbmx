@@ -1,0 +1,904 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wireless Race Timer: build guide</title>
+<meta name="description" content="Step-by-step guide to building a wireless race timer: a big 7-segment display and two ESP32 time-of-flight checkpoints that talk over ESP-NOW. Materials, wiring, firmware, simulator.">
+<script>document.documentElement.classList.add('js');</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800&family=JetBrains+Mono:wght@400;500;600&family=Spline+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<!-- shared SVG defs: LED glow + arrow head -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="3" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#ffb347"/>
+    </marker>
+  </defs>
+</svg>
+
+<div class="shell">
+
+<!-- ================= side rail ================= -->
+<aside class="rail">
+  <a class="brand" href="#top"><span class="mark">00:00</span><span class="t">Race timer<br>build guide</span></a>
+  <nav id="nav" aria-label="Guide sections">
+    <a href="#overview"><span class="n">00</span><span class="t">Overview</span></a>
+    <a href="#materials"><span class="n">01</span><span class="t">Materials</span></a>
+    <a href="#tools"><span class="n">02</span><span class="t">Set up the tools</span></a>
+    <a href="#display-unit"><span class="n">03</span><span class="t">Build the display unit</span></a>
+    <a href="#verify-display"><span class="n">04</span><span class="t">Check the display</span></a>
+    <a href="#battery"><span class="n">05</span><span class="t">Battery monitors</span></a>
+    <a href="#checkpoint"><span class="n">06</span><span class="t">Build a checkpoint</span></a>
+    <a href="#flash"><span class="n">07</span><span class="t">Flash the firmware</span></a>
+    <a href="#integrate"><span class="n">08</span><span class="t">Link the devices</span></a>
+    <a href="#simulate"><span class="n">09</span><span class="t">Simulate</span></a>
+    <a href="#field-test"><span class="n">10</span><span class="t">Field test</span></a>
+    <div class="sep"></div>
+    <a href="#troubleshooting"><span class="n">··</span><span class="t">Troubleshooting</span></a>
+    <a href="#reference"><span class="n">··</span><span class="t">Settings reference</span></a>
+  </nav>
+  <div class="progress">checklist <span id="chk-count">0/0</span><div class="bar"><i id="chk-bar"></i></div></div>
+</aside>
+
+<main id="top">
+
+<!-- ================= hero ================= -->
+<header class="hero">
+  <p class="eyebrow">Build guide · ESP32 · ESP-NOW · VL53L0X</p>
+  <h1>Wireless<br><em>race</em> timer</h1>
+  <p class="lede">Two time-of-flight gates and one big 7-segment display, talking over the air. No cables between them, no router, nothing to pair. This guide takes you from a parts list to a working timer.</p>
+  <div class="led-housing" data-label="live simulation of the real display">
+    <svg class="led" id="hero-display" role="img" aria-label="Simulated four digit seven segment display"></svg>
+  </div>
+  <div class="cta">
+    <a class="btn primary" href="#materials">Start building ↓</a>
+    <a class="btn" href="#simulate">Try the simulator</a>
+    <a class="btn" href="https://github.com/dviviantoro/bmx-trainer-v2">Source code</a>
+  </div>
+</header>
+
+<!-- ================= 00 overview ================= -->
+<section class="step" id="overview" data-nav>
+  <div class="step-head reveal"><div class="num">00</div><div><h2>Overview</h2><p>What you are building and how a race works</p></div></div>
+
+  <p>The system has three devices. The <strong>display unit</strong> shows the time and the health of the system. Two <strong>checkpoints</strong> each watch a beam across the path. When something breaks a beam, the checkpoint broadcasts a message.</p>
+
+  <figure class="fig reveal">
+    <svg class="dg" viewBox="0 0 900 400" role="img" aria-label="Two checkpoints send heartbeat and trigger messages by ESP-NOW to the display unit">
+      <g>
+        <rect class="box" x="30" y="40" width="270" height="130" rx="8"/>
+        <text class="title" x="50" y="72">Checkpoint</text>
+        <text class="sub" x="50" y="94">ESP32 · VL53L0X · 1S Li-ion</text>
+        <text class="sub" x="50" y="116">watches a beam across the path</text>
+        <text class="sub" x="50" y="150" style="fill:#ffb347">unlabeled: it can start or finish</text>
+      </g>
+      <g>
+        <rect class="box" x="30" y="230" width="270" height="130" rx="8"/>
+        <text class="title" x="50" y="262">Checkpoint</text>
+        <text class="sub" x="50" y="284">ESP32 · VL53L0X · 1S Li-ion</text>
+        <text class="sub" x="50" y="306">identical firmware on both</text>
+        <text class="sub" x="50" y="340" style="fill:#ffb347">unlabeled: it can start or finish</text>
+      </g>
+      <g>
+        <rect class="box hl" x="560" y="105" width="310" height="190" rx="8"/>
+        <text class="title" x="582" y="140">Display unit</text>
+        <text class="sub" x="582" y="162">ESP32-C3 · 74HC595 · button · cell</text>
+        <text class="led-t" x="582" y="238">05:00</text>
+        <text class="sub" x="582" y="272">shows time, link status, batteries</text>
+      </g>
+      <path class="arrow" d="M300,105 C430,105 440,175 560,182" stroke="#ffb347" stroke-dasharray="7 6" marker-end="url(#ah)"/>
+      <path class="arrow" d="M300,295 C430,295 440,225 560,218" stroke="#ffb347" stroke-dasharray="7 6" marker-end="url(#ah)"/>
+      <text class="msg" x="322" y="64">heartbeat + battery · every 1 s</text>
+      <text class="msg" x="322" y="80" style="fill:#a1977f">trigger ×3 · when the beam is broken</text>
+      <text class="msg" x="322" y="334">heartbeat + battery · every 1 s</text>
+      <text class="msg" x="322" y="350" style="fill:#a1977f">trigger ×3 · when the beam is broken</text>
+      <text class="note" x="450" y="392" text-anchor="middle">ESP-NOW broadcast · Wi-Fi channel 1 · no router · no pairing</text>
+    </svg>
+    <figcaption>Fig. 0: the whole system. The display unit receives; the checkpoints only transmit.</figcaption>
+  </figure>
+
+  <h3>How a race works</h3>
+  <ol class="flow reveal">
+    <li><b>Power up</b>The display shows link status and battery levels. The ready time appears only once both checkpoints are connected.</li>
+    <li><b>First gate</b>Whichever checkpoint is crossed first starts the timer. It is remembered as the start gate.</li>
+    <li><b>Other gate</b>A crossing of the <em>other</em> checkpoint stops the timer. The result stays on the display.</li>
+    <li><b>Reset</b>A short press of the button gets ready for the next run. A long press changes mode.</li>
+  </ol>
+  <p>Because the checkpoints are not labeled, you can swap them, or run the course in the other direction, without changing anything.</p>
+
+  <h3>What has actually been tested</h3>
+  <p>This guide is honest about what was verified on real hardware and what only builds.</p>
+  <div class="tbl reveal"><table>
+    <thead><tr><th>Part</th><th>Status</th></tr></thead>
+    <tbody>
+      <tr><td>Display wiring, 74HC595 driver, bit-to-segment order, digit order</td><td><span class="tag tested">measured on hardware</span></td></tr>
+      <tr><td>Digit 3 mounted upside down; 0 to 9 glyph shapes</td><td><span class="tag untested">built from the measurements, not yet confirmed on the display</span></td></tr>
+      <tr><td>Button, modes, stopwatch, countdown, status screens</td><td><span class="tag untested">compiles, not yet run on hardware</span></td></tr>
+      <tr><td>Checkpoints, ESP-NOW link, battery monitors</td><td><span class="tag untested">compiles, not yet run on hardware</span></td></tr>
+      <tr><td>In-browser simulator on this page</td><td><span class="tag tested">50 automated checks against the firmware logic</span></td></tr>
+    </tbody>
+  </table></div>
+  <p>Treat the untested parts as a first draft to verify as you build. The checklists in each step tell you what to look for.</p>
+</section>
+
+<!-- ================= 01 materials ================= -->
+<section class="step" id="materials" data-nav>
+  <div class="step-head reveal"><div class="num">01</div><div><h2>Materials</h2><p>One display unit and two identical checkpoints</p></div></div>
+  <div class="tags"><span class="tag time">≈ 15 min to gather</span></div>
+
+  <div class="cards reveal">
+    <div class="card"><div class="qty">× 1</div><h4>Display unit</h4><p>An ESP32-C3, a big 4-digit 7-segment display with a shift-register driver board, a button and a battery.</p></div>
+    <div class="card"><div class="qty">× 2</div><h4>Checkpoint</h4><p>An ESP32, a VL53L0X distance sensor and a battery. Both are built the same way.</p></div>
+  </div>
+
+  <p>Tick items as you collect them. Your progress is saved in this browser.</p>
+
+  <div class="checklist reveal">
+    <div class="grp">Display unit · build one</div>
+    <label class="chk"><input type="checkbox" data-key="m-c3"><span>ESP32-C3 board<small>Tested with a Lolin/Wemos C3 Mini (<code>board = lolin_c3_mini</code>). Another ESP32-C3 board works if you change the board in <code>platformio.ini</code> and re-check the pin numbers.</small></span><span class="q">× 1</span></label>
+    <label class="chk"><input type="checkbox" data-key="m-disp"><span>Large 4-digit 7-segment display with a 74HC595-style driver board<small>The board used here takes three wires: DATA, CLK and LATCH. The digits are big, so the board drives them through its own drivers. A bare 12-pin display with no driver board needs a different circuit.</small></span><span class="q">× 1</span></label>
+    <label class="chk"><input type="checkbox" data-key="m-psu"><span>Power supply for the display board<small>Voltage and current are not specified here. Read the rating printed on your driver board. The ESP32 cannot power it.</small></span><span class="q">× 1</span></label>
+    <label class="chk"><input type="checkbox" data-key="m-btn"><span>Momentary push button<small>Normally open. It connects a GPIO to ground.</small></span><span class="q">× 1</span></label>
+    <label class="chk"><input type="checkbox" data-key="m-cell0"><span>1S Li-ion / LiPo cell (3.7 V) with a charger and protection module<small>A suggestion, not a tested part. It powers the ESP32-C3 and is the battery that the display unit reports.</small></span><span class="q">× 1</span></label>
+    <label class="chk"><input type="checkbox" data-key="m-r0"><span>100 kΩ resistors for the battery divider<small>Optional: a 100 nF capacitor from the ADC pin to ground steadies the reading.</small></span><span class="q">× 2</span></label>
+
+    <div class="grp">Checkpoint · build two</div>
+    <label class="chk"><input type="checkbox" data-key="m-esp"><span>ESP32 dev board (ESP32 DevKit type)<small>Choose one with a USB connector, so you need no USB-serial adapter (see <a href="#no-adapter">step 07</a>). The firmware assumes <code>board = esp32dev</code>, I²C on GPIO 21/22 and battery ADC on GPIO 34. Change them if your board differs.</small></span><span class="q">× 2</span></label>
+    <label class="chk"><input type="checkbox" data-key="m-tof"><span>VL53L0X time-of-flight breakout<small>Reads about 3 cm to 1.2 m. It speaks I²C.</small></span><span class="q">× 2</span></label>
+    <label class="chk"><input type="checkbox" data-key="m-cell1"><span>1S Li-ion / LiPo cell with a charger and protection module<small>A suggestion, not a tested part.</small></span><span class="q">× 2</span></label>
+    <label class="chk"><input type="checkbox" data-key="m-boost"><span>5 V boost module (cell to the board's VIN or USB)<small>A suggestion. Many dev boards need more than a bare cell provides to hold a steady 3.3 V. Power the board and the divider from the same cell.</small></span><span class="q">× 2</span></label>
+    <label class="chk"><input type="checkbox" data-key="m-r1"><span>100 kΩ resistors for the battery divider<small>Two per checkpoint.</small></span><span class="q">× 4</span></label>
+    <label class="chk"><input type="checkbox" data-key="m-refl"><span>A reflective target for each sensor<small>A post with a white card or reflective tape on the opposite side of the path. It gives the sensor a steady baseline to measure.</small></span><span class="q">× 2</span></label>
+
+    <div class="grp">Shared</div>
+    <label class="chk"><input type="checkbox" data-key="m-wire"><span>Jumper wires, perfboard or breadboard, enclosures</span><span class="q">some</span></label>
+    <label class="chk"><input type="checkbox" data-key="m-usb"><span>USB data cable (not charge-only)<small>Many cables only carry power. If your computer never sees the board, swap the cable first.</small></span><span class="q">× 1</span></label>
+    <label class="chk"><input type="checkbox" data-key="m-uart"><span>USB-to-serial adapter (CP2102, CH340 or FT232), 3.3 V logic<small><strong>Only if</strong> a board you use has no USB connector of its own. The ESP32-C3 display unit and a normal ESP32 DevKit do not need one. See <a href="#no-adapter">No USB-serial adapter?</a></small></span><span class="q">optional</span></label>
+    <label class="chk"><input type="checkbox" data-key="m-dmm"><span>Multimeter<small>For checking the divider voltage and calibrating the battery readout.</small></span><span class="q">× 1</span></label>
+  </div>
+
+  <div class="callout warn reveal"><span class="k">About these part choices</span>
+    <p>The ESP32-C3, the display driver board, the ESP32 DevKit and the VL53L0X are what the firmware was written for. The batteries, chargers, boost modules and reflectors are suggestions. Pick what suits you, and check the voltage ratings.</p></div>
+</section>
+
+<!-- ================= 02 tools ================= -->
+<section class="step" id="tools" data-nav>
+  <div class="step-head reveal"><div class="num">02</div><div><h2>Set up the tools</h2><p>PlatformIO, the source code, a first build</p></div></div>
+  <div class="tags"><span class="tag time">≈ 10 min</span><span class="tag tested">builds on macOS</span></div>
+
+  <ol>
+    <li>Install <a href="https://code.visualstudio.com/">Visual Studio Code</a> and its <a href="https://platformio.org/install/ide?install=vscode">PlatformIO IDE</a> extension. Or install the command line only: <code>pip install platformio</code>.</li>
+    <li>Get the source code.</li>
+    <li>Run a first build of each firmware. The first one downloads the ESP32 toolchain, which takes a few minutes.</li>
+  </ol>
+
+<pre class="code"><code>git clone https://github.com/dviviantoro/bmx-trainer-v2.git
+cd bmx-trainer-v2
+
+pio run -e display        # display unit (ESP32-C3)
+pio run -e checkpoint     # checkpoint (ESP32 + VL53L0X)</code></pre>
+
+  <p>Both should end with <code>[SUCCESS]</code>. The project has three environments:</p>
+  <div class="tbl reveal"><table>
+    <thead><tr><th>Environment</th><th>Board</th><th>What it builds</th></tr></thead>
+    <tbody>
+      <tr><td><code>display</code></td><td>ESP32-C3</td><td>The race timer and 7-segment driver</td></tr>
+      <tr><td><code>checkpoint</code></td><td>ESP32 DevKit</td><td>Sensor, heartbeat and trigger sender. Flash the same one to both checkpoints.</td></tr>
+      <tr><td><code>bittest</code></td><td>ESP32-C3</td><td>A one-off wiring check for the display (step 04)</td></tr>
+    </tbody>
+  </table></div>
+  <p>Source layout: <code>src/display</code>, <code>src/checkpoint</code>, <code>src/bittest</code>, plus shared headers in <code>include/</code>: <code>protocol.h</code> (the radio packet) and <code>battery.h</code> (the battery maths).</p>
+</section>
+
+<!-- ================= 03 display unit ================= -->
+<section class="step" id="display-unit" data-nav>
+  <div class="step-head reveal"><div class="num">03</div><div><h2>Build the display unit</h2><p>ESP32-C3, display board, button</p></div></div>
+  <div class="tags"><span class="tag tested">display wiring measured</span><span class="tag untested">button not yet run</span><span class="tag time">≈ 30 min</span></div>
+
+  <p>The display board is driven by three signal wires. The firmware shifts four bytes into it, one per digit, then pulses LATCH to show them.</p>
+
+  <figure class="fig reveal">
+    <svg class="dg" viewBox="0 0 920 500" role="img" aria-label="Wiring of the display unit: ESP32-C3 to display driver board, button, battery divider and power supply">
+      <!-- ESP32-C3 -->
+      <rect class="box" x="40" y="50" width="230" height="420" rx="8"/>
+      <text class="title" x="60" y="82">ESP32-C3</text>
+      <text class="sub" x="60" y="100">lolin_c3_mini</text>
+      <g class="pin r">
+        <text x="256" y="134">GPIO 4 · DATA</text>
+        <text x="256" y="172">GPIO 5 · CLK</text>
+        <text x="256" y="210">GPIO 6 · LATCH</text>
+        <text x="256" y="248">GND</text>
+        <text x="256" y="344">GPIO 0 · battery ADC</text>
+        <text x="256" y="424">GPIO 3 · button</text>
+      </g>
+      <g><circle class="pdot" cx="270" cy="130" r="4"/><circle class="pdot" cx="270" cy="168" r="4"/><circle class="pdot" cx="270" cy="206" r="4"/><circle class="pdot" cx="270" cy="244" r="4"/><circle class="pdot" cx="270" cy="340" r="4"/><circle class="pdot" cx="270" cy="420" r="4"/></g>
+
+      <!-- display board -->
+      <rect class="box hl" x="640" y="50" width="240" height="270" rx="8"/>
+      <text class="title" x="660" y="82">Display driver board</text>
+      <text class="sub" x="660" y="100">74HC595 shift registers</text>
+      <g class="pin l">
+        <text x="656" y="134">DATA</text><text x="656" y="172">CLK</text><text x="656" y="210">LATCH</text><text x="656" y="248">GND</text><text x="656" y="286">V+</text>
+      </g>
+      <g><circle class="pdot" cx="640" cy="130" r="4"/><circle class="pdot" cx="640" cy="168" r="4"/><circle class="pdot" cx="640" cy="206" r="4"/><circle class="pdot" cx="640" cy="244" r="4"/><circle class="pdot" cx="640" cy="282" r="4"/></g>
+
+      <!-- signal wires -->
+      <path class="w w-data" d="M270,130 H640"/>
+      <path class="w w-clk" d="M270,168 H640"/>
+      <path class="w w-latch" d="M270,206 H640"/>
+      <path class="w w-gnd" d="M270,244 H640"/>
+      <text class="note" x="455" y="122" text-anchor="middle">DATA</text>
+      <text class="note" x="455" y="160" text-anchor="middle">CLK</text>
+      <text class="note" x="455" y="198" text-anchor="middle">LATCH</text>
+      <text class="note" x="455" y="236" text-anchor="middle">common ground</text>
+
+      <!-- display power supply -->
+      <rect class="box" x="640" y="370" width="240" height="90" rx="8"/>
+      <text class="title" x="660" y="402">Display power supply</text>
+      <text class="sub" x="660" y="422">voltage: see your board's label</text>
+      <text class="sub" x="660" y="440">ESP32 cannot power it</text>
+      <circle class="pdot" cx="640" cy="392" r="4"/><circle class="pdot" cx="640" cy="440" r="4"/>
+      <path class="w w-pwr" d="M640,392 H600 V282 H640"/>
+      <path class="w w-gnd" d="M640,440 H580 V244"/>
+      <circle class="junc" cx="580" cy="244" r="4.5"/>
+      <text class="note" x="590" y="388" text-anchor="end">+</text>
+      <text class="note" x="572" y="436" text-anchor="end">−</text>
+
+      <!-- battery divider -> GPIO0 -->
+      <path class="w w-adc" d="M270,340 H500"/>
+      <circle class="junc" cx="500" cy="340" r="4.5" style="fill:#6fe3a1"/>
+      <text class="note" x="380" y="332" text-anchor="middle">to ADC</text>
+      <text class="note" x="512" y="270">Battery +</text>
+      <path class="part" d="M500,276 V290"/>
+      <rect class="part" x="490" y="290" width="20" height="34"/>
+      <text class="sub" x="520" y="311">R1 100k</text>
+      <path class="part" d="M500,324 V340"/>
+      <path class="part" d="M500,340 V356"/>
+      <rect class="part" x="490" y="356" width="20" height="34"/>
+      <text class="sub" x="520" y="377">R2 100k</text>
+      <path class="part" d="M500,390 V404"/>
+      <path class="part" d="M488,404 H512 M493,410 H507 M498,416 H502"/>
+
+      <!-- button -->
+      <path class="w w-btn" d="M270,420 H330"/>
+      <circle class="pdot" cx="330" cy="420" r="3.5"/><circle class="pdot" cx="390" cy="420" r="3.5"/>
+      <path class="part" d="M330,420 L384,400"/>
+      <path class="w w-btn" d="M390,420 H430"/>
+      <path class="part" d="M430,420 V436 M418,436 H442 M423,442 H437 M428,448 H432"/>
+      <text class="note" x="360" y="462" text-anchor="middle">push button to GND</text>
+      <text class="note" x="300" y="490">Every ground is common: ESP32, display board, display supply (−), battery (−).</text>
+    </svg>
+    <div class="legend">
+      <span><i style="background:#ffd24a"></i>DATA</span><span><i style="background:#4ac8ff"></i>CLK</span><span><i style="background:#c78bff"></i>LATCH</span>
+      <span><i style="background:#8f8672"></i>ground</span><span><i style="background:#ff5a44"></i>display power</span><span><i style="background:#6fe3a1"></i>battery sense</span><span><i style="background:#ffb347"></i>button</span>
+    </div>
+    <figcaption>Fig. 1: display unit wiring. The battery and its charger are not drawn; the divider hangs off the cell that powers the ESP32.</figcaption>
+  </figure>
+
+  <h3>Pin table</h3>
+  <div class="tbl reveal"><table>
+    <thead><tr><th>ESP32-C3</th><th>Goes to</th><th>Setting in <code>src/display/main.cpp</code></th></tr></thead>
+    <tbody>
+      <tr><td>GPIO 4</td><td>Display board DATA (SDI)</td><td><code>PIN_DATA</code></td></tr>
+      <tr><td>GPIO 5</td><td>Display board CLK (SCK)</td><td><code>PIN_CLK</code></td></tr>
+      <tr><td>GPIO 6</td><td>Display board LATCH (LAT / strobe)</td><td><code>PIN_LATCH</code></td></tr>
+      <tr><td>GND</td><td>Display board GND, display supply −</td><td>n/a</td></tr>
+      <tr><td>GPIO 3</td><td>One side of the push button; the other side to GND</td><td><code>BUTTON_PIN</code></td></tr>
+      <tr><td>GPIO 0</td><td>Middle of the battery divider (step 05)</td><td><code>BATTERY_ADC_PIN</code></td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>Build order</h3>
+  <ol>
+    <li>Wire <strong>DATA, CLK, LATCH and GND</strong> first. Leave the display supply for last.</li>
+    <li>Wire the <strong>button</strong>. There is no resistor, since the firmware turns on the internal pull-up.</li>
+    <li>Connect the <strong>display supply</strong> and check the polarity twice before powering on.</li>
+    <li>Power the ESP32-C3 over USB for now. The battery comes in step 05.</li>
+  </ol>
+
+  <div class="callout danger reveal"><span class="k">Power</span>
+    <p>The display draws far more current than a GPIO or the ESP32's regulator can give. It <strong>must have its own supply</strong>, and that supply's ground <strong>must be tied</strong> to the ESP32's ground. Without the shared ground the signals have no reference and the display shows garbage or nothing.</p></div>
+  <div class="callout note reveal"><span class="k">Pin names differ</span>
+    <p>Driver boards label their pins differently (R / SDI / DS for data, SCK / SHCP for clock, SCLK / STCP / LAT for latch). Match by function, not by name. If your board has an OE pin, tie it to ground to keep the outputs enabled.</p></div>
+</section>
+
+<!-- ================= 04 verify display ================= -->
+<section class="step" id="verify-display" data-nav>
+  <div class="step-head reveal"><div class="num">04</div><div><h2>Check the display</h2><p>Make sure the segments, digits and the colon are where the firmware thinks they are</p></div></div>
+  <div class="tags"><span class="tag tested">procedure used on the real display</span><span class="tag time">≈ 15 min</span></div>
+
+  <p>Driver boards wire their outputs in all sorts of orders. The firmware translates a normal font into the order of <em>your</em> board with a small table. On the display this project was written for, that order was measured, and it is not the usual a-to-g.</p>
+
+  <h3>The bit test</h3>
+  <p>Flash the <code>bittest</code> firmware. It lights one raw bit at a time on all four digits for four seconds each, and prints the bit number.</p>
+<pre class="code"><code>pio run -e bittest -t upload --upload-port &lt;port&gt;
+pio device monitor -b 115200 --port &lt;port&gt;</code></pre>
+  <p>For each bit, note which segment lights. The segments are named like this:</p>
+<pre class="code"><code> aaa
+f   b
+ ggg
+e   c
+ ddd    (dp = the dot)</code></pre>
+
+  <p>On the reference display the result was:</p>
+  <div class="tbl reveal"><table>
+    <thead><tr><th>Hardware bit</th><th>0</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th></tr></thead>
+    <tbody><tr><td>Segment lit</td><td>C</td><td>D</td><td>E</td><td>G</td><td>F</td><td>DP</td><td>A</td><td>B</td></tr></tbody>
+  </table></div>
+
+  <p>The firmware stores the inverse: for each logical segment (a b c d e f g dp), the bit that lights it.</p>
+<pre class="code"><code>// src/display/main.cpp
+//                            a  b  c  d  e  f  g  dp
+const uint8_t HW_BIT[8] = {   6, 7, 0, 1, 2, 4, 3, 5 };</code></pre>
+  <p>If your bit test gives a different order, fill in your own numbers. Each entry is the bit number you saw light that segment.</p>
+
+  <h3>Digit 3 is upside down</h3>
+  <p>On this display, digit 3 is physically mounted rotated by 180°. In the photo its dot sits at the top-left, and together with digit 2's lower dot it forms the colon of <code>MM:SS</code>. The bit test showed digit 3 lighting the opposite segments of the others (top and bottom swapped, left and right crossed over).</p>
+  <p>The firmware compensates with <code>ROTATED_DIGITS_MASK = 0x04</code> (bit 2 means digit 3). It swaps a↔d, b↔e and c↔f for that digit. If your digits are all the right way up, set the mask to <code>0x00</code>.</p>
+  <div class="callout warn reveal"><span class="k">Not yet confirmed</span><p>The 180° rotation is an inference from the bit test, not something confirmed on the display yet. Use the checks below to verify it, and tell the project if it needs another rule.</p></div>
+
+  <h3>Then check real digits</h3>
+  <ol>
+    <li>Flash the <code>display</code> firmware (step 07).</li>
+    <li>At power-up every segment and dot lights for 1.5 s. Check that <strong>all segments of all four digits</strong> and <strong>all four dots</strong> are lit. Digit 2's lower dot and digit 3's top-left dot are the colon.</li>
+    <li>Hold the button for 1.5 s twice to reach <strong>mode P3 (test)</strong>. All four digits show the same number, 0 to 9, one per second.</li>
+  </ol>
+
+  <div class="checklist reveal">
+    <div class="grp">Display checks</div>
+    <label class="chk"><input type="checkbox" data-key="v-lamp"><span>Lamp test lights every segment and dot<small>A segment that never lights is a wiring or board fault, not firmware.</small></span></label>
+    <label class="chk"><input type="checkbox" data-key="v-order"><span>Digit 1 is on the left<small>If the digits run right to left, toggle <code>REVERSE_DIGITS</code>.</small></span></label>
+    <label class="chk"><input type="checkbox" data-key="v-glyph"><span>Digits 1, 2 and 4 show clean 0 to 9<small>A broken shape means a wrong <code>HW_BIT</code> entry.</small></span></label>
+    <label class="chk"><input type="checkbox" data-key="v-d3"><span>Digit 3 also shows clean 0 to 9, the right way up<small>If digit 3 looks flipped, adjust <code>ROTATED_DIGITS_MASK</code>.</small></span></label>
+    <label class="chk"><input type="checkbox" data-key="v-colon"><span>The colon appears as two dots in a countdown (<code>05:00</code>)<small>Digit 2's lower dot and digit 3's top-left dot.</small></span></label>
+  </div>
+</section>
+
+<!-- ================= 05 battery ================= -->
+<section class="step" id="battery" data-nav>
+  <div class="step-head reveal"><div class="num">05</div><div><h2>Battery monitors</h2><p>The same two resistors on every device</p></div></div>
+  <div class="tags"><span class="tag untested">not yet run on hardware</span><span class="tag time">≈ 20 min</span></div>
+
+  <p>Each device measures its own battery with a voltage divider into one ADC pin. A full 1S Li-ion cell is 4.2 V, which is too high for an ESP32 pin, so the divider halves it.</p>
+
+  <figure class="fig reveal">
+    <svg class="dg" viewBox="0 0 560 330" role="img" aria-label="Battery voltage divider: R1 and R2 of 100 kilo-ohm in series with the ADC pin at the midpoint">
+      <text class="note" x="170" y="40">Battery + (4.20 V full)</text>
+      <circle class="pdot" cx="150" cy="36" r="4"/>
+      <path class="part" d="M150,40 V66"/>
+      <rect class="part" x="138" y="66" width="24" height="52"/>
+      <text class="sub" x="176" y="96">R1 100 kΩ</text>
+      <path class="part" d="M150,118 V158"/>
+      <path class="part" d="M150,158 V196"/>
+      <rect class="part" x="138" y="196" width="24" height="52"/>
+      <text class="sub" x="176" y="226">R2 100 kΩ</text>
+      <path class="part" d="M150,248 V288"/>
+      <path class="part" d="M136,288 H164 M142,295 H158 M147,302 H153"/>
+      <circle class="junc" cx="150" cy="158" r="5" style="fill:#6fe3a1"/>
+      <path class="w w-adc" d="M150,158 H400" marker-end="url(#ah)"/>
+      <text class="msg" x="410" y="162" style="fill:#6fe3a1">ADC pin</text>
+      <text class="note" x="190" y="146">2.10 V when full</text>
+      <!-- optional capacitor -->
+      <path class="part dash" d="M300,158 V206"/>
+      <path class="part dash" d="M284,206 H316 M284,216 H316"/>
+      <path class="part dash" d="M300,216 V288"/>
+      <path class="part" d="M286,288 H314 M292,295 H308 M297,302 H303"/>
+      <text class="sub" x="326" y="214">100 nF (optional)</text>
+      <text class="note" x="300" y="322" text-anchor="middle">ground</text>
+    </svg>
+    <figcaption>Fig. 2: the battery divider. Identical on the display unit and both checkpoints.</figcaption>
+  </figure>
+
+  <div class="tbl reveal"><table>
+    <thead><tr><th>Device</th><th>ADC pin</th><th>Setting</th></tr></thead>
+    <tbody>
+      <tr><td>Display unit (ESP32-C3)</td><td>GPIO 0</td><td><code>BATTERY_ADC_PIN 0</code> in <code>src/display/main.cpp</code></td></tr>
+      <tr><td>Checkpoint (ESP32)</td><td>GPIO 34</td><td><code>BATTERY_ADC_PIN 34</code> in <code>src/checkpoint/main.cpp</code></td></tr>
+      <tr><td>Both</td><td>n/a</td><td><code>BATTERY_DIVIDER_RATIO 2.0f</code> = (R1 + R2) / R2</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>What the display will show</h3>
+  <p>The firmware converts the voltage to a percentage with a typical 1S Li-ion discharge curve in <code>include/battery.h</code>, interpolating between these points:</p>
+  <div class="tbl reveal"><table>
+    <thead><tr><th>Battery</th><th>At ADC pin</th><th>Percent</th></tr></thead>
+    <tbody>
+      <tr><td>4.20 V</td><td>2.10 V</td><td>100 % (shown as <code>FU</code>)</td></tr>
+      <tr><td>4.00 V</td><td>2.00 V</td><td>80 %</td></tr>
+      <tr><td>3.80 V</td><td>1.90 V</td><td>40 %</td></tr>
+      <tr><td>3.70 V</td><td>1.85 V</td><td>12 %</td></tr>
+      <tr><td>3.60 V</td><td>1.80 V</td><td>5 %</td></tr>
+      <tr><td>3.30 V or less</td><td>1.65 V</td><td>0 %</td></tr>
+    </tbody>
+  </table></div>
+
+  <div class="callout danger reveal"><span class="k">Check before you connect</span>
+    <p>The pin must never see more than 3.3 V. With a 100k + 100k divider and a single cell it peaks at 2.1 V. A 2S pack (8.4 V) would give 4.2 V and damage the pin. For anything but one cell, change the resistors and <code>BATTERY_DIVIDER_RATIO</code>, and measure with a multimeter first.</p></div>
+
+  <ul>
+    <li><strong>ADC1 pins only.</strong> The ESP32 checkpoint uses GPIO 34, an ADC1 pin. ADC2 pins stop working while Wi-Fi or ESP-NOW is on.</li>
+    <li><strong>The display unit reports the cell that powers the ESP32-C3.</strong> If the big display runs from a different, higher-voltage pack, that pack is not measured.</li>
+    <li><strong>No battery attached means about 0 %.</strong> Until the divider is wired, expect the battery pages to read 0 %.</li>
+  </ul>
+
+  <h3>Calibrating</h3>
+  <p>The checkpoint prints its reading each second, and the display shows the percentage. Measure the cell with a multimeter and compare:</p>
+<pre class="code"><code>status battery=3987 mV (78%)      <span class="c"># what the checkpoint thinks</span>
+<span class="c"># multimeter says 4.05 V?  new ratio = old ratio x 4050 / 3987</span>
+#define BATTERY_DIVIDER_RATIO  2.03f</code></pre>
+
+  <div class="checklist reveal">
+    <div class="grp">Battery checks</div>
+    <label class="chk"><input type="checkbox" data-key="b-volt"><span>Voltage at the ADC pin is about half the cell voltage<small>Measure with the divider connected, before powering the ESP32 from it.</small></span></label>
+    <label class="chk"><input type="checkbox" data-key="b-cal"><span>The printed millivolts match the multimeter within about 50 mV</span></label>
+    <label class="chk"><input type="checkbox" data-key="b-page"><span>Each battery page on the display looks plausible<small><code>b0</code> is the display unit, <code>b1</code> and <code>b2</code> the checkpoints.</small></span></label>
+  </div>
+</section>
+
+<!-- ================= 06 checkpoint ================= -->
+<section class="step" id="checkpoint" data-nav>
+  <div class="step-head reveal"><div class="num">06</div><div><h2>Build a checkpoint</h2><p>Do this twice, identically</p></div></div>
+  <div class="tags"><span class="tag untested">not yet run on hardware</span><span class="tag time">≈ 30 min each</span></div>
+
+  <p>A checkpoint is an ESP32 and a VL53L0X. The sensor measures the distance to a surface across the path. When a rider or runner breaks the beam, the distance drops suddenly and the checkpoint sends a trigger.</p>
+
+  <figure class="fig reveal">
+    <svg class="dg" viewBox="0 0 920 470" role="img" aria-label="Checkpoint wiring: ESP32 to VL53L0X over I2C, plus battery divider">
+      <rect class="box" x="40" y="50" width="230" height="380" rx="8"/>
+      <text class="title" x="60" y="82">ESP32 DevKit</text>
+      <text class="sub" x="60" y="100">board = esp32dev</text>
+      <g class="pin r">
+        <text x="256" y="134">3V3</text>
+        <text x="256" y="172">GND</text>
+        <text x="256" y="210">GPIO 21 · SDA</text>
+        <text x="256" y="248">GPIO 22 · SCL</text>
+        <text x="256" y="344">GPIO 34 · battery ADC</text>
+      </g>
+      <g><circle class="pdot" cx="270" cy="130" r="4"/><circle class="pdot" cx="270" cy="168" r="4"/><circle class="pdot" cx="270" cy="206" r="4"/><circle class="pdot" cx="270" cy="244" r="4"/><circle class="pdot" cx="270" cy="340" r="4"/></g>
+
+      <rect class="box hl" x="640" y="50" width="240" height="230" rx="8"/>
+      <text class="title" x="660" y="82">VL53L0X</text>
+      <text class="sub" x="660" y="100">time-of-flight breakout</text>
+      <g class="pin l"><text x="656" y="134">VIN</text><text x="656" y="172">GND</text><text x="656" y="210">SDA</text><text x="656" y="248">SCL</text></g>
+      <g><circle class="pdot" cx="640" cy="130" r="4"/><circle class="pdot" cx="640" cy="168" r="4"/><circle class="pdot" cx="640" cy="206" r="4"/><circle class="pdot" cx="640" cy="244" r="4"/></g>
+      <path class="w w-pwr" d="M270,130 H640"/>
+      <path class="w w-gnd" d="M270,168 H640"/>
+      <path class="w w-sda" d="M270,206 H640"/>
+      <path class="w w-scl" d="M270,244 H640"/>
+      <text class="note" x="455" y="122" text-anchor="middle">3.3 V</text>
+      <text class="note" x="455" y="198" text-anchor="middle">SDA</text>
+      <text class="note" x="455" y="236" text-anchor="middle">SCL</text>
+      <text class="note" x="640" y="302">XSHUT / GPIO1: leave unconnected</text>
+
+      <path class="w w-adc" d="M270,340 H500"/>
+      <circle class="junc" cx="500" cy="340" r="4.5" style="fill:#6fe3a1"/>
+      <text class="note" x="380" y="332" text-anchor="middle">to ADC</text>
+      <text class="note" x="512" y="276">Battery +</text>
+      <path class="part" d="M500,282 V296"/>
+      <rect class="part" x="490" y="296" width="20" height="30"/>
+      <text class="sub" x="520" y="316">R1 100k</text>
+      <path class="part" d="M500,326 V340"/>
+      <path class="part" d="M500,340 V356"/>
+      <rect class="part" x="490" y="356" width="20" height="30"/>
+      <text class="sub" x="520" y="376">R2 100k</text>
+      <path class="part" d="M500,386 V402"/>
+      <path class="part" d="M488,402 H512 M493,408 H507 M498,414 H502"/>
+
+      <rect class="box" x="640" y="350" width="240" height="80" rx="8"/>
+      <text class="title" x="660" y="380">Power</text>
+      <text class="sub" x="660" y="400">1S cell → 5 V boost → USB / VIN</text>
+      <text class="sub" x="660" y="416">the same cell feeds the divider</text>
+    </svg>
+    <div class="legend">
+      <span><i style="background:#ff5a44"></i>3.3 V</span><span><i style="background:#8f8672"></i>ground</span><span><i style="background:#ffd24a"></i>SDA</span><span><i style="background:#4ac8ff"></i>SCL</span><span><i style="background:#6fe3a1"></i>battery sense</span>
+    </div>
+    <figcaption>Fig. 3: checkpoint wiring. The battery divider is the same as Fig. 2.</figcaption>
+  </figure>
+
+  <div class="tbl reveal"><table>
+    <thead><tr><th>ESP32</th><th>VL53L0X</th><th>Setting in <code>src/checkpoint/main.cpp</code></th></tr></thead>
+    <tbody>
+      <tr><td>3V3</td><td>VIN</td><td>n/a</td></tr>
+      <tr><td>GND</td><td>GND</td><td>n/a</td></tr>
+      <tr><td>GPIO 21</td><td>SDA</td><td><code>SDA_PIN</code></td></tr>
+      <tr><td>GPIO 22</td><td>SCL</td><td><code>SCL_PIN</code></td></tr>
+      <tr><td>GPIO 34</td><td>Divider midpoint</td><td><code>BATTERY_ADC_PIN</code></td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>Placing a checkpoint</h3>
+  <ul>
+    <li>Mount the sensor facing across the path, at the height of whatever should break the beam.</li>
+    <li>Put a flat or reflective target on the opposite side, within about 1 m. The target gives the sensor a steady baseline.</li>
+    <li><strong>Keep the path clear when you switch it on.</strong> For about a second after boot the checkpoint measures its baseline distance. Something standing in the beam at that moment becomes the "normal" distance.</li>
+    <li>A crossing is a change of more than 150 mm for two readings in a row. After a trigger the checkpoint waits for the beam to clear and 500 ms to pass before it can fire again.</li>
+  </ul>
+  <div class="callout note reveal"><span class="k">Both checkpoints are identical</span>
+    <p>There is no "start" or "finish" setting. Flash the same firmware to both and place them at the two ends of the course. The display decides which one started the run.</p></div>
+
+  <div class="checklist reveal">
+    <div class="grp">Checkpoint checks (each one)</div>
+    <label class="chk"><input type="checkbox" data-key="c-i2c"><span>It prints a baseline distance at boot<small>If it prints <code>VL53L0X not found</code>, recheck SDA, SCL, power and ground.</small></span></label>
+    <label class="chk"><input type="checkbox" data-key="c-trig"><span>Waving a hand through the beam prints <code>TRIGGER</code></span></label>
+    <label class="chk"><input type="checkbox" data-key="c-idle"><span>It stays quiet when nothing moves</span></label>
+  </div>
+</section>
+
+<!-- ================= 07 flash ================= -->
+<section class="step" id="flash" data-nav>
+  <div class="step-head reveal"><div class="num">07</div><div><h2>Flash the firmware</h2><p>Display first, then each checkpoint</p></div></div>
+  <div class="tags"><span class="tag tested">display upload procedure used</span><span class="tag time">≈ 10 min</span></div>
+
+  <h3>1. Find the serial port</h3>
+  <p>Plug one board in at a time with a data cable.</p>
+<pre class="code"><code>pio device list</code></pre>
+  <div class="tbl reveal"><table>
+    <thead><tr><th>System</th><th>Looks like</th></tr></thead>
+    <tbody>
+      <tr><td>macOS</td><td><code>/dev/cu.usbmodemXXXX</code> (ESP32-C3), <code>/dev/cu.usbserial-XXXX</code> (many ESP32 DevKits)</td></tr>
+      <tr><td>Linux</td><td><code>/dev/ttyACM0</code>, <code>/dev/ttyUSB0</code></td></tr>
+      <tr><td>Windows</td><td><code>COM5</code>, <code>COM6</code></td></tr>
+    </tbody>
+  </table></div>
+  <div class="callout warn reveal"><span class="k">macOS: wrong port</span>
+    <p>If PlatformIO picks <code>/dev/cu.Bluetooth-Incoming-Port</code>, the upload fails with "Failed to connect: No serial data received". That is the Mac's own Bluetooth, not your board. Always pass <code>--upload-port</code> yourself.</p></div>
+
+  <h3>2. Flash the display unit</h3>
+<pre class="code"><code>pio run -e display -t upload --upload-port &lt;port&gt;</code></pre>
+  <p>The ESP32-C3 uses its built-in USB. The port may vanish and come back after the upload while the board restarts. Wait a few seconds before opening the monitor.</p>
+
+  <h3>3. Flash both checkpoints</h3>
+  <p>The same firmware goes to both. Flash them one at a time.</p>
+<pre class="code"><code>pio run -e checkpoint -t upload --upload-port &lt;port&gt;</code></pre>
+
+  <h3>4. Check the serial output</h3>
+<pre class="code"><code>pio device monitor -b 115200 --port &lt;port&gt;</code></pre>
+  <p>You should see lines like these. The MAC addresses will differ.</p>
+<pre class="code"><code><span class="c"># display unit</span>
+ESP-NOW ready
+Display MAC: 7C:DF:A1:00:42:18
+reset -> ready
+new checkpoint 1: 24:6F:28:B1:3C:9E
+new checkpoint 2: 24:6F:28:A4:71:5C
+
+<span class="c"># checkpoint</span>
+MAC: 24:6F:28:B1:3C:9E
+Calibrating baseline, keep the path clear...
+Baseline = 903 mm
+status battery=4012 mV (81%)</code></pre>
+
+  <div class="callout note reveal"><span class="k">Upload won't start</span>
+    <p><strong>ESP32-C3:</strong> hold <strong>BOOT</strong> (GPIO 9), tap <strong>RESET</strong>, release BOOT, then upload again. <strong>ESP32 DevKit:</strong> if the log sits on "Connecting......", hold the <strong>BOOT</strong> button until it starts writing. Still nothing? Try another USB cable, then another port.</p></div>
+  <h3 id="no-adapter">No USB-serial adapter (CP2102, CH340…)?</h3>
+  <p>Most builds never need one. An adapter is only for a board that has <strong>no USB connector of its own</strong>. Check which case you are in:</p>
+  <div class="tbl reveal"><table>
+    <thead><tr><th>Your board</th><th>Adapter needed?</th></tr></thead>
+    <tbody>
+      <tr><td>ESP32-C3 board (the display unit)</td><td><strong>No.</strong> It has native USB. Plug the cable in and upload.</td></tr>
+      <tr><td>ESP32 DevKit with a micro-USB or USB-C port</td><td><strong>No.</strong> A CP2102 or CH340 chip is already on the board.</td></tr>
+      <tr><td>A bare ESP32 module, or a board with only a row of pins marked TX, RX, GND, 3V3, IO0, EN</td><td><strong>Yes.</strong> Use one of the options below.</td></tr>
+    </tbody>
+  </table></div>
+  <p>If you have no adapter, take the easiest option that applies:</p>
+  <ol>
+    <li><strong>Use a board with USB on it.</strong> For the checkpoints, get an ESP32 DevKit with a USB port instead of a bare module. This is the simplest fix, and what this guide assumes.</li>
+    <li><strong>Use an ESP32-C3 board for the checkpoints too.</strong> It needs no adapter, and the checkpoint code builds for it. The C3 has no GPIO 22 or 34, so you must change the board and pins. In <code>platformio.ini</code> set <code>board = lolin_c3_mini</code> under <code>[env:checkpoint]</code>. In <code>src/checkpoint/main.cpp</code> set <code>SDA_PIN</code>, <code>SCL_PIN</code> and <code>BATTERY_ADC_PIN</code>, for example 6, 7 and 0 (ADC1 pins on the C3 are GPIO 0 to 4; avoid GPIO 2, 8 and 9). This combination has not been run on hardware.</li>
+    <li><strong>Borrow any 3.3 V USB-to-serial adapter.</strong> CP2102, CP2104, CH340, FT232 and PL2303 all work the same way. Wire it as below.</li>
+  </ol>
+  <div class="callout note reveal"><span class="k">Driver</span>
+    <p>If an adapter or DevKit never appears as a serial port, install the driver for its chip (CP210x or CH34x) from the chip maker. Check the cable first: it must carry data.</p></div>
+
+  <h3>Flashing a bare ESP32 through an adapter</h3>
+  <p>These steps are standard esptool practice. They have not been tried on this project's hardware.</p>
+  <div class="tbl reveal"><table>
+    <thead><tr><th>Adapter</th><th>Bare ESP32</th><th>Note</th></tr></thead>
+    <tbody>
+      <tr><td>GND</td><td>GND</td><td>Always</td></tr>
+      <tr><td>TXD</td><td>RX0 (GPIO 3)</td><td>Crossed over</td></tr>
+      <tr><td>RXD</td><td>TX0 (GPIO 1)</td><td>Crossed over</td></tr>
+      <tr><td>3V3</td><td>3V3</td><td>Only for a quick test, see the power warning</td></tr>
+      <tr><td>n/a</td><td>GPIO 0 to GND</td><td>A jumper, only while flashing</td></tr>
+    </tbody>
+  </table></div>
+  <ol>
+    <li>If the adapter has a voltage jumper, set it to <strong>3.3 V</strong>. Never connect an adapter's 5 V pin to the ESP32's 3V3 pin.</li>
+    <li>Connect GPIO 0 to GND, then reset the ESP32 (tap EN to GND, or power it off and on). It now waits for firmware.</li>
+    <li>Upload: <code>pio run -e checkpoint -t upload --upload-port &lt;adapter port&gt;</code>. If the log stays on "Connecting......", reset again while GPIO 0 is still grounded.</li>
+    <li>When it says "Hard resetting", <strong>remove the GPIO 0 jumper</strong> and reset by hand. A bare adapter cannot do this unless you wired DTR and RTS to EN and GPIO 0. With GPIO 0 left grounded the board boots into download mode again and your firmware never runs.</li>
+    <li>Leave TX and RX connected and run <code>pio device monitor -b 115200 --port &lt;adapter port&gt;</code>. The checkpoint prints on UART0, so the adapter is also your serial monitor.</li>
+  </ol>
+  <div class="callout warn reveal"><span class="k">Power it separately</span>
+    <p>An adapter's 3V3 pin often cannot supply the ESP32's current peaks while Wi-Fi is on. The symptoms are reboot loops, <code>Brownout detector was triggered</code>, or an upload that stops partway. Power the module from its own 3.3 V supply and connect only GND, TXD and RXD to the adapter.</p></div>
+  <ul>
+    <li><strong>Flaky upload?</strong> Add <code>upload_speed = 115200</code> to <code>[env:checkpoint]</code>.</li>
+    <li><strong>Bare ESP32-C3 module:</strong> download mode is GPIO 9 held low during reset, and UART0 is GPIO 21 (TX) and GPIO 20 (RX). The board profile sends <code>Serial</code> to USB, so for UART-only use add <code>build_flags = -DARDUINO_USB_CDC_ON_BOOT=0</code>.</li>
+    <li><strong>Arduino Uno or Nano as a bridge:</strong> not covered. Its serial pins are 5 V and the ESP32 is not 5 V tolerant, so it needs level shifting.</li>
+  </ul>
+
+  <p>Using a different checkpoint board? Change <code>board =</code> in the <code>[env:checkpoint]</code> section of <code>platformio.ini</code>, and the pin numbers at the top of <code>src/checkpoint/main.cpp</code>.</p>
+</section>
+
+<!-- ================= 08 integrate ================= -->
+<section class="step" id="integrate" data-nav>
+  <div class="step-head reveal"><div class="num">08</div><div><h2>Link the devices</h2><p>How the three devices find and trust each other</p></div></div>
+  <div class="tags"><span class="tag untested">not yet run on hardware</span><span class="tag time">≈ 15 min</span></div>
+
+  <p>The devices use <strong>ESP-NOW</strong>, Espressif's connectionless radio protocol. Checkpoints <strong>broadcast</strong>, so no MAC addresses are configured anywhere. The display learns the checkpoints' addresses by listening.</p>
+
+  <h3>The two message types</h3>
+  <div class="tbl reveal"><table>
+    <thead><tr><th>Packet</th><th>When</th><th>What the display does</th></tr></thead>
+    <tbody>
+      <tr><td><code>status</code></td><td>Every 1 s from each checkpoint</td><td>Marks that checkpoint connected and updates its battery level</td></tr>
+      <tr><td><code>trigger</code></td><td>When the beam is broken. Sent 3 times.</td><td>Starts or stops the timer. The three copies share one sequence number and count once.</td></tr>
+    </tbody>
+  </table></div>
+  <p>Broadcast has no acknowledgement. Sending each trigger three times makes it very unlikely that all copies are lost.</p>
+
+  <figure class="fig reveal">
+    <svg class="dg" viewBox="0 0 900 470" role="img" aria-label="Sequence of messages in one run: heartbeats, start trigger, ignored repeat, finish trigger">
+      <g>
+        <rect class="box" x="70" y="14" width="160" height="34" rx="5"/><text class="title" x="150" y="36" text-anchor="middle" style="font-size:13px">Checkpoint X</text>
+        <rect class="box hl" x="370" y="14" width="160" height="34" rx="5"/><text class="title" x="450" y="36" text-anchor="middle" style="font-size:13px">Display</text>
+        <rect class="box" x="670" y="14" width="160" height="34" rx="5"/><text class="title" x="750" y="36" text-anchor="middle" style="font-size:13px">Checkpoint Y</text>
+      </g>
+      <path class="life" d="M150,48 V452"/><path class="life" d="M450,48 V452"/><path class="life" d="M750,48 V452"/>
+
+      <path class="arrow" d="M150,100 H446" stroke="#6fe3a1" marker-end="url(#ah)"/>
+      <text class="msg" x="300" y="92" text-anchor="middle">heartbeat · battery 4.20 V</text>
+      <path class="arrow" d="M750,130 H454" stroke="#6fe3a1" marker-end="url(#ah)"/>
+      <text class="msg" x="600" y="122" text-anchor="middle">heartbeat · battery 3.80 V</text>
+      <rect x="290" y="148" width="320" height="26" rx="4" fill="#1a140f" stroke="#3a3229"/>
+      <text class="msgbox" x="450" y="165" text-anchor="middle">both linked → "1o2o", then the ready screen</text>
+
+      <path class="arrow" d="M150,214 H446" stroke="#ffb347" marker-end="url(#ah)"/>
+      <text class="msg" x="300" y="206" text-anchor="middle">trigger seq 7 (sent ×3)</text>
+      <rect x="290" y="228" width="320" height="26" rx="4" fill="#1a140f" stroke="#ff5a2c"/>
+      <text class="msgbox" x="450" y="245" text-anchor="middle" style="fill:#ff8a66">START · X is the start gate · timer runs</text>
+
+      <path class="arrow" d="M150,298 H446" stroke="#ffb347" marker-end="url(#ah)"/>
+      <text class="msg" x="300" y="290" text-anchor="middle">trigger seq 8</text>
+      <rect x="290" y="312" width="320" height="26" rx="4" fill="#1a140f" stroke="#3a3229"/>
+      <text class="msgbox" x="450" y="329" text-anchor="middle">ignored · same checkpoint as the start</text>
+
+      <path class="arrow" d="M750,382 H454" stroke="#ffb347" marker-end="url(#ah)"/>
+      <text class="msg" x="600" y="374" text-anchor="middle">trigger seq 3 (sent ×3)</text>
+      <rect x="290" y="396" width="320" height="26" rx="4" fill="#1a140f" stroke="#ff5a2c"/>
+      <text class="msgbox" x="450" y="413" text-anchor="middle" style="fill:#ff8a66">FINISH · time frozen on the display</text>
+    </svg>
+    <figcaption>Fig. 4: one run, with X and Y being whichever checkpoints are crossed first and second.</figcaption>
+  </figure>
+
+  <h3>Rules the display applies</h3>
+  <div class="tbl reveal"><table>
+    <thead><tr><th>State</th><th>Event</th><th>Result</th></tr></thead>
+    <tbody>
+      <tr><td>Ready</td><td>Trigger from either checkpoint</td><td>Timer starts. That checkpoint is the start gate.</td></tr>
+      <tr><td>Running</td><td>Trigger from the other checkpoint, more than 200 ms after the start</td><td>Timer stops, the time stays on screen</td></tr>
+      <tr><td>Running</td><td>Trigger from the start gate again, or a finish within 200 ms</td><td>Ignored</td></tr>
+      <tr><td>Any</td><td>Short button press</td><td>Back to ready</td></tr>
+      <tr><td>Any</td><td>Button held 1.5 s</td><td>Next mode (and back to ready)</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>Bringing the system up</h3>
+  <ol>
+    <li>Power the <strong>display unit</strong> first. After the lamp test it cycles between the link screen <code>1-2-</code> (both links down) and its own battery page.</li>
+    <li>Power <strong>checkpoint one</strong>, wait a couple of seconds. The link screen changes to <code>1o2-</code>.</li>
+    <li>Power <strong>checkpoint two</strong>. It changes to <code>1o2o</code>, and the ready time (<code>00.00</code>) joins the cycle.</li>
+  </ol>
+  <div class="callout note reveal"><span class="k">Which is "1" and which is "2"?</span>
+    <p>Checkpoint numbers on the display are only a label for <em>the order the display first heard them</em>. They have nothing to do with start and finish. If you reboot the display, the numbering can swap.</p></div>
+  <div class="callout warn reveal"><span class="k">Things that break the link</span>
+    <p>All three devices must use the same Wi-Fi channel (<code>ESPNOW_CHANNEL</code> in <code>include/protocol.h</code>, default 1). The link also needs a clear radio path. A checkpoint counts as disconnected after 3.5 s of silence. Packets are not encrypted: any ESP-NOW device on channel 1 with the right packet layout could trigger the display.</p></div>
+
+  <div class="checklist reveal">
+    <div class="grp">Link checks</div>
+    <label class="chk"><input type="checkbox" data-key="i-link1"><span>The link screen shows <code>1o2-</code> after checkpoint one is powered</span></label>
+    <label class="chk"><input type="checkbox" data-key="i-link2"><span>It shows <code>1o2o</code> after both are on, and the ready time appears</span></label>
+    <label class="chk"><input type="checkbox" data-key="i-drop"><span>Switching a checkpoint off turns its <code>o</code> into <code>-</code> within about 4 s</span></label>
+  </div>
+</section>
+
+<!-- ================= 09 simulate ================= -->
+<section class="step" id="simulate" data-nav>
+  <div class="step-head reveal"><div class="num">09</div><div><h2>Simulate</h2><p>Try the whole system before you wire anything</p></div></div>
+  <div class="tags"><span class="tag tested">logic checked by 50 automated tests</span></div>
+
+  <p>This is the real display firmware's state machine, ported to JavaScript and driven by a virtual clock. It shows the same screens, applies the same rules, and sends the same bytes to the shift registers as the board would.</p>
+
+  <noscript><div class="callout warn"><span class="k">JavaScript needed</span><p>The simulator needs JavaScript. The rest of the guide works without it.</p></div></noscript>
+
+  <div class="sim" id="sim">
+    <div class="led-housing" data-label="simulated display unit">
+      <svg class="led" id="sim-display" role="img" aria-label="Simulated four digit seven segment display"></svg>
+    </div>
+    <div class="hwbytes" id="sim-hw"><span>shifted out →</span></div>
+    <div class="readout">
+      <div><span>State</span><b id="r-state">boot</b></div>
+      <div><span>Mode</span><b id="r-mode">P1 Stopwatch</b></div>
+      <div><span>Start gate</span><b id="r-gate">none</b></div>
+      <div><span>Links</span><b id="r-link">1 ✗ 2 ✗</b></div>
+      <div><span>Elapsed</span><b id="r-time">00:00.00</b></div>
+    </div>
+
+    <div class="sim-grid">
+      <fieldset class="ctl" id="ctl-display"><legend>Display unit</legend>
+        <div class="row"><label>Battery <b id="own-label"></b></label><input type="range" id="own-mv" min="3300" max="4200" step="10" value="3900" aria-label="Display unit battery voltage"></div>
+        <div class="row"><button class="btn" id="btn-short" type="button">Short press</button><button class="btn" id="btn-long" type="button">Hold 1.5 s</button></div>
+        <div class="row"><button class="btn" id="btn-reboot" type="button">Reboot display</button></div>
+      </fieldset>
+      <fieldset class="ctl" data-cp="0"><legend>Checkpoint A</legend>
+        <label class="pwr"><input class="sw" type="checkbox" checked data-role="power" aria-label="Checkpoint A power"> power</label>
+        <div class="row"><label>Battery <b data-role="label"></b></label><input type="range" data-role="mv" min="3300" max="4200" step="10" value="4200" aria-label="Checkpoint A battery voltage"></div>
+        <div class="row"><button class="btn hot" data-role="cross" type="button">Cross the beam <kbd>a</kbd></button></div>
+      </fieldset>
+      <fieldset class="ctl" data-cp="1"><legend>Checkpoint B</legend>
+        <label class="pwr"><input class="sw" type="checkbox" checked data-role="power" aria-label="Checkpoint B power"> power</label>
+        <div class="row"><label>Battery <b data-role="label"></b></label><input type="range" data-role="mv" min="3300" max="4200" step="10" value="3800" aria-label="Checkpoint B battery voltage"></div>
+        <div class="row"><button class="btn hot" data-role="cross" type="button">Cross the beam <kbd>b</kbd></button></div>
+      </fieldset>
+      <fieldset class="ctl" id="ctl-world"><legend>World</legend>
+        <div class="row"><label>Speed <b></b></label>
+          <select id="sim-speed" aria-label="Simulation speed"><option value="1">×1 real time</option><option value="5">×5</option><option value="20">×20</option></select></div>
+        <div class="row"><label>Radio packet loss <b id="loss-label">0 %</b></label><input type="range" id="sim-loss" min="0" max="90" step="5" value="0" aria-label="Packet loss percent"></div>
+        <div class="row"><button class="btn" id="btn-race" type="button">Run a 4.2 s race</button></div>
+      </fieldset>
+    </div>
+
+    <div class="serial" id="sim-log" aria-live="off"><div class="head">serial monitor</div></div>
+    <p class="keys">Keyboard: <kbd>a</kbd> cross A · <kbd>b</kbd> cross B · <kbd>r</kbd> reset · <kbd>m</kbd> next mode. These are the same letters the real display understands on its serial port.</p>
+  </div>
+
+  <h3>Things to try</h3>
+  <ul>
+    <li><strong>Watch the status cycle.</strong> With both checkpoints on, it cycles link, display battery, checkpoint batteries and the ready time. Switch B off: after 3.5 s its <code>o</code> becomes <code>-</code> and the ready time disappears.</li>
+    <li><strong>Start a race</strong> by crossing A, then cross A again: nothing happens, because the start gate cannot stop its own race. Cross B and it stops.</li>
+    <li><strong>Drag a battery below 15 %</strong> and wait for its page. It blinks.</li>
+    <li><strong>Raise packet loss to 60 %.</strong> Heartbeats go missing and links flap, but a trigger still usually gets through, because it is sent three times.</li>
+    <li><strong>Change the mode</strong> with <em>Hold 1.5 s</em>. Mode P2 is a 5 minute countdown. Set the speed to ×20 to see it finish and blink.</li>
+    <li><strong>Reboot the display</strong> after switching the checkpoints on in the other order. The numbering <code>1</code> and <code>2</code> follows the order they are heard.</li>
+  </ul>
+
+  <h3>Simulating on the real display</h3>
+  <p>You can test the real display without checkpoints. Open its serial monitor at 115200 and type:</p>
+  <div class="tbl reveal"><table>
+    <thead><tr><th>Key</th><th>Effect</th></tr></thead>
+    <tbody>
+      <tr><td><code>a</code></td><td>Simulates a trigger from a fake checkpoint A</td></tr>
+      <tr><td><code>b</code></td><td>Simulates a trigger from a fake checkpoint B</td></tr>
+      <tr><td><code>r</code></td><td>Reset</td></tr>
+      <tr><td><code>m</code></td><td>Next mode</td></tr>
+    </tbody>
+  </table></div>
+  <p>Typing <code>a</code> then <code>b</code> starts and stops the stopwatch. Typing <code>a</code> twice only starts it. Fake checkpoints send no heartbeat, so they show as disconnected on the status screens after 3.5 s.</p>
+
+  <div class="callout note reveal"><span class="k">What this simulator does not model</span>
+    <p>It does not model radio range or interference, the VL53L0X's real measurements, or the timing jitter of the real devices. It was written by hand from <code>src/display/main.cpp</code>, so it will not follow the firmware if you change it.</p></div>
+</section>
+
+<!-- ================= 10 field test ================= -->
+<section class="step" id="field-test" data-nav>
+  <div class="step-head reveal"><div class="num">10</div><div><h2>Field test</h2><p>The full system, outdoors, with real crossings</p></div></div>
+  <div class="tags"><span class="tag untested">not yet run on hardware</span><span class="tag time">≈ 30 min</span></div>
+
+  <div class="checklist reveal">
+    <div class="grp">Before you leave the bench</div>
+    <label class="chk"><input type="checkbox" data-key="f-all"><span>All checks in steps 04, 05, 06 and 08 are ticked</span></label>
+    <label class="chk"><input type="checkbox" data-key="f-batt"><span>All three batteries are charged<small>The display shows <code>b0</code>, <code>b1</code>, <code>b2</code>.</small></span></label>
+    <div class="grp">On site</div>
+    <label class="chk"><input type="checkbox" data-key="f-place"><span>Checkpoints placed at both ends, sensors aimed at their targets</span></label>
+    <label class="chk"><input type="checkbox" data-key="f-clear"><span>Path is clear <em>as each checkpoint is switched on</em></span></label>
+    <label class="chk"><input type="checkbox" data-key="f-link"><span>Display shows <code>1o2o</code> and the ready time</span></label>
+    <label class="chk"><input type="checkbox" data-key="f-run"><span>Cross one gate, then the other: time starts and stops</span></label>
+    <label class="chk"><input type="checkbox" data-key="f-swap"><span>Run it in the opposite direction: it still works</span></label>
+    <label class="chk"><input type="checkbox" data-key="f-reset"><span>Short press resets; long press cycles P1 / P2 / P3</span></label>
+    <label class="chk"><input type="checkbox" data-key="f-range"><span>Walk the display to the edge of radio range: the link dashes appear, and come back when you return</span></label>
+    <label class="chk"><input type="checkbox" data-key="f-false"><span>No false triggers in 5 minutes of wind, shade changes and bystanders</span></label>
+  </div>
+
+  <h3>Tuning</h3>
+  <ul>
+    <li><strong>False triggers:</strong> raise <code>TRIGGER_DELTA_MM</code> or <code>CONFIRM_SAMPLES</code> in the checkpoint firmware, and aim at a steadier target.</li>
+    <li><strong>Missed fast crossings:</strong> lower <code>TIMING_BUDGET_US</code> for a faster, noisier sensor, and keep <code>CONFIRM_SAMPLES</code> at 2.</li>
+    <li><strong>Timing accuracy:</strong> each trigger is timestamped when it reaches the display. A crossing can be detected up to roughly 40 ms late, and wireless delay adds a few milliseconds. This suits timing people, not competition-grade results.</li>
+  </ul>
+</section>
+
+<!-- ================= troubleshooting ================= -->
+<section class="step" id="troubleshooting" data-nav>
+  <div class="step-head reveal"><div class="num">··</div><div><h2>Troubleshooting</h2><p>Symptom, then most likely cause</p></div></div>
+  <div class="tbl reveal"><table>
+    <thead><tr><th>Symptom</th><th>Likely cause and fix</th></tr></thead>
+    <tbody>
+      <tr><td>Upload fails: "No serial data received"</td><td>Wrong port (on a Mac, the Bluetooth port), a charge-only cable, or the board is not in download mode. See step 07.</td></tr>
+      <tr><td>The computer never sees the board as a serial port</td><td>A charge-only cable, a missing CP210x / CH34x driver, or a bare board with no USB. See <a href="#no-adapter">No USB-serial adapter?</a></td></tr>
+      <tr><td>Display is dark</td><td>Display supply off, grounds not shared, or DATA / CLK / LATCH on the wrong pins. Run <code>bittest</code>.</td></tr>
+      <tr><td>Shapes are wrong or garbled</td><td>Check <code>HW_BIT</code>. If everything is inverted try <code>SEG_ACTIVE_HIGH false</code>; if scrambled try <code>MSB_FIRST false</code>.</td></tr>
+      <tr><td>Digits run right to left</td><td>Toggle <code>REVERSE_DIGITS</code>.</td></tr>
+      <tr><td>Digit 3 looks upside down</td><td>Adjust <code>ROTATED_DIGITS_MASK</code> (<code>0x00</code> if no digit is rotated).</td></tr>
+      <tr><td>Checkpoint prints "VL53L0X not found"</td><td>I²C wiring, wrong SDA / SCL pins, or no 3.3 V on the sensor.</td></tr>
+      <tr><td>Checkpoint triggers constantly</td><td>Baseline measured with something moving in the beam. Restart with the path clear, or raise <code>TRIGGER_DELTA_MM</code>.</td></tr>
+      <tr><td>Checkpoint never triggers</td><td>The change in distance is smaller than <code>TRIGGER_DELTA_MM</code>, or nothing is really breaking the beam.</td></tr>
+      <tr><td>Link screen shows dashes, ready time never appears</td><td>A checkpoint is off, out of range, or on another channel. Look for <code>status battery=…</code> lines on its serial port.</td></tr>
+      <tr><td>First crossing starts, nothing stops it</td><td>The second trigger is also from the start gate, or the other checkpoint is not reaching the display.</td></tr>
+      <tr><td>Battery shows 0 % or a wrong value</td><td>Divider not connected, wrong ADC pin, or wrong <code>BATTERY_DIVIDER_RATIO</code>. Compare the printed millivolts with a multimeter.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<!-- ================= reference ================= -->
+<section class="step" id="reference" data-nav>
+  <div class="step-head reveal"><div class="num">··</div><div><h2>Settings reference</h2><p>Every knob in the firmware</p></div></div>
+  <div class="tbl reveal"><table>
+    <thead><tr><th>Setting</th><th>File</th><th>Default</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>PIN_DATA / PIN_CLK / PIN_LATCH</code></td><td>display</td><td>4 / 5 / 6</td><td>Shift register wires</td></tr>
+      <tr><td><code>BUTTON_PIN</code></td><td>display</td><td>3</td><td>Button to ground</td></tr>
+      <tr><td><code>SEG_ACTIVE_HIGH</code>, <code>MSB_FIRST</code></td><td>display</td><td>true, true</td><td>Shift register polarity and bit order</td></tr>
+      <tr><td><code>REVERSE_DIGITS</code></td><td>display</td><td>true</td><td>Digit 1 is the leftmost</td></tr>
+      <tr><td><code>ROTATED_DIGITS_MASK</code></td><td>display</td><td>0x04</td><td>Digits mounted upside down</td></tr>
+      <tr><td><code>HW_BIT</code></td><td>display</td><td>{6,7,0,1,2,4,3,5}</td><td>Hardware bit for each segment a..g, dp</td></tr>
+      <tr><td><code>COUNTDOWN_SECONDS</code></td><td>display</td><td>300</td><td>Start of countdown mode (max 5999)</td></tr>
+      <tr><td><code>MIN_RACE_MS</code></td><td>display</td><td>200</td><td>Ignore a finish this soon after the start</td></tr>
+      <tr><td><code>LONG_PRESS_MS</code></td><td>display</td><td>1500</td><td>Hold time for changing mode</td></tr>
+      <tr><td><code>LINK_TIMEOUT_MS</code></td><td>display</td><td>3500</td><td>Checkpoint disconnected after this long without a packet</td></tr>
+      <tr><td><code>LOW_BATTERY_PCT</code></td><td>display</td><td>15</td><td>Battery page blinks below this</td></tr>
+      <tr><td><code>BATTERY_ADC_PIN</code></td><td>display / checkpoint</td><td>0 / 34</td><td>Divider input</td></tr>
+      <tr><td><code>BATTERY_DIVIDER_RATIO</code></td><td>both</td><td>2.0</td><td>(R1 + R2) / R2</td></tr>
+      <tr><td><code>SDA_PIN / SCL_PIN</code></td><td>checkpoint</td><td>21 / 22</td><td>I²C to the sensor</td></tr>
+      <tr><td><code>TRIGGER_DELTA_MM</code></td><td>checkpoint</td><td>150</td><td>Distance change that counts as a crossing</td></tr>
+      <tr><td><code>CONFIRM_SAMPLES</code></td><td>checkpoint</td><td>2</td><td>Consecutive readings needed</td></tr>
+      <tr><td><code>TIMING_BUDGET_US</code></td><td>checkpoint</td><td>20000</td><td>Sensor measurement time (lower is faster but noisier)</td></tr>
+      <tr><td><code>REARM_MS</code></td><td>checkpoint</td><td>500</td><td>Minimum time between triggers</td></tr>
+      <tr><td><code>SEND_REPEATS</code></td><td>checkpoint</td><td>3</td><td>Copies sent of each trigger</td></tr>
+      <tr><td><code>STATUS_INTERVAL_MS</code></td><td>protocol.h</td><td>1000</td><td>Heartbeat period</td></tr>
+      <tr><td><code>ESPNOW_CHANNEL</code></td><td>protocol.h</td><td>1</td><td>Must match on all three devices</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>Modes</h3>
+  <div class="tbl reveal"><table>
+    <thead><tr><th>Banner</th><th>Mode</th><th>Behaviour</th></tr></thead>
+    <tbody>
+      <tr><td><code>P1</code></td><td>Stopwatch</td><td>Counts up from <code>00.00</code>. Shows <code>SS.hh</code> under 100 s, then <code>MM:SS</code>.</td></tr>
+      <tr><td><code>P2</code></td><td>Countdown</td><td>Counts down from <code>COUNTDOWN_SECONDS</code>. Blinks <code>00.00</code> at zero.</td></tr>
+      <tr><td><code>P3</code></td><td>Test</td><td>All digits show 0 to 9, changing every second. Checkpoints are ignored.</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>Status screens (before a race)</h3>
+  <div class="tbl reveal"><table>
+    <thead><tr><th>Example</th><th>Meaning</th><th>Shown for</th></tr></thead>
+    <tbody>
+      <tr><td><code>1o2o</code></td><td>Links: <code>o</code> connected, <code>-</code> no signal</td><td>2 s</td></tr>
+      <tr><td><code>b0:85</code></td><td>Battery of the display unit (percent). <code>FU</code> means 100 %.</td><td>1.5 s</td></tr>
+      <tr><td><code>b1:72</code>, <code>b2:FU</code></td><td>Battery of checkpoint 1 or 2, only while it is connected</td><td>1.5 s each</td></tr>
+      <tr><td><code>00.00</code></td><td>The ready time, only while <em>both</em> checkpoints are connected</td><td>3 s</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<footer>
+  <span>Source: <a href="https://github.com/dviviantoro/bmx-trainer-v2">github.com/dviviantoro/bmx-trainer-v2</a></span>
+  <span>Verify wiring and polarity before you power anything.</span>
+</footer>
+
+</main>
+</div>
+
+<script src="assets/sim-core.js"></script>
+<script src="assets/sim-ui.js"></script>
+<script src="assets/site.js"></script>
+</body>
+</html>

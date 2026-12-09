@@ -9,6 +9,8 @@ All three devices are battery powered and measure their own battery. Before a ra
 
 The two checkpoints are **not labeled**. The first one triggered starts the timer, the other one stops it. You can swap them or run the course in the opposite direction without changing anything.
 
+> **Build guide:** a step-by-step guide with materials, wiring diagrams, flashing instructions and an in-browser simulator lives in [`docs/`](docs/index.html) and is published with GitHub Pages at https://dviviantoro.github.io/bmx-trainer-v2/ (once Pages is enabled for the repository).
+
 > **Status:** the display driver and digit mapping were tested on the real display (segment order and digit order confirmed). The race logic, ESP-NOW link, battery monitoring, status screens and checkpoint firmware build successfully but have **not yet been tested on hardware**.
 
 ---
@@ -208,6 +210,8 @@ pio device monitor -b 115200 --port <port>
 ```
 
 The port on macOS looks like `/dev/cu.usbmodemXXXX`. Do not use `/dev/cu.Bluetooth-Incoming-Port`.
+
+**No USB-serial adapter (CP2102 / CH340)?** You only need one for a board with no USB connector. The ESP32-C3 display unit has native USB, and a normal ESP32 DevKit has a CP2102 or CH340 chip on the board. For a bare ESP32 module, wire an adapter (adapter TXD to RX0 / GPIO 3, RXD to TX0 / GPIO 1, GND to GND, GPIO 0 to GND while flashing). Alternatives and the full steps are in the build guide, step 07.
 
 ---
 

@@ -1,0 +1,428 @@
+/*
+ * Race timer simulator core.
+ *
+ * A hand port of src/display/main.cpp (state machine, status screens, rendering, segment
+ * mapping) plus a small model of the two checkpoints. It runs on a virtual clock so the page
+ * can fast-forward a 5 minute countdown. No DOM in here: it is also run under Node by a test.
+ *
+ * If you change the firmware, this file does not follow automatically.
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.RaceSimCore = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  // ---- constants copied from the firmware ----
+  var CFG = {
+    COUNTDOWN_SECONDS: 300,
+    MIN_RACE_MS: 200,
+    LONG_PRESS_MS: 1500,
+    LINK_TIMEOUT_MS: 3500,
+    LOW_BATTERY_PCT: 15,
+    REVERSE_DIGITS: true,
+    ROTATED_DIGITS_MASK: 0x04,
+    STATUS_INTERVAL_MS: 1000,   // protocol.h
+    SEND_REPEATS: 3,            // checkpoint
+    REARM_MS: 500,              // checkpoint
+    LAMP_TEST_MS: 1500,         // display setup()
+    CHECKPOINT_BOOT_MS: 1000    // checkpoint setup(): sensor init + 30 baseline readings
+  };
+  var NUM_DIGITS = 4;
+  var FONT = [0x3F, 0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0x07, 0x7F, 0x6F];
+  var SEG = { P: 0x73, DP: 0x80, B: 0x7C, O: 0x5C, F: 0x71, U: 0x3E, MINUS: 0x40 };
+  // logical segment (a b c d e f g dp) -> hardware bit, measured on the real display
+  var HW_BIT = [6, 7, 0, 1, 2, 4, 3, 5];
+  var PKT_TRIGGER = 1, PKT_STATUS = 2;
+  var MODE_STOPWATCH = 0, MODE_COUNTDOWN = 1, MODE_TEST = 2, MODE_COUNT = 3;
+  var ST_READY = 0, ST_RUNNING = 1, ST_STOPPED = 2;
+  var MODE_NAMES = ['Stopwatch', 'Countdown', 'Test'];
+  var STATE_NAMES = ['READY', 'RUNNING', 'STOPPED'];
+
+  // include/battery.h
+  var BAT_V = [3300, 3600, 3700, 3750, 3800, 3850, 3900, 4000, 4100, 4200];
+  var BAT_P = [0, 5, 12, 25, 40, 55, 63, 80, 90, 100];
+  function batteryPercentFromMv(mv) {
+    var n = BAT_V.length;
+    if (mv <= BAT_V[0]) return 0;
+    if (mv >= BAT_V[n - 1]) return 100;
+    for (var i = 1; i < n; i++) {
+      if (mv <= BAT_V[i]) {
+        return BAT_P[i - 1] + Math.floor((mv - BAT_V[i - 1]) * (BAT_P[i] - BAT_P[i - 1]) / (BAT_V[i] - BAT_V[i - 1]));
+      }
+    }
+    return 100;
+  }
+
+  function rotate180(v) { return (v & 0xC0) | ((v & 0x07) << 3) | ((v >> 3) & 0x07); }
+
+  function toHardware(idx, v) {
+    if (CFG.ROTATED_DIGITS_MASK & (1 << idx)) v = rotate180(v);
+    var out = 0;
+    for (var s = 0; s < 8; s++) if (v & (1 << s)) out |= 1 << HW_BIT[s];
+    return out;
+  }
+
+  function hex2(n) { n = n & 0xFF; return (n < 16 ? '0' : '') + n.toString(16).toUpperCase(); }
+
+  function Sim(opts) {
+    opts = opts || {};
+    this.now = 0;
+    this._q = [];
+    this._id = 0;
+    this.onLog = opts.onLog || function () {};
+    this.lossPct = 0;                       // % of radio packets that never arrive
+    this.ownMv = 3900;                      // battery of the display unit
+    this.cps = [
+      this._newCp('A', [0x24, 0x6F, 0x28, 0xB1, 0x3C, 0x9E], 4200),
+      this._newCp('B', [0x24, 0x6F, 0x28, 0xA4, 0x71, 0x5C], 3800)
+    ];
+    this.pinLow = false;                    // physical button level
+    this.reboot();
+  }
+
+  Sim.prototype._newCp = function (name, mac, mv) {
+    return { name: name, mac: mac, on: false, gen: 0, seq: 0, mv: mv, lastTrig: -1e9 };
+  };
+
+  Sim.prototype.log = function (tag, msg) { this.onLog({ t: this.now, tag: tag, msg: msg }); };
+
+  // ---------- scheduler (virtual time) ----------
+  Sim.prototype.at = function (t, fn) {
+    this._q.push({ t: t, id: ++this._id, fn: fn });
+    this._q.sort(function (a, b) { return a.t - b.t || a.id - b.id; });
+  };
+
+  Sim.prototype.advanceTo = function (t) {
+    t = Math.floor(t);                       // millis() is an integer
+    while (this._q.length && this._q[0].t <= t) {
+      var e = this._q.shift();
+      if (e.t > this.now) this.now = e.t;
+      this._handleButton();
+      e.fn();
+      this._handleButton();
+    }
+    if (t > this.now) this.now = t;
+    this._loop();
+  };
+
+  // ---------- display firmware ----------
+  Sim.prototype.reboot = function () {
+    this.mode = MODE_STOPWATCH;
+    this.state = ST_READY;
+    this.startMs = 0;
+    this.stopMs = 0;
+    this.startSlot = -1;
+    this.timeUp = false;
+    this.bannerUntil = 0;
+    this.sources = [];
+    for (var i = 0; i < 4; i++) {
+      this.sources.push({ used: false, mac: null, label: '', lastSeq: 0xFFFF, lastSeen: 0, mv: 0, pct: 0 });
+    }
+    this.ownPct = 0;
+    this._updateOwnBattery();
+    this.lastBattery = this.now;
+    this.btn = { down: false, longFired: false, downAt: 0, lastChange: -1e9 };
+    this.frame = [0xFF, 0xFF, 0xFF, 0xFF];
+    this.bootEnd = this.now + CFG.LAMP_TEST_MS;   // setup() blocks here, ESP-NOW starts after
+    var self = this, token = this._boot = (this._boot || 0) + 1;
+    this.log('display', 'Display firmware boot: lamp test');
+    this.at(this.bootEnd, function () {
+      if (self._boot !== token) return;           // rebooted again before this boot finished
+      self.log('display', 'ESP-NOW ready');
+      self.log('display', 'Display MAC: 7C:DF:A1:00:42:18');
+      self._resetTimer();
+    });
+  };
+
+  Sim.prototype._updateOwnBattery = function () {
+    this.ownPct = batteryPercentFromMv(this.ownMv);
+  };
+
+  Sim.prototype._resetTimer = function () {
+    this.state = ST_READY;
+    this.timeUp = false;
+    this.startSlot = -1;
+    for (var i = 0; i < 4; i++) this.sources[i].lastSeq = 0xFFFF;
+    this.log('display', 'reset -> ready');
+  };
+
+  Sim.prototype._nextMode = function () {
+    this.mode = (this.mode + 1) % MODE_COUNT;
+    this._resetTimer();
+    this.bannerUntil = this.now + 1200;
+    this.log('display', 'mode ' + (this.mode + 1));
+  };
+
+  Sim.prototype._sourceSlot = function (mac, label) {
+    var i, s;
+    for (i = 0; i < 4; i++) {
+      s = this.sources[i];
+      if (s.used && s.mac.join() === mac.join()) return i;
+    }
+    for (i = 0; i < 4; i++) {
+      s = this.sources[i];
+      if (!s.used) {
+        s.used = true; s.mac = mac.slice(); s.label = label;
+        s.lastSeq = 0xFFFF; s.lastSeen = 0;
+        this.log('display', 'new checkpoint ' + (i + 1) + ': ' + mac.map(hex2).join(':'));
+        return i;
+      }
+    }
+    return -1;
+  };
+
+  Sim.prototype.connected = function (slot) {
+    var s = this.sources[slot];
+    return s.used && this.now - s.lastSeen < CFG.LINK_TIMEOUT_MS;
+  };
+
+  Sim.prototype._handleEvent = function (e) {
+    var s = this._sourceSlot(e.mac, e.label);
+    if (s < 0) return;
+    var src = this.sources[s];
+    src.lastSeen = e.t;
+    src.mv = e.mv;
+    src.pct = e.pct;
+    if (e.type !== PKT_TRIGGER) return;
+    if (src.lastSeq === e.seq) return;           // repeat of a trigger already handled
+    src.lastSeq = e.seq;
+    if (this.mode === MODE_TEST) return;
+    var tail = hex2(e.mac[4]) + ':' + hex2(e.mac[5]);
+    if (this.state === ST_READY) {
+      this.startSlot = s;
+      this.startMs = e.t;
+      this.state = ST_RUNNING;
+      this.log('display', 'START by checkpoint ' + tail);
+    } else if (this.state === ST_RUNNING && s !== this.startSlot && e.t - this.startMs > CFG.MIN_RACE_MS) {
+      this.stopMs = e.t;
+      this.state = ST_STOPPED;
+      this.log('display', 'FINISH by checkpoint ' + tail + '  time = ' + (this.stopMs - this.startMs) + ' ms');
+    }
+  };
+
+  Sim.prototype._handleButton = function () {
+    var now = this.now, b = this.btn, pressed = this.pinLow;
+    if (pressed !== b.down && now - b.lastChange > 30) {   // debounce
+      b.lastChange = now;
+      b.down = pressed;
+      if (b.down) { b.downAt = now; b.longFired = false; }
+      else if (!b.longFired) this._resetTimer();           // short press
+    }
+    if (b.down && !b.longFired && now - b.downAt >= CFG.LONG_PRESS_MS) {
+      b.longFired = true;
+      this._nextMode();
+    }
+  };
+
+  // ---------- rendering (renderMs / renderStatus / render) ----------
+  Sim.prototype._renderMs = function (f, ms, roundUp) {
+    var s, hh, total, m;
+    if (ms < 100000) {
+      s = Math.floor(ms / 1000); hh = Math.floor((ms % 1000) / 10);
+      f[0] = FONT[Math.floor(s / 10)];
+      f[1] = FONT[s % 10] | SEG.DP;
+      f[2] = FONT[Math.floor(hh / 10)];
+      f[3] = FONT[hh % 10];
+    } else {
+      total = roundUp ? Math.floor((ms + 999) / 1000) : Math.floor(ms / 1000);
+      if (total > 5999) total = 5999;
+      m = Math.floor(total / 60); s = total % 60;
+      f[0] = FONT[Math.floor(m / 10)];
+      f[1] = FONT[m % 10] | SEG.DP;          // dp of digit 2 + dp of digit 3 = colon
+      f[2] = FONT[Math.floor(s / 10)] | SEG.DP;
+      f[3] = FONT[s % 10];
+    }
+  };
+
+  Sim.prototype._renderReadyTime = function (f) {
+    if (this.mode === MODE_COUNTDOWN) this._renderMs(f, CFG.COUNTDOWN_SECONDS * 1000, true);
+    else this._renderMs(f, 0, false);
+  };
+
+  Sim.prototype._renderBattery = function (f, id, pct) {
+    if (pct < CFG.LOW_BATTERY_PCT && Math.floor(this.now / 400) % 2 === 1) return;   // blink when low
+    f[0] = SEG.B;
+    f[1] = FONT[id] | SEG.DP;
+    if (pct >= 100) {
+      f[2] = SEG.F | SEG.DP;
+      f[3] = SEG.U;
+    } else {
+      f[2] = FONT[Math.floor(pct / 10)] | SEG.DP;
+      f[3] = FONT[pct % 10];
+    }
+  };
+
+  // Which status page is on screen now: 'link' | 'bat0' | 'bat1' | 'bat2' | 'ready'
+  Sim.prototype._statusPage = function () {
+    var pages = [], dur = [];
+    var c1 = this.connected(0), c2 = this.connected(1);
+    pages.push('link'); dur.push(2000);
+    pages.push('bat0'); dur.push(1500);
+    if (c1) { pages.push('bat1'); dur.push(1500); }
+    if (c2) { pages.push('bat2'); dur.push(1500); }
+    if (c1 && c2) { pages.push('ready'); dur.push(3000); }
+    var total = 0, i;
+    for (i = 0; i < dur.length; i++) total += dur[i];
+    var t = Math.floor(this.now % total);
+    i = 0;
+    while (t >= dur[i]) { t -= dur[i]; i++; }
+    return pages[i];
+  };
+
+  Sim.prototype._renderStatus = function (f) {
+    var page = this._statusPage();
+    this.page = page;
+    switch (page) {
+      case 'link':
+        f[0] = FONT[1];
+        f[1] = this.connected(0) ? SEG.O : SEG.MINUS;
+        f[2] = FONT[2];
+        f[3] = this.connected(1) ? SEG.O : SEG.MINUS;
+        break;
+      case 'bat0': this._renderBattery(f, 0, this.ownPct); break;
+      case 'bat1': this._renderBattery(f, 1, this.sources[0].pct); break;
+      case 'bat2': this._renderBattery(f, 2, this.sources[1].pct); break;
+      default: this._renderReadyTime(f);
+    }
+  };
+
+  Sim.prototype._render = function () {
+    var now = this.now, f = [0, 0, 0, 0], d;
+    this.page = '';
+    if (now < this.bootEnd) { this.frame = [0xFF, 0xFF, 0xFF, 0xFF]; this.page = 'lamp'; return; }
+    if (now < this.bannerUntil) {
+      f[2] = SEG.P;
+      f[3] = FONT[this.mode + 1];
+      this.page = 'banner';
+      this.frame = f; return;
+    }
+    if (this.mode === MODE_TEST) {
+      var n = Math.floor(now / 1000) % 10;
+      for (d = 0; d < NUM_DIGITS; d++) f[d] = FONT[n];
+      this.page = 'test';
+      this.frame = f; return;
+    }
+    if (this.state === ST_READY) {
+      this._renderStatus(f);
+      this.frame = f; return;
+    }
+    var elapsed = 0;
+    if (this.state === ST_RUNNING) elapsed = now - this.startMs;
+    else if (this.state === ST_STOPPED) elapsed = this.stopMs - this.startMs;
+    this.page = 'time';
+    if (this.mode === MODE_STOPWATCH) {
+      this._renderMs(f, elapsed, false);
+    } else {
+      var total = CFG.COUNTDOWN_SECONDS * 1000;
+      if (this.state === ST_RUNNING && elapsed >= total) {   // time is up
+        this.stopMs = this.startMs + total;
+        this.state = ST_STOPPED;
+        this.timeUp = true;
+        elapsed = total;
+      }
+      var remaining = elapsed >= total ? 0 : total - elapsed;
+      if (this.timeUp && Math.floor(now / 500) % 2 === 1) { this.frame = f; return; }   // blink
+      this._renderMs(f, remaining, true);
+    }
+    this.frame = f;
+  };
+
+  Sim.prototype._loop = function () {
+    this._handleButton();
+    if (this.now - this.lastBattery >= 2000) {
+      this.lastBattery = this.now;
+      this._updateOwnBattery();
+    }
+    this._render();
+  };
+
+  // ---------- radio + checkpoints ----------
+  Sim.prototype._deliver = function (cp, type, seq) {
+    if (this.now < this.bootEnd) return;                       // ESP-NOW not started yet
+    if (Math.random() * 100 < this.lossPct) return;            // lost in the air
+    this._handleEvent({
+      mac: cp.mac, label: cp.name, type: type, seq: seq, t: this.now,
+      mv: cp.mv, pct: batteryPercentFromMv(cp.mv)
+    });
+  };
+
+  Sim.prototype.setCpPower = function (i, on) {
+    var cp = this.cps[i], self = this;
+    if (cp.on === on) return;
+    cp.on = on;
+    cp.gen++;
+    if (!on) return;
+    var gen = cp.gen;
+    function beat() {
+      if (!cp.on || cp.gen !== gen) return;
+      self._deliver(cp, PKT_STATUS, 0);
+      self.at(self.now + CFG.STATUS_INTERVAL_MS, beat);
+    }
+    this.at(this.now + CFG.CHECKPOINT_BOOT_MS, beat);
+  };
+
+  Sim.prototype.cross = function (i) {
+    var cp = this.cps[i], self = this;
+    if (!cp.on) return false;
+    if (this.now - cp.lastTrig < CFG.REARM_MS) return false;
+    cp.lastTrig = this.now;
+    var seq = ++cp.seq;
+    var dist = 250 + Math.floor(Math.random() * 200);
+    this.log('cp' + cp.name, 'TRIGGER seq=' + seq + ' distance=' + dist + ' baseline=900');
+    for (var k = 0; k < CFG.SEND_REPEATS; k++) {
+      this.at(this.now + 3 * k, function () { self._deliver(cp, PKT_TRIGGER, seq); });
+    }
+    return true;
+  };
+
+  // Serial commands 'r' and 'm' on the real display
+  Sim.prototype.serialReset = function () { this._resetTimer(); };
+  Sim.prototype.serialNextMode = function () { this._nextMode(); };
+
+  // ---------- button ----------
+  Sim.prototype.pressButton = function () {
+    if (this.pinLow) return;
+    this.pinLow = true;
+    this._handleButton();
+  };
+  Sim.prototype.releaseButton = function () {
+    if (!this.pinLow) return;
+    this.pinLow = false;
+    this._handleButton();
+  };
+  Sim.prototype.shortPress = function () {
+    var self = this;
+    this.pressButton();
+    this.at(this.now + 120, function () { self.releaseButton(); });
+  };
+  Sim.prototype.longPress = function () {
+    var self = this;
+    this.pressButton();
+    this.at(this.now + CFG.LONG_PRESS_MS + 200, function () { self.releaseButton(); });
+  };
+
+  // ---------- what the shift registers receive ----------
+  Sim.prototype.hardwareBytes = function () {
+    var out = [];
+    for (var i = 0; i < NUM_DIGITS; i++) {
+      var idx = CFG.REVERSE_DIGITS ? i : (NUM_DIGITS - 1 - i);
+      out.push(toHardware(idx, this.frame[idx]));
+    }
+    return out;
+  };
+
+  Sim.prototype.elapsedMs = function () {
+    if (this.state === ST_RUNNING) return this.now - this.startMs;
+    if (this.state === ST_STOPPED) return this.stopMs - this.startMs;
+    return 0;
+  };
+
+  return {
+    Sim: Sim, CFG: CFG, FONT: FONT, SEG: SEG, HW_BIT: HW_BIT,
+    MODE_NAMES: MODE_NAMES, STATE_NAMES: STATE_NAMES,
+    MODE_STOPWATCH: MODE_STOPWATCH, MODE_COUNTDOWN: MODE_COUNTDOWN, MODE_TEST: MODE_TEST,
+    ST_READY: ST_READY, ST_RUNNING: ST_RUNNING, ST_STOPPED: ST_STOPPED,
+    batteryPercentFromMv: batteryPercentFromMv, toHardware: toHardware, rotate180: rotate180, hex2: hex2
+  };
+});
