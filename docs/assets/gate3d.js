@@ -335,8 +335,8 @@
       g.add(rocker);
       pick(rocker, 'power', i);
       proxy(g, new THREE.BoxGeometry(0.16, 0.1, 0.12), 0.2, BY + 0.2, -0.02, 'power', i);
-      // RS-485 socket on the back
-      g.add(box(0.08, 0.05, 0.014, mat(0x050608, 0.6), 0.12, BY - 0.06, -0.125));
+      // RS-485 socket on top, left of the power rocker (seen from the front and from above, nothing in front of it)
+      g.add(box(0.1, 0.012, 0.07, mat(0x050608, 0.6), -0.2, BY + 0.182, -0.02));
       // speaker waves (drawn only while the controller is playing)
       var waves = [0, 1].map(function () {
         var w = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.004, 6, 28), new THREE.MeshBasicMaterial({ color: 0xffd60a, transparent: true, opacity: 0, toneMapped: false, depthWrite: false }));
@@ -516,25 +516,27 @@
     });
 
     // the RS-485 cable between the controllers; each end has a plug that can be pulled out
-    var SOCKET = [new V3(CTRL_POS[0].x + 0.12, H + 0.14, CTRL_POS[0].z - 0.135), new V3(CTRL_POS[1].x + 0.12, H + 0.14, CTRL_POS[1].z - 0.135)];
+    var SOCKET = [new V3(CTRL_POS[0].x - 0.2, H + 0.41, CTRL_POS[0].z - 0.02), new V3(CTRL_POS[1].x - 0.2, H + 0.41, CTRL_POS[1].z - 0.02)];
     var bus = { holder: {}, plugged: true, out: -1, anim: 0, plugs: [], wasOut: -1 };
     [0, 1].forEach(function (i) {
-      var p = box(0.07, 0.04, 0.05, mat(0xf2efe6, 0.5), 0, 0, 0);
+      var p = box(0.07, 0.05, 0.07, mat(0xf2efe6, 0.5), 0, 0, 0);
       scene.add(p);
       pick(p, 'plug', i);
       proxy(p, new THREE.BoxGeometry(0.16, 0.12, 0.14), 0, 0, 0, 'plug', i);
       bus.plugs.push(p);
     });
-    function plugPoint(i, k, out) {                                      // k: 0 = in the socket, 1 = pulled out and lying on the deck
+    function plugPoint(i, k, out) {                                      // k: 0 = in the socket, 1 = pulled out and lying on the controller lid, just in front of it
       var s = SOCKET[i];
-      return out.set(s.x, lerp(s.y, H + 0.03, k), lerp(s.z - 0.025, s.z - 0.5, k));
+      return out.set(s.x, s.y, lerp(s.z, s.z + 0.085, k));
     }
     function buildBus() {
       var ka = bus.out === 0 ? bus.anim : 0, kb = bus.out === 1 ? bus.anim : 0;
       var a = plugPoint(0, ka, new V3()), b = plugPoint(1, kb, new V3());
-      makeTube([a, new V3(a.x, H + 0.05, a.z - 0.22), new V3(-2.0, H + 0.012, -2.3), new V3(0, H + 0.012, -2.5), new V3(2.0, H + 0.012, -2.3), new V3(b.x, H + 0.05, b.z - 0.22), b], 0.014, cableMat.bus, bus.holder);
+      function lead(a) { return [new V3(a.x, a.y + 0.05, a.z - 0.1), new V3(a.x, H + 0.4, a.z - 0.2), new V3(a.x, H + 0.05, a.z - 0.45)]; }
+      var la = lead(a), lb = lead(b).reverse();
+      makeTube([a].concat(la, [new V3(-2.0, H + 0.012, -2.3), new V3(0, H + 0.012, -2.5), new V3(2.0, H + 0.012, -2.3)], lb, [b]), 0.014, cableMat.bus, bus.holder);
       bus.plugs[0].position.copy(a); bus.plugs[1].position.copy(b);
-      bus.plugs[0].rotation.x = ka * 0.5; bus.plugs[1].rotation.x = kb * 0.5;
+      bus.plugs[0].rotation.x = ka * -0.2; bus.plugs[1].rotation.x = kb * -0.2;
     }
     buildBus();
 
