@@ -1,6 +1,8 @@
 #!/bin/sh
 # Builds both firmwares and copies them to docs/firmware/ for the one-click installer on the guide page.
 # The installer (ESP Web Tools) flashes one merged image per board from address 0.
+# For the checkpoint the page adds a second part at 0x150000: the 4 KB "peer" partition holding the timer's address
+# (built in the browser by docs/assets/peer.js; the layout is in partitions_checkpoint.csv).
 # Run this after every firmware change, then commit docs/firmware/.
 set -e
 cd "$(dirname "$0")/.."

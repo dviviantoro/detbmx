@@ -37,6 +37,10 @@
 // Serial (115200): r = reset, m = next mode, a / b = simulate a trigger of checkpoint A / B,
 //                  A / B = simulate a heartbeat of a ready checkpoint (test without hardware).
 // The serial log also reports when a checkpoint becomes ready / not ready and why.
+//
+// Registering: the checkpoints are flashed with THIS display's address, so they send to it alone. The display
+// repeats "DETBMX timer=7C:DF:A1:00:42:18" on the serial port every ADDRESS_LINE_MS; the guide page reads that
+// line so you do not have to copy the address by hand.
 
 #define NUM_DIGITS 4
 
@@ -66,6 +70,7 @@
 #define LOW_BATTERY_CLEAR_PCT 18   // the dot only stops again at or above this (no flicker near the limit)
 #define LOW_BATTERY_DOTS    true   // false switches the dot indicators off
 #define DOT_BLINK_MS        400    // dot is on for this long, then off for this long
+#define ADDRESS_LINE_MS     2000   // how often the serial port repeats this display's address
 
 // ---------- Battery of this display unit (see include/battery.h) ----------
 #define BATTERY_ADC_PIN        0      // ESP32-C3 ADC1 pin (GPIO 0-4)
@@ -539,6 +544,12 @@ void loop() {
     Event e = events[evTail];
     evTail = (evTail + 1) % EV_SIZE;
     handleEvent(e);
+  }
+
+  static uint32_t lastAddressMs = 0;
+  if (now - lastAddressMs >= ADDRESS_LINE_MS) {
+    lastAddressMs = now;
+    Serial.printf("DETBMX timer=%s\n", WiFi.macAddress().c_str());
   }
 
   static uint32_t lastBatteryMs = 0;

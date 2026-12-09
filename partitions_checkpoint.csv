@@ -1,0 +1,7 @@
+# Checkpoint flash layout: the usual single-app layout plus a 4 KB "peer" area that holds the address of the
+# display (timer) this checkpoint is registered to. Keep the offset in sync with PEER_FLASH_OFFSET in include/protocol.h.
+# Name,    Type, SubType, Offset,   Size
+nvs,       data, nvs,     0x9000,   0x5000
+otadata,   data, ota,     0xe000,   0x2000
+app0,      app,  ota_0,   0x10000,  0x140000
+peer,      data, 0x40,    0x150000, 0x1000

@@ -57,6 +57,44 @@
     };
   }
 
+  // The same four digits on a <canvas> (the 3D timer uses this as the picture on its front panel).
+  // The canvas should have the aspect of the SVG, 490 : 152, plus a little margin that is drawn dark.
+  var POLY_PTS = POLY.map(function (p) {
+    return p.split(' ').map(function (xy) { var a = xy.split(','); return [+a[0], +a[1]]; });
+  });
+  function drawLedCanvas(ctx, frame, W, H) {
+    var s = Math.min(W / 506, H / 160);
+    ctx.save();
+    ctx.fillStyle = '#080304';
+    ctx.fillRect(0, 0, W, H);
+    ctx.translate((W - 490 * s) / 2, (H - 152 * s) / 2);
+    ctx.scale(s, s);
+    ctx.transform(1, 0, -0.0699, 1, 0, 0);              // skewX(-4)
+    ctx.translate(12, 5);
+    for (var pass = 0; pass < 2; pass++) {              // pass 0: soft glow under the lit segments, pass 1: the segments
+      for (var d = 0; d < 4; d++) {
+        var f = frame[d] | 0, ox = d * 116 + 10;
+        for (var b = 0; b < 8; b++) {
+          var on = !!(f & (1 << b));
+          if (pass === 0 && !on) continue;
+          ctx.beginPath();
+          if (b < 7) {
+            var pts = POLY_PTS[b];
+            ctx.moveTo(ox + pts[0][0], pts[0][1]);
+            for (var k = 1; k < pts.length; k++) ctx.lineTo(ox + pts[k][0], pts[k][1]);
+            ctx.closePath();
+          } else {
+            ctx.arc(d === 2 ? ox - 14 : ox + 92, d === 2 ? 6 : 134, 7, 0, 6.2832);
+          }
+          if (pass === 0) { ctx.shadowColor = '#ff3b1f'; ctx.shadowBlur = 26; ctx.fillStyle = '#ff4a2a'; }
+          else { ctx.shadowBlur = 0; ctx.fillStyle = on ? '#ff7a55' : '#2b0e0a'; }
+          ctx.fill();
+        }
+      }
+    }
+    ctx.restore();
+  }
+
   var GLYPH = { b: Core.SEG.B, o: Core.SEG.O, E: Core.SEG.E, r: Core.SEG.R, '-': Core.SEG.MINUS, F: Core.SEG.F, U: Core.SEG.U, P: Core.SEG.P };
   function cell(tok) {
     if (!tok) return 0;
@@ -86,5 +124,6 @@
 
   window.DetBMX = window.DetBMX || {};
   window.DetBMX.LedDisplay = LedDisplay;
+  window.DetBMX.drawLedCanvas = drawLedCanvas;
   window.DetBMX.initMinis = initMinis;
 })();

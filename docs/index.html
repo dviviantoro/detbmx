@@ -3,21 +3,23 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>DetBMX · wireless race timer</title>
-<meta name="description" content="Build a wireless race timer: two checkpoints and a big display. Step by step, no experience with electronics needed.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='36' r='22' fill='%23ffc928' stroke='%2314213d' stroke-width='4'/%3E%3Cpath d='M26 7h12M32 7v8M32 36V24M32 36l8 6' stroke='%2314213d' stroke-width='4' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<title>DetBMX · race kit for BMX tracks</title>
+<meta name="description" content="DetBMX: build-it-yourself race kit for BMX tracks. The counter timer set (two checkpoints and a big display) is ready to build. The gate controller is next.">
+<meta name="theme-color" content="#0b0d11">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='3' y='9' width='58' height='46' rx='9' fill='%23ffd60a'/%3E%3Cpath d='M15 44 28 20h6L21 44zm17 0 13-24h6L38 44z' fill='%230b0d11'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Baloo+2:wght@700;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,100..900;1,62..125,100..900&family=Big+Shoulders+Display:wght@600;800;900&display=swap">
 <link rel="stylesheet" href="assets/style.css">
 </head>
 <body>
 
-<!-- icons used in the parts list and the step cards -->
+<!-- icons used in the parts list and the cards -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
   <symbol id="i-watch" viewBox="0 0 64 64"><circle cx="32" cy="36" r="22"/><path d="M26 7h12M32 7v8M32 36V24M32 36l9 7M50 14l4-4"/></symbol>
   <symbol id="i-esp" viewBox="0 0 64 64"><rect x="13" y="6" width="38" height="52" rx="5"/><rect x="21" y="12" width="22" height="15" rx="2"/><path d="M13 34h-6M13 42h-6M13 50h-6M51 34h6M51 42h6M51 50h6"/><circle cx="32" cy="46" r="3"/></symbol>
   <symbol id="i-led" viewBox="0 0 64 64"><rect x="3" y="14" width="58" height="36" rx="5"/><rect x="9" y="22" width="8" height="20"/><path d="M9 32h8"/><rect x="20" y="22" width="8" height="20"/><path d="M20 32h8"/><rect x="36" y="22" width="8" height="20"/><path d="M36 32h8"/><rect x="47" y="22" width="8" height="20"/><path d="M47 32h8M32 28h.01M32 36h.01"/></symbol>
-  <symbol id="i-btn" viewBox="0 0 64 64"><circle cx="32" cy="32" r="22"/><circle cx="32" cy="32" r="11" fill="#ffc928"/></symbol>
+  <symbol id="i-btn" viewBox="0 0 64 64"><circle cx="32" cy="32" r="22"/><circle cx="32" cy="32" r="11" fill="currentColor"/></symbol>
   <symbol id="i-bat" viewBox="0 0 64 64"><rect x="6" y="20" width="44" height="26" rx="4"/><path d="M50 28h7v10h-7M31 25l-7 10h9l-7 10"/></symbol>
   <symbol id="i-res" viewBox="0 0 64 64"><path d="M3 32h10l5-9 8 18 8-18 8 18 5-9h14"/></symbol>
   <symbol id="i-tof" viewBox="0 0 64 64"><rect x="10" y="12" width="44" height="32" rx="4"/><circle cx="24" cy="28" r="7"/><circle cx="41" cy="28" r="5"/><path d="M18 44v10M26 44v10M34 44v10M42 44v10"/></symbol>
@@ -26,53 +28,232 @@
   <symbol id="i-usb" viewBox="0 0 64 64"><rect x="23" y="6" width="18" height="16" rx="2"/><path d="M28 12h.01M36 12h.01M32 22v14c0 9-14 7-14 16v6"/></symbol>
   <symbol id="i-pc" viewBox="0 0 64 64"><rect x="10" y="14" width="44" height="28" rx="3"/><path d="M4 50h56l-4-8H8z"/></symbol>
   <symbol id="i-pwr" viewBox="0 0 64 64"><circle cx="32" cy="32" r="23"/><path d="M35 13L21 36h11l-4 15 15-23H32z"/></symbol>
+  <symbol id="i-flag" viewBox="0 0 64 64"><path d="M14 58V8M14 10h38l-8 11 8 11H14"/></symbol>
+  <symbol id="i-gate" viewBox="0 0 64 64"><path d="M6 56V14M58 56V14M6 22h52M6 38h52M6 22l26 16M32 22l26 16"/></symbol>
+  <symbol id="i-hand" viewBox="0 0 64 64"><path d="M24 36V14a4 4 0 018 0v16M32 28v-6a4 4 0 018 0v8M40 30v-4a4 4 0 018 0v18c0 10-6 16-16 16h-4c-8 0-12-4-16-12l-6-10a4 4 0 017-4l6 7"/></symbol>
 </svg>
 
-<main>
-  <noscript><p>This guide needs JavaScript. / Panduan ini membutuhkan JavaScript.</p></noscript>
+<a class="skip" href="#main" data-t="skip"></a>
 
-  <header>
-    <a class="home-link" href="#home" data-t-aria="homeLink">
-      <svg class="logo" viewBox="0 0 64 64" fill="#ffc928" stroke="#14213d" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-watch"/></svg>
+<header class="top">
+  <div class="wrap bar">
+    <a class="brand" href="#home" data-t-aria="homeLink">
+      <span class="logo" aria-hidden="true"><svg viewBox="0 0 64 64"><path d="M12 46 27 18h8L20 46zm19 0 15-28h8L39 46z"/></svg></span>
+      <span class="wordmark">DET<b>BMX</b></span>
     </a>
-    <div class="name">
-      <h1>DetBMX</h1>
-      <p data-t="subtitle"></p>
-    </div>
-    <div class="lang" role="group" data-t-aria="langLabel">
-      <button type="button" data-lang="id">Indonesia</button>
-      <button type="button" data-lang="en">English</button>
-    </div>
-  </header>
-
-  <div class="road">
-    <nav>
-      <a href="#build"><span class="dot">1</span><span data-t="m1"></span></a>
-      <a href="#install"><span class="dot">2</span><span data-t="m2"></span></a>
-      <a href="#place"><span class="dot">3</span><span data-t="m3"></span></a>
-      <a href="#race"><span class="dot">4</span><span data-t="m4"></span></a>
+    <nav class="main" data-t-aria="menuLabel">
+      <a href="#home" data-route="home" data-t="navHome"></a>
+      <a href="#timer" data-route="timer build install place race" data-t="navTimer"></a>
+      <a href="#gate" data-route="gate"><span data-t="navGate"></span><span class="soon" data-t="soon"></span></a>
     </nav>
+    <div class="lang" role="group" data-t-aria="langLabel">
+      <button type="button" data-lang="id">ID</button>
+      <button type="button" data-lang="en">EN</button>
+    </div>
+  </div>
+  <div class="stepper" id="stepper" hidden>
+    <div class="wrap">
+      <ol>
+        <li><a href="#timer" data-route="timer"><span class="n">★</span><span data-t="mTry"></span></a></li>
+        <li><a href="#build" data-route="build"><span class="n">1</span><span data-t="m1"></span></a></li>
+        <li><a href="#install" data-route="install"><span class="n">2</span><span data-t="m2"></span></a></li>
+        <li><a href="#place" data-route="place"><span class="n">3</span><span data-t="m3"></span></a></li>
+        <li><a href="#race" data-route="race"><span class="n">4</span><span data-t="m4"></span></a></li>
+      </ol>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+  <noscript><p class="wrap">This guide needs JavaScript. / Panduan ini membutuhkan JavaScript.</p></noscript>
+
+  <!-- ===================== LANDING ===================== -->
+  <div id="step-home" class="page">
+    <section class="hero">
+      <div class="wrap hero-grid">
+        <div class="hero-copy">
+          <p class="kicker"><span class="bar-sm"></span><span data-t="heroKicker"></span></p>
+          <h1><span class="l1" data-t="heroH1a"></span> <span class="l2" data-t="heroH1b"></span></h1>
+          <p class="lead" data-t="heroLead"></p>
+          <div class="cta">
+            <a class="btn primary" href="#timer" data-t="heroCta1"></a>
+            <a class="btn ghost" href="#build" data-t="heroCta2"></a>
+          </div>
+          <ul class="facts">
+            <li><b>1 + 2</b><span data-t="fact1"></span></li>
+            <li><b>0</b><span data-t="fact2"></span></li>
+            <li><b>3D</b><span data-t="fact3"></span></li>
+          </ul>
+        </div>
+        <div class="hero-art" aria-hidden="true">
+          <div class="board-card">
+            <div class="plate-tag">01</div>
+            <div class="led-housing big"><svg class="led" id="hero-display"></svg></div>
+            <div class="chips">
+              <span class="chip"><i class="dot ok"></i><span data-t="heroChipA"></span></span>
+              <span class="chip"><i class="dot ok"></i><span data-t="heroChipB"></span></span>
+              <span class="chip live"><i class="dot live"></i><span data-t="heroLive"></span></span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="checker" aria-hidden="true"></div>
+    </section>
+
+    <section class="wrap block" aria-labelledby="products-h">
+      <header class="sec-head">
+        <p class="kicker"><span class="bar-sm"></span><span data-t="prodKicker"></span></p>
+        <h2 id="products-h" data-t="prodTitle"></h2>
+      </header>
+      <div class="products">
+        <article class="product available">
+          <div class="p-art">
+            <svg viewBox="0 0 560 300" aria-hidden="true">
+              <defs>
+                <pattern id="stripes" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="14" fill="#14161c"/></pattern>
+                <linearGradient id="sky1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a2130"/><stop offset="1" stop-color="#0d1017"/></linearGradient>
+              </defs>
+              <rect width="560" height="300" fill="url(#sky1)"/>
+              <path d="M0 175 L560 175 L560 300 L0 300Z" fill="#12151c"/>
+              <path d="M40 175 L520 175 L560 262 L0 262Z" fill="#7b533a"/>
+              <path d="M40 175 L520 175 M0 262 L560 262" stroke="#f2efe6" stroke-width="3"/>
+              <!-- boards -->
+              <g><rect x="92" y="62" width="104" height="66" rx="3" fill="#f2efe6"/><rect x="92" y="62" width="104" height="9" fill="url(#stripes)"/><rect x="92" y="119" width="104" height="9" fill="url(#stripes)"/><circle cx="144" cy="95" r="17" fill="#ff4a1c"/><circle cx="144" cy="95" r="9" fill="#f2efe6"/><path d="M110 128v47M178 128v47" stroke="#2c313b" stroke-width="4"/></g>
+              <g><rect x="364" y="62" width="104" height="66" rx="3" fill="#f2efe6"/><rect x="364" y="62" width="104" height="9" fill="url(#stripes)"/><rect x="364" y="119" width="104" height="9" fill="url(#stripes)"/><circle cx="416" cy="95" r="17" fill="#ff4a1c"/><circle cx="416" cy="95" r="9" fill="#f2efe6"/><path d="M382 128v47M450 128v47" stroke="#2c313b" stroke-width="4"/></g>
+              <!-- beams -->
+              <path d="M144 112 V218M416 112 V218" stroke="#ff3b30" stroke-width="3" stroke-dasharray="5 6"/>
+              <!-- checkpoints -->
+              <g><path d="M144 246 L118 292M144 246 L170 292M144 246 V292" stroke="#2c313b" stroke-width="5" stroke-linecap="round"/><rect x="122" y="216" width="44" height="30" rx="7" fill="#20242c" stroke="#ffd60a" stroke-width="3"/><circle cx="133" cy="224" r="3.5" fill="#2ee59d"/></g>
+              <g><path d="M416 246 L390 292M416 246 L442 292M416 246 V292" stroke="#2c313b" stroke-width="5" stroke-linecap="round"/><rect x="394" y="216" width="44" height="30" rx="7" fill="#20242c" stroke="#ffd60a" stroke-width="3"/><circle cx="405" cy="224" r="3.5" fill="#2ee59d"/></g>
+              <!-- radio -->
+              <path d="M170 232 C 220 200 240 200 262 214M390 232 C 340 200 320 200 298 214" stroke="#3ea6ff" stroke-width="3" stroke-dasharray="2 8" stroke-linecap="round" fill="none"/>
+            </svg>
+            <div class="p-led"><div class="led-housing small"><svg class="led" data-mini="1,2.,3,4|1,o,2,o|b,0.,8.,5" aria-hidden="true"></svg></div></div>
+          </div>
+          <div class="p-body">
+            <div class="p-top"><span class="plate sm">01</span><span class="badge ok" data-t="p1Tag"></span></div>
+            <h3 data-t="p1Name"></h3>
+            <p data-t="p1Text"></p>
+            <ul class="ticks">
+              <li data-t="p1a"></li>
+              <li data-t="p1b"></li>
+              <li data-t="p1c"></li>
+              <li data-t="p1d"></li>
+            </ul>
+            <div class="cta">
+              <a class="btn primary" href="#timer" data-t="p1Try"></a>
+              <a class="btn ghost" href="#build" data-t="p1Build"></a>
+            </div>
+          </div>
+        </article>
+
+        <article class="product soon">
+          <div class="p-art">
+            <svg viewBox="0 0 560 300" aria-hidden="true">
+              <defs>
+                <linearGradient id="sky2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a2130"/><stop offset="1" stop-color="#0d1017"/></linearGradient>
+                <pattern id="stripes2" width="16" height="16" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="16" fill="#ffd60a"/><rect x="8" width="8" height="16" fill="#14161c"/></pattern>
+              </defs>
+              <rect width="560" height="300" fill="url(#sky2)"/>
+              <path d="M0 300 L0 120 L250 120 L520 262 L560 262 L560 300Z" fill="#12151c"/>
+              <path d="M0 120 L250 120 L520 262" stroke="#2a303b" stroke-width="3" fill="none"/>
+              <!-- the start hill -->
+              <path d="M0 126 L246 126 L300 154 L0 154Z" fill="#7b533a"/>
+              <!-- the gate -->
+              <path d="M214 126 V64M262 126 V74" stroke="#2c313b" stroke-width="7" stroke-linecap="round"/>
+              <path d="M200 70 L276 88" stroke="url(#stripes2)" stroke-width="16" stroke-linecap="butt"/>
+              <circle cx="214" cy="64" r="7" fill="#ffd60a"/>
+              <path d="M130 108 C 150 96 168 96 186 108" stroke="#3ea6ff" stroke-width="3" stroke-dasharray="2 8" stroke-linecap="round" fill="none"/>
+              <text x="40" y="96" fill="#8b94a3" font-size="38" font-weight="800" font-style="italic" font-family="Archivo, sans-serif" letter-spacing="3">NEXT</text>
+            </svg>
+            <div class="ribbon" data-t="soon"></div>
+          </div>
+          <div class="p-body">
+            <div class="p-top"><span class="plate sm dim">02</span><span class="badge soon" data-t="p2Tag"></span></div>
+            <h3 data-t="p2Name"></h3>
+            <p data-t="p2Text"></p>
+            <ul class="ticks dim">
+              <li data-t="p2a"></li>
+            </ul>
+            <div class="cta">
+              <a class="btn ghost" href="#gate" data-t="p2More"></a>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section class="band">
+      <div class="wrap block" aria-labelledby="how-h">
+        <header class="sec-head">
+          <p class="kicker"><span class="bar-sm"></span><span data-t="howKicker"></span></p>
+          <h2 id="how-h" data-t="howTitle"></h2>
+        </header>
+        <ol class="how">
+          <li><span class="plate">1</span><h3 data-t="hw1t"></h3><p data-t="hw1"></p></li>
+          <li><span class="plate">2</span><h3 data-t="hw2t"></h3><p data-t="hw2"></p></li>
+          <li><span class="plate">3</span><h3 data-t="hw3t"></h3><p data-t="hw3"></p></li>
+        </ol>
+        <div class="cta center"><a class="btn primary" href="#timer" data-t="heroCta1"></a></div>
+      </div>
+    </section>
   </div>
 
-  <!-- ===================== HOME: try it ===================== -->
-  <div id="step-home" class="panel">
-    <h2 data-t="homeTitle"></h2>
-    <p data-t="homeIntro"></p>
+  <!-- ===================== TIMER SET: try it ===================== -->
+  <div id="step-timer" class="page" hidden>
+    <div class="wrap">
+      <header class="pagehead">
+        <span class="plate">01</span>
+        <div>
+          <p class="kicker"><span class="bar-sm"></span><span data-t="tsKicker"></span></p>
+          <h2 data-t="tsTitle"></h2>
+          <p class="lead" data-t="tsLead"></p>
+        </div>
+      </header>
 
-    <div class="stage">
-      <div class="led-housing"><svg class="led" id="sim-display" role="img" data-t-aria="stageAlt"></svg></div>
-      <p class="say" id="sim-say" aria-live="polite"></p>
-      <p class="now" id="sim-now"></p>
-      <div class="row center">
-        <button type="button" class="btn" id="sim-a" data-t="simA"></button>
-        <button type="button" class="btn" id="sim-b" data-t="simB"></button>
-        <button type="button" class="btn big" id="sim-race" data-t="simRace"></button>
+      <div class="sim">
+        <div class="sim-stage" id="sim-stage">
+          <canvas id="sim-canvas" role="img" data-t-aria="stageAlt3d"></canvas>
+          <div class="sim-tags" aria-hidden="true"></div>
+          <div class="sim-tip" hidden></div>
+          <div class="sim-views" role="group" data-t-aria="viewsLabel">
+            <button type="button" data-view="overview" data-t="vOverview"></button>
+            <button type="button" data-view="timer" data-t="vTimer"></button>
+            <button type="button" data-view="a" data-t="vA"></button>
+            <button type="button" data-view="b" data-t="vB"></button>
+          </div>
+          <p class="sim-hint" data-t="hintDrag"></p>
+          <div class="sim-loading" id="sim-loading"><span class="spin"></span><span data-t="loading3d"></span></div>
+          <div class="sim-fallback" id="sim-fallback" hidden>
+            <p><b data-t="noGlTitle"></b></p>
+            <p data-t="noGl"></p>
+          </div>
+        </div>
+
+        <aside class="side">
+          <h3 data-t="sideTitle"></h3>
+          <div class="led-housing"><svg class="led" id="sim-display" role="img" data-t-aria="stageAlt"></svg></div>
+          <p class="say" id="sim-say" aria-live="polite"></p>
+          <p class="now" id="sim-now"></p>
+          <ul class="cpstat">
+            <li data-cpstat="0"><b data-t="cpA"></b><span class="pill" data-role="state"></span><span class="dm" data-role="dist"></span></li>
+            <li data-cpstat="1"><b data-t="cpB"></b><span class="pill" data-role="state"></span><span class="dm" data-role="dist"></span></li>
+          </ul>
+          <div class="actions">
+            <button type="button" class="btn primary" id="sim-ride" data-t="simRide"></button>
+            <button type="button" class="btn ghost" id="sim-home" data-t="simHome"></button>
+            <button type="button" class="btn ghost" id="sim-tap" data-t="simTap"></button>
+            <button type="button" class="btn ghost" id="sim-hold" data-t="simHold"></button>
+          </div>
+          <h4 data-t="tryTitle"></h4>
+          <ul class="try">
+            <li data-t="try1"></li>
+            <li data-t="try2"></li>
+            <li data-t="try3"></li>
+            <li data-t="try4"></li>
+          </ul>
+        </aside>
       </div>
-      <div class="row center">
-        <button type="button" class="btn alt" id="sim-reset" data-t="simReset"></button>
-        <button type="button" class="btn alt" id="sim-mode" data-t="simMode"></button>
-      </div>
-      <p class="hint" data-t="simHint"></p>
 
       <details class="problems">
         <summary data-t="probTitle"></summary>
@@ -80,28 +261,21 @@
         <div class="grid">
           <fieldset class="ctl" data-cp="0">
             <legend data-t="cpA"></legend>
-            <div class="line"><span class="pill" data-role="state"></span></div>
             <label class="pwr"><input class="sw" type="checkbox" checked data-role="power"><span data-t="power"></span></label>
             <label class="pwr"><input class="sw" type="checkbox" checked data-role="sensor"><span data-t="plug"></span></label>
-            <div class="line"><label><span data-t="dist"></span> <b data-role="idlelabel"></b></label>
-              <div class="idle"><input type="range" data-role="idle" min="300" max="2600" step="10" value="1750" data-t-aria="dist"><i class="win" aria-hidden="true"></i></div></div>
-            <p class="hint" data-t="zone"></p>
             <div class="line"><label><span data-t="batt"></span> <b data-role="mvlabel"></b></label>
               <input type="range" data-role="mv" min="3300" max="4200" step="10" value="4200" data-t-aria="batt"></div>
           </fieldset>
           <fieldset class="ctl" data-cp="1">
             <legend data-t="cpB"></legend>
-            <div class="line"><span class="pill" data-role="state"></span></div>
             <label class="pwr"><input class="sw" type="checkbox" checked data-role="power"><span data-t="power"></span></label>
             <label class="pwr"><input class="sw" type="checkbox" checked data-role="sensor"><span data-t="plug"></span></label>
-            <div class="line"><label><span data-t="dist"></span> <b data-role="idlelabel"></b></label>
-              <div class="idle"><input type="range" data-role="idle" min="300" max="2600" step="10" value="1750" data-t-aria="dist"><i class="win" aria-hidden="true"></i></div></div>
-            <p class="hint" data-t="zone"></p>
             <div class="line"><label><span data-t="batt"></span> <b data-role="mvlabel"></b></label>
               <input type="range" data-role="mv" min="3300" max="4200" step="10" value="3800" data-t-aria="batt"></div>
           </fieldset>
           <fieldset class="ctl">
             <legend data-t="displayUnit"></legend>
+            <label class="pwr"><input class="sw" type="checkbox" checked id="own-power"><span data-t="power"></span></label>
             <div class="line"><label><span data-t="ownBatt"></span> <b id="own-label"></b></label>
               <input type="range" id="own-mv" min="3300" max="4200" step="10" value="3900" data-t-aria="ownBatt"></div>
           </fieldset>
@@ -109,284 +283,386 @@
             <legend data-t="world"></legend>
             <div class="line"><label for="sim-speed" data-t="speed"></label>
               <select id="sim-speed"><option value="1">×1</option><option value="5">×5</option><option value="20">×20</option></select></div>
+            <button type="button" class="btn ghost small" id="sim-reset-all" data-t="putBack"></button>
           </fieldset>
         </div>
       </details>
-    </div>
 
-    <h3 data-t="howTitle"></h3>
-    <ol class="missions">
-      <li><a href="#build"><svg class="icon"><use href="#i-wire"/></svg><b>1. <span data-t="m1"></span></b><span data-t="how1"></span></a></li>
-      <li><a href="#install"><svg class="icon"><use href="#i-pc"/></svg><b>2. <span data-t="m2"></span></b><span data-t="how2"></span></a></li>
-      <li><a href="#place"><svg class="icon"><use href="#i-tof"/></svg><b>3. <span data-t="m3"></span></b><span data-t="how3"></span></a></li>
-      <li><a href="#race"><svg class="icon"><use href="#i-watch"/></svg><b>4. <span data-t="m4"></span></b><span data-t="how4"></span></a></li>
-    </ol>
-    <div class="row center"><a class="btn big" href="#build" data-t="start"></a></div>
+      <h3 class="mid" data-t="howTitle2"></h3>
+      <ol class="missions">
+        <li><a href="#build"><svg class="icon"><use href="#i-wire"/></svg><span class="plate sm">1</span><b data-t="m1"></b><span data-t="how1"></span></a></li>
+        <li><a href="#install"><svg class="icon"><use href="#i-pc"/></svg><span class="plate sm">2</span><b data-t="m2"></b><span data-t="how2"></span></a></li>
+        <li><a href="#place"><svg class="icon"><use href="#i-tof"/></svg><span class="plate sm">3</span><b data-t="m3"></b><span data-t="how3"></span></a></li>
+        <li><a href="#race"><svg class="icon"><use href="#i-flag"/></svg><span class="plate sm">4</span><b data-t="m4"></b><span data-t="how4"></span></a></li>
+      </ol>
+    </div>
   </div>
 
   <!-- ===================== 1. BUILD ===================== -->
-  <div id="step-build" class="panel" hidden>
-    <h2 data-t="buildTitle"></h2>
-    <p data-t="buildIntro"></p>
+  <div id="step-build" class="page" hidden>
+    <div class="wrap">
+      <header class="pagehead">
+        <span class="plate">1</span>
+        <div><p class="kicker"><span class="bar-sm"></span><span data-t="m1"></span></p><h2 data-t="buildTitle"></h2><p class="lead" data-t="buildIntro"></p></div>
+      </header>
 
-    <div class="care">
-      <h3 data-t="careTitle"></h3>
-      <ul>
-        <li data-t="care1"></li>
-        <li data-t="care2"></li>
-        <li data-t="care3"></li>
-        <li data-t="care4"></li>
-      </ul>
+      <div class="care">
+        <h3 data-t="careTitle"></h3>
+        <ul>
+          <li data-t="care1"></li>
+          <li data-t="care2"></li>
+          <li data-t="care3"></li>
+          <li data-t="care4"></li>
+        </ul>
+      </div>
+
+      <h3 class="mid" data-t="partsTitle"></h3>
+      <div class="parts-cols">
+        <section>
+          <p class="groupname" data-t="gDisplay"></p>
+          <ul class="parts">
+            <li><svg class="icon"><use href="#i-esp"/></svg><span data-t="partC3"></span></li>
+            <li><svg class="icon"><use href="#i-led"/></svg><span data-t="partLed"></span></li>
+            <li><svg class="icon"><use href="#i-pwr"/></svg><span data-t="partPower"></span></li>
+            <li><svg class="icon"><use href="#i-btn"/></svg><span data-t="partBtn"></span></li>
+          </ul>
+        </section>
+        <section>
+          <p class="groupname" data-t="gCp"></p>
+          <ul class="parts">
+            <li><svg class="icon"><use href="#i-esp"/></svg><span data-t="partEsp"></span></li>
+            <li><svg class="icon"><use href="#i-tof"/></svg><span data-t="partTof"></span></li>
+            <li><svg class="icon"><use href="#i-target"/></svg><span data-t="partTarget"></span></li>
+          </ul>
+        </section>
+        <section>
+          <p class="groupname" data-t="gAll"></p>
+          <ul class="parts">
+            <li><svg class="icon"><use href="#i-bat"/></svg><span data-t="partBat"></span></li>
+            <li><svg class="icon"><use href="#i-res"/></svg><span data-t="partRes"></span></li>
+            <li><svg class="icon"><use href="#i-wire"/></svg><span data-t="partWires"></span></li>
+          </ul>
+          <p class="groupname" data-t="gTools"></p>
+          <ul class="parts">
+            <li><svg class="icon"><use href="#i-usb"/></svg><span data-t="partUsb"></span></li>
+            <li><svg class="icon"><use href="#i-pc"/></svg><span data-t="partPc"></span></li>
+          </ul>
+        </section>
+      </div>
+
+      <h3 class="mid" data-t="wiringTitle"></h3>
+      <p data-t="wiringHint"></p>
+      <div class="wiring-cols">
+        <section>
+          <h3 class="devname"><svg class="icon"><use href="#i-led"/></svg><span data-t="devDisplay"></span></h3>
+          <p class="msg" id="count-display" aria-live="polite"></p>
+          <div id="wires-display"></div>
+        </section>
+        <section>
+          <h3 class="devname"><svg class="icon"><use href="#i-tof"/></svg><span data-t="devCp"></span></h3>
+          <p class="msg" id="count-cp" aria-live="polite"></p>
+          <div id="wires-cp"></div>
+        </section>
+      </div>
+      <div class="tip"><p data-t="powerNote"></p></div>
+
+      <details>
+        <summary data-t="helper"></summary>
+        <p data-t="wiringTech"></p>
+      </details>
+
+      <div class="pager"><a class="btn ghost" href="#timer" data-t="back"></a><a class="btn primary" href="#install" data-t="next"></a></div>
     </div>
-
-    <h3 data-t="partsTitle"></h3>
-    <p class="groupname" data-t="gDisplay"></p>
-    <ul class="parts">
-      <li><svg class="icon"><use href="#i-esp"/></svg><span data-t="partC3"></span></li>
-      <li><svg class="icon"><use href="#i-led"/></svg><span data-t="partLed"></span></li>
-      <li><svg class="icon"><use href="#i-pwr"/></svg><span data-t="partPower"></span></li>
-      <li><svg class="icon"><use href="#i-btn"/></svg><span data-t="partBtn"></span></li>
-    </ul>
-    <p class="groupname" data-t="gCp"></p>
-    <ul class="parts">
-      <li><svg class="icon"><use href="#i-esp"/></svg><span data-t="partEsp"></span></li>
-      <li><svg class="icon"><use href="#i-tof"/></svg><span data-t="partTof"></span></li>
-      <li><svg class="icon"><use href="#i-target"/></svg><span data-t="partTarget"></span></li>
-    </ul>
-    <p class="groupname" data-t="gAll"></p>
-    <ul class="parts">
-      <li><svg class="icon"><use href="#i-bat"/></svg><span data-t="partBat"></span></li>
-      <li><svg class="icon"><use href="#i-res"/></svg><span data-t="partRes"></span></li>
-      <li><svg class="icon"><use href="#i-wire"/></svg><span data-t="partWires"></span></li>
-    </ul>
-    <p class="groupname" data-t="gTools"></p>
-    <ul class="parts">
-      <li><svg class="icon"><use href="#i-usb"/></svg><span data-t="partUsb"></span></li>
-      <li><svg class="icon"><use href="#i-pc"/></svg><span data-t="partPc"></span></li>
-    </ul>
-
-    <h2 style="margin-top:30px" data-t="wiringTitle"></h2>
-    <p data-t="wiringHint"></p>
-    <h3 data-t="devDisplay"></h3>
-    <p class="msg" id="count-display" aria-live="polite"></p>
-    <div id="wires-display"></div>
-    <h3 data-t="devCp"></h3>
-    <p class="msg" id="count-cp" aria-live="polite"></p>
-    <div id="wires-cp"></div>
-    <div class="tip"><p data-t="powerNote"></p></div>
-
-    <details>
-      <summary data-t="helper"></summary>
-      <p data-t="wiringTech"></p>
-    </details>
-
-    <div class="pager"><a class="btn alt" href="#home" data-t="back"></a><a class="btn next" href="#install" data-t="next"></a></div>
   </div>
 
-  <!-- ===================== 2. INSTALL ===================== -->
-  <div id="step-install" class="panel" hidden>
-    <h2 data-t="installTitle"></h2>
-    <p data-t="installIntro"></p>
-    <ol class="todo">
-      <li data-t="ins1"></li>
-      <li data-t="ins2"></li>
-      <li data-t="ins3"></li>
-      <li data-t="ins4"></li>
-      <li data-t="ins5"></li>
-    </ol>
+  <!-- ===================== 2. LOAD PROGRAMS ===================== -->
+  <div id="step-install" class="page" hidden>
+    <div class="wrap">
+      <header class="pagehead">
+        <span class="plate">2</span>
+        <div><p class="kicker"><span class="bar-sm"></span><span data-t="m2"></span></p><h2 data-t="installTitle"></h2><p class="lead" data-t="installIntro"></p></div>
+      </header>
 
-    <div class="boards">
-      <div class="board">
-        <svg class="icon"><use href="#i-led"/></svg>
-        <span class="count" data-t="once"></span>
-        <h3 data-t="boardDisplay"></h3>
-        <p data-t="boardDisplayInfo"></p>
-        <esp-web-install-button manifest="firmware/display.json">
-          <button slot="activate" type="button" class="btn big" data-t="installDisplay"></button>
-          <span slot="unsupported" class="msg bad" data-t="unsupported"></span>
-          <span slot="not-allowed" class="msg bad" data-t="needHttps"></span>
-        </esp-web-install-button>
-      </div>
-      <div class="board">
-        <svg class="icon"><use href="#i-tof"/></svg>
-        <span class="count" data-t="twice"></span>
-        <h3 data-t="boardCp"></h3>
-        <p data-t="boardCpInfo"></p>
-        <esp-web-install-button manifest="firmware/checkpoint.json">
-          <button slot="activate" type="button" class="btn big" data-t="installCp"></button>
-          <span slot="unsupported" class="msg bad" data-t="unsupported"></span>
-          <span slot="not-allowed" class="msg bad" data-t="needHttps"></span>
-        </esp-web-install-button>
-      </div>
+      <ol class="flow">
+        <li class="stage" id="stage-timer">
+          <div class="s-head"><span class="plate">A</span><svg class="icon"><use href="#i-led"/></svg></div>
+          <h3 data-t="s1Title"></h3>
+          <p data-t="s1Text"></p>
+          <ol class="todo small">
+            <li data-t="ins1"></li>
+            <li data-t="ins3"></li>
+            <li data-t="ins4"></li>
+          </ol>
+          <esp-web-install-button manifest="firmware/display.json">
+            <button slot="activate" type="button" class="btn primary wide" data-t="installDisplay"></button>
+            <span slot="unsupported" class="msg bad" data-t="unsupported"></span>
+            <span slot="not-allowed" class="msg bad" data-t="needHttps"></span>
+          </esp-web-install-button>
+          <p class="after" data-t="s1After"></p>
+        </li>
+
+        <li class="stage" id="stage-addr">
+          <div class="s-head"><span class="plate">B</span><svg class="icon"><use href="#i-hand"/></svg></div>
+          <h3 data-t="s2Title"></h3>
+          <p data-t="s2Text"></p>
+          <div class="addr" id="addr-show" aria-live="polite" data-empty="1">— : — : — : — : — : —</div>
+          <div class="row">
+            <button type="button" class="btn primary" id="addr-read" data-t="s2Read"></button>
+          </div>
+          <label class="field"><span data-t="s2Type"></span>
+            <input type="text" id="addr-input" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="23" placeholder="7C:DF:A1:00:42:18">
+          </label>
+          <p class="msg" id="addr-msg" aria-live="polite"></p>
+          <p class="small" id="addr-help" data-t="s2Help"></p>
+        </li>
+
+        <li class="stage locked" id="stage-cp">
+          <div class="s-head"><span class="plate">C</span><svg class="icon"><use href="#i-tof"/></svg></div>
+          <h3 data-t="s3Title"></h3>
+          <p data-t="s3Text"></p>
+          <ol class="todo small">
+            <li data-t="s3a"></li>
+            <li data-t="s3b"></li>
+            <li data-t="s3c"></li>
+          </ol>
+          <esp-web-install-button id="cp-install" manifest="firmware/checkpoint.json">
+            <button slot="activate" type="button" class="btn primary wide" id="cp-btn" data-t="installCp" disabled></button>
+            <span slot="unsupported" class="msg bad" data-t="unsupported"></span>
+            <span slot="not-allowed" class="msg bad" data-t="needHttps"></span>
+          </esp-web-install-button>
+          <p class="after" id="cp-after" data-t="s3Locked"></p>
+        </li>
+      </ol>
+
+      <div class="tip"><p data-t="whyAddr"></p><p data-t="sameDay"></p></div>
+      <div class="tip"><p data-t="noPort"></p></div>
+
+      <h3 class="mid" data-t="workedTitle"></h3>
+      <ul>
+        <li data-t="worked1"></li>
+        <li data-t="worked2"></li>
+      </ul>
+
+      <details>
+        <summary data-t="helper"></summary>
+        <p data-t="installTech"></p>
+        <p data-t="pairTech"></p>
+      </details>
+
+      <div class="pager"><a class="btn ghost" href="#build" data-t="back"></a><a class="btn primary" href="#place" data-t="next"></a></div>
     </div>
-
-    <div class="tip"><p data-t="sameDay"></p><p data-t="noPort"></p></div>
-
-    <h3 data-t="workedTitle"></h3>
-    <ul>
-      <li data-t="worked1"></li>
-      <li data-t="worked2"></li>
-    </ul>
-
-    <details>
-      <summary data-t="helper"></summary>
-      <p data-t="installTech"></p>
-    </details>
-
-    <div class="pager"><a class="btn alt" href="#build" data-t="back"></a><a class="btn next" href="#place" data-t="next"></a></div>
   </div>
 
   <!-- ===================== 3. SET UP ===================== -->
-  <div id="step-place" class="panel" hidden>
-    <h2 data-t="placeTitle"></h2>
+  <div id="step-place" class="page" hidden>
+    <div class="wrap">
+      <header class="pagehead">
+        <span class="plate">3</span>
+        <div><p class="kicker"><span class="bar-sm"></span><span data-t="m3"></span></p><h2 data-t="placeTitle"></h2></div>
+      </header>
 
-    <div class="fig" role="img" data-t-aria="figAlt">
-      <svg viewBox="0 0 760 380" aria-hidden="true">
-        <defs>
-          <marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#14213d"/></marker>
-          <marker id="ahs" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#14213d"/></marker>
-        </defs>
-        <rect width="760" height="380" fill="#dff3d2"/>
-        <rect y="122" width="760" height="130" fill="#e8d3a8" stroke="#14213d" stroke-width="3"/>
-        <!-- rider -->
-        <path d="M30 150H724" stroke="#14213d" stroke-width="4" stroke-dasharray="2 10" stroke-linecap="round" marker-end="url(#ah)"/>
-        <circle cx="76" cy="150" r="15" fill="#ffc928" stroke="#14213d" stroke-width="3"/>
-        <text x="76" y="190" text-anchor="middle" class="small" data-t="figRider"></text>
-        <!-- gate 1 -->
-        <rect x="150" y="100" width="70" height="16" rx="3" fill="#14213d"/>
-        <text x="185" y="88" text-anchor="middle" font-size="16" data-t="figBoard"></text>
-        <path d="M185 262V118" stroke="#dc2626" stroke-width="5" stroke-dasharray="10 8"/>
-        <rect x="135" y="256" width="100" height="42" rx="8" fill="#14213d"/>
-        <circle cx="185" cy="256" r="6" fill="#ffc928" stroke="#14213d" stroke-width="2"/>
-        <text x="185" y="283" text-anchor="middle" font-size="14" style="fill:#fff" data-t="figCp"></text>
-        <path d="M250 130V246" stroke="#14213d" stroke-width="3" marker-start="url(#ahs)" marker-end="url(#ah)"/>
-        <text x="262" y="222" font-size="17" data-t="figDist"></text>
-        <text x="185" y="40" text-anchor="middle" font-size="17" data-t="figStart"></text>
-        <!-- gate 2 -->
-        <rect x="540" y="100" width="70" height="16" rx="3" fill="#14213d"/>
-        <text x="575" y="88" text-anchor="middle" font-size="16" data-t="figBoard"></text>
-        <path d="M575 262V118" stroke="#dc2626" stroke-width="5" stroke-dasharray="10 8"/>
-        <rect x="525" y="256" width="100" height="42" rx="8" fill="#14213d"/>
-        <circle cx="575" cy="256" r="6" fill="#ffc928" stroke="#14213d" stroke-width="2"/>
-        <text x="575" y="283" text-anchor="middle" font-size="14" style="fill:#fff" data-t="figCp"></text>
-        <path d="M640 130V246" stroke="#14213d" stroke-width="3" marker-start="url(#ahs)" marker-end="url(#ah)"/>
-        <text x="652" y="222" font-size="17" data-t="figDist"></text>
-        <text x="575" y="40" text-anchor="middle" font-size="17" data-t="figStop"></text>
-        <!-- display unit, talking to both checkpoints by radio -->
-        <path d="M330 338L238 298M430 338L522 298" stroke="#2563eb" stroke-width="4" stroke-dasharray="3 9" stroke-linecap="round" fill="none"/>
-        <rect x="318" y="320" width="124" height="48" rx="8" fill="#14213d"/>
-        <text x="380" y="353" text-anchor="middle" font-size="24" style="fill:#ff5a2c;letter-spacing:2px">00.00</text>
-        <text x="380" y="312" text-anchor="middle" font-size="15" data-t="figDisplay"></text>
-      </svg>
+      <div class="two">
+        <div class="fig" role="img" data-t-aria="figAlt">
+          <svg viewBox="0 0 760 380" aria-hidden="true">
+            <defs>
+              <marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#f2efe6"/></marker>
+              <marker id="ahs" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#f2efe6"/></marker>
+            </defs>
+            <rect width="760" height="380" fill="#10131a"/>
+            <rect y="122" width="760" height="130" fill="#7b533a"/>
+            <path d="M0 124H760M0 250H760" stroke="#f2efe6" stroke-width="4"/>
+            <path d="M30 150H724" stroke="#f2efe6" stroke-width="4" stroke-dasharray="2 10" stroke-linecap="round" marker-end="url(#ah)"/>
+            <circle cx="76" cy="150" r="15" fill="#ffd60a" stroke="#0b0d11" stroke-width="3"/>
+            <text x="76" y="190" text-anchor="middle" class="small" data-t="figRider"></text>
+            <!-- gate 1 -->
+            <rect x="150" y="100" width="70" height="16" rx="3" fill="#f2efe6"/>
+            <text x="185" y="88" text-anchor="middle" font-size="16" data-t="figBoard"></text>
+            <path d="M185 262V118" stroke="#ff3b30" stroke-width="5" stroke-dasharray="10 8"/>
+            <rect x="135" y="256" width="100" height="42" rx="8" fill="#20242c" stroke="#ffd60a" stroke-width="3"/>
+            <circle cx="185" cy="256" r="6" fill="#2ee59d"/>
+            <text x="185" y="283" text-anchor="middle" font-size="14" style="fill:#fff" data-t="figCp"></text>
+            <path d="M250 130V246" stroke="#f2efe6" stroke-width="3" marker-start="url(#ahs)" marker-end="url(#ah)"/>
+            <text x="262" y="222" font-size="17" data-t="figDist"></text>
+            <text x="185" y="40" text-anchor="middle" font-size="17" data-t="figStart"></text>
+            <!-- gate 2 -->
+            <rect x="540" y="100" width="70" height="16" rx="3" fill="#f2efe6"/>
+            <text x="575" y="88" text-anchor="middle" font-size="16" data-t="figBoard"></text>
+            <path d="M575 262V118" stroke="#ff3b30" stroke-width="5" stroke-dasharray="10 8"/>
+            <rect x="525" y="256" width="100" height="42" rx="8" fill="#20242c" stroke="#ffd60a" stroke-width="3"/>
+            <circle cx="575" cy="256" r="6" fill="#2ee59d"/>
+            <text x="575" y="283" text-anchor="middle" font-size="14" style="fill:#fff" data-t="figCp"></text>
+            <path d="M640 130V246" stroke="#f2efe6" stroke-width="3" marker-start="url(#ahs)" marker-end="url(#ah)"/>
+            <text x="652" y="222" font-size="17" data-t="figDist"></text>
+            <text x="575" y="40" text-anchor="middle" font-size="17" data-t="figStop"></text>
+            <!-- display unit, talking to both checkpoints by radio -->
+            <path d="M330 338L238 298M430 338L522 298" stroke="#3ea6ff" stroke-width="4" stroke-dasharray="3 9" stroke-linecap="round" fill="none"/>
+            <rect x="318" y="320" width="124" height="48" rx="8" fill="#20242c" stroke="#ffd60a" stroke-width="3"/>
+            <text x="380" y="353" text-anchor="middle" font-size="24" style="fill:#ff5a2c;letter-spacing:2px">00.00</text>
+            <text x="380" y="312" text-anchor="middle" font-size="15" data-t="figDisplay"></text>
+          </svg>
+        </div>
+        <ol class="todo">
+          <li data-t="pl1"></li>
+          <li data-t="pl2"></li>
+          <li data-t="pl3"></li>
+          <li data-t="pl4"></li>
+          <li data-t="pl5"></li>
+          <li data-t="pl6"></li>
+        </ol>
+      </div>
+
+      <h3 class="mid" data-t="readTitle"></h3>
+      <p data-t="readIntro"></p>
+      <div class="minis">
+        <div class="mini good"><div class="led-housing small"><svg class="led" data-mini="0,0.,0,0" aria-hidden="true"></svg></div><p data-t="rdy"></p></div>
+        <div class="mini bad"><div class="led-housing small"><svg class="led" data-mini="0,0.,0,0|,,0,0" aria-hidden="true"></svg></div><p data-t="rd1"></p></div>
+        <div class="mini bad"><div class="led-housing small"><svg class="led" data-mini="0,0.,0,0|0,0.,," aria-hidden="true"></svg></div><p data-t="rd2"></p></div>
+        <div class="mini bad"><div class="led-housing small"><svg class="led" data-mini="0,0.,0,0|,,," aria-hidden="true"></svg></div><p data-t="rdAll"></p></div>
+      </div>
+      <div class="tip"><p data-t="whichOne"></p></div>
+
+      <h3 class="mid" data-t="whyTitle"></h3>
+      <p data-t="whyIntro"></p>
+      <div class="minis">
+        <div class="mini good"><div class="led-housing small"><svg class="led" data-mini="1,o,2,o" aria-hidden="true"></svg></div><p data-t="lOk"></p></div>
+        <div class="mini bad"><div class="led-housing small"><svg class="led" data-mini="1,-,2,o|,,2,o" aria-hidden="true"></svg></div><p data-t="lOff"></p></div>
+        <div class="mini bad"><div class="led-housing small"><svg class="led" data-mini="1,E,2,o|,,2,o" aria-hidden="true"></svg></div><p data-t="lFault"></p></div>
+        <div class="mini bad"><div class="led-housing small"><svg class="led" data-mini="1,r,2,o|,,2,o" aria-hidden="true"></svg></div><p data-t="lRange"></p></div>
+      </div>
+      <div class="tip good"><p data-t="warnOnly"></p></div>
+
+      <details>
+        <summary data-t="helper"></summary>
+        <p data-t="placeTech"></p>
+      </details>
+
+      <div class="pager"><a class="btn ghost" href="#install" data-t="back"></a><a class="btn primary" href="#race" data-t="next"></a></div>
     </div>
-
-    <ol class="todo">
-      <li data-t="pl1"></li>
-      <li data-t="pl2"></li>
-      <li data-t="pl3"></li>
-      <li data-t="pl4"></li>
-      <li data-t="pl5"></li>
-      <li data-t="pl6"></li>
-    </ol>
-
-    <h2 style="margin-top:30px" data-t="readTitle"></h2>
-    <p data-t="readIntro"></p>
-    <div class="minis">
-      <div class="mini good"><div class="led-housing small"><svg class="led" data-mini="0,0.,0,0" aria-hidden="true"></svg></div><p data-t="rdy"></p></div>
-      <div class="mini bad"><div class="led-housing small"><svg class="led" data-mini="0,0.,0,0|,,0,0" aria-hidden="true"></svg></div><p data-t="rd1"></p></div>
-      <div class="mini bad"><div class="led-housing small"><svg class="led" data-mini="0,0.,0,0|0,0.,," aria-hidden="true"></svg></div><p data-t="rd2"></p></div>
-      <div class="mini bad"><div class="led-housing small"><svg class="led" data-mini="0,0.,0,0|,,," aria-hidden="true"></svg></div><p data-t="rdAll"></p></div>
-    </div>
-    <div class="tip"><p data-t="whichOne"></p></div>
-
-    <h3 data-t="whyTitle"></h3>
-    <p data-t="whyIntro"></p>
-    <div class="minis">
-      <div class="mini good"><div class="led-housing small"><svg class="led" data-mini="1,o,2,o" aria-hidden="true"></svg></div><p data-t="lOk"></p></div>
-      <div class="mini bad"><div class="led-housing small"><svg class="led" data-mini="1,-,2,o|,,2,o" aria-hidden="true"></svg></div><p data-t="lOff"></p></div>
-      <div class="mini bad"><div class="led-housing small"><svg class="led" data-mini="1,E,2,o|,,2,o" aria-hidden="true"></svg></div><p data-t="lFault"></p></div>
-      <div class="mini bad"><div class="led-housing small"><svg class="led" data-mini="1,r,2,o|,,2,o" aria-hidden="true"></svg></div><p data-t="lRange"></p></div>
-    </div>
-    <div class="tip good"><p data-t="warnOnly"></p></div>
-
-    <details>
-      <summary data-t="helper"></summary>
-      <p data-t="placeTech"></p>
-    </details>
-
-    <div class="pager"><a class="btn alt" href="#install" data-t="back"></a><a class="btn next" href="#race" data-t="next"></a></div>
   </div>
 
   <!-- ===================== 4. RACE ===================== -->
-  <div id="step-race" class="panel" hidden>
-    <h2 data-t="raceTitle"></h2>
-    <ol class="todo">
-      <li data-t="rc1"></li>
-      <li data-t="rc2"></li>
-      <li data-t="rc3"></li>
-      <li data-t="rc4"></li>
-    </ol>
-    <div class="tip good"><p data-t="eitherWay"></p></div>
+  <div id="step-race" class="page" hidden>
+    <div class="wrap">
+      <header class="pagehead">
+        <span class="plate">4</span>
+        <div><p class="kicker"><span class="bar-sm"></span><span data-t="m4"></span></p><h2 data-t="raceTitle"></h2></div>
+      </header>
 
-    <h3 data-t="btnTitle"></h3>
-    <table>
-      <tr><td data-t="btnTap"></td><td data-t="btnTapDo"></td></tr>
-      <tr><td data-t="btnHold"></td><td data-t="btnHoldDo"></td></tr>
-    </table>
+      <div class="two">
+        <div>
+          <ol class="todo">
+            <li data-t="rc1"></li>
+            <li data-t="rc2"></li>
+            <li data-t="rc3"></li>
+            <li data-t="rc4"></li>
+          </ol>
+          <div class="tip good"><p data-t="eitherWay"></p></div>
+        </div>
+        <div>
+          <h3 data-t="btnTitle"></h3>
+          <table>
+            <tr><td data-t="btnTap"></td><td data-t="btnTapDo"></td></tr>
+            <tr><td data-t="btnHold"></td><td data-t="btnHoldDo"></td></tr>
+          </table>
+        </div>
+      </div>
 
-    <h3 data-t="modesTitle"></h3>
-    <div class="minis">
-      <div class="mini"><div class="led-housing small"><svg class="led" data-mini="1,2.,3,4" aria-hidden="true"></svg></div><p><b>P1 · <span data-t="modeP1"></span></b><br><span data-t="modeP1d"></span></p></div>
-      <div class="mini"><div class="led-housing small"><svg class="led" data-mini="0,5.,0.,0" aria-hidden="true"></svg></div><p><b>P2 · <span data-t="modeP2"></span></b><br><span data-t="modeP2d"></span></p></div>
-      <div class="mini"><div class="led-housing small"><svg class="led" data-mini="7,7,7,7" aria-hidden="true"></svg></div><p><b>P3 · <span data-t="modeP3"></span></b><br><span data-t="modeP3d"></span></p></div>
+      <h3 class="mid" data-t="modesTitle"></h3>
+      <div class="minis three">
+        <div class="mini"><div class="led-housing small"><svg class="led" data-mini="1,2.,3,4" aria-hidden="true"></svg></div><p><b>P1 · <span data-t="modeP1"></span></b><br><span data-t="modeP1d"></span></p></div>
+        <div class="mini"><div class="led-housing small"><svg class="led" data-mini="0,5.,0.,0" aria-hidden="true"></svg></div><p><b>P2 · <span data-t="modeP2"></span></b><br><span data-t="modeP2d"></span></p></div>
+        <div class="mini"><div class="led-housing small"><svg class="led" data-mini="7,7,7,7" aria-hidden="true"></svg></div><p><b>P3 · <span data-t="modeP3"></span></b><br><span data-t="modeP3d"></span></p></div>
+      </div>
+      <p data-t="modeNote"></p>
+
+      <h3 class="mid" data-t="batTitle"></h3>
+      <p data-t="batIntro"></p>
+      <div class="minis two-col">
+        <div class="mini"><div class="led-housing small"><svg class="led" data-mini="b,0.,8.,5" aria-hidden="true"></svg></div><p data-t="batScreen"></p></div>
+        <div class="mini bad"><div class="led-housing small"><svg class="led" data-mini="1,2.,3,4.|1,2.,3,4" aria-hidden="true"></svg></div><p data-t="batDot"></p></div>
+      </div>
+      <p data-t="batLow"></p>
+
+      <div class="care">
+        <h3 data-t="chargeTitle"></h3>
+        <ul>
+          <li data-t="charge1"></li>
+          <li data-t="charge2"></li>
+          <li data-t="charge3"></li>
+        </ul>
+      </div>
+
+      <div class="pager"><a class="btn ghost" href="#place" data-t="back"></a><a class="btn primary" href="#home" data-t="homeLink"></a></div>
     </div>
-    <p data-t="modeNote"></p>
-
-    <h3 data-t="batTitle"></h3>
-    <p data-t="batIntro"></p>
-    <div class="minis">
-      <div class="mini"><div class="led-housing small"><svg class="led" data-mini="b,0.,8.,5" aria-hidden="true"></svg></div><p data-t="batScreen"></p></div>
-      <div class="mini bad"><div class="led-housing small"><svg class="led" data-mini="1,2.,3,4.|1,2.,3,4" aria-hidden="true"></svg></div><p data-t="batDot"></p></div>
-    </div>
-    <p data-t="batLow"></p>
-
-    <div class="care">
-      <h3 data-t="chargeTitle"></h3>
-      <ul>
-        <li data-t="charge1"></li>
-        <li data-t="charge2"></li>
-        <li data-t="charge3"></li>
-      </ul>
-    </div>
-
-    <div class="pager"><a class="btn alt" href="#place" data-t="back"></a><a class="btn next" href="#home" data-t="homeLink"></a></div>
   </div>
 
-  <details class="help">
-    <summary data-t="helpTitle"></summary>
-    <table>
-      <tr><td data-t="p1"></td><td data-t="s1"></td></tr>
-      <tr><td data-t="p2"></td><td data-t="s2"></td></tr>
-      <tr><td data-t="p3"></td><td data-t="s3"></td></tr>
-      <tr><td data-t="p4"></td><td data-t="s4"></td></tr>
-      <tr><td data-t="p5"></td><td data-t="s5"></td></tr>
-      <tr><td data-t="p6"></td><td data-t="s6"></td></tr>
-      <tr><td data-t="p7"></td><td data-t="s7"></td></tr>
-      <tr><td data-t="p8"></td><td data-t="s8"></td></tr>
-      <tr><td data-t="p9"></td><td data-t="s9"></td></tr>
-      <tr><td data-t="p10"></td><td data-t="s10"></td></tr>
-    </table>
-  </details>
+  <!-- ===================== GATE CONTROLLER (coming next) ===================== -->
+  <div id="step-gate" class="page" hidden>
+    <div class="wrap">
+      <header class="pagehead">
+        <span class="plate dim">02</span>
+        <div>
+          <p class="kicker"><span class="bar-sm"></span><span data-t="p2Tag"></span></p>
+          <h2 data-t="p2Name"></h2>
+          <p class="lead" data-t="gateLead"></p>
+        </div>
+      </header>
+      <div class="gate-card">
+        <svg viewBox="0 0 560 300" aria-hidden="true">
+          <defs><pattern id="stripes3" width="16" height="16" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="16" fill="#ffd60a"/><rect x="8" width="8" height="16" fill="#14161c"/></pattern></defs>
+          <path d="M0 300 L0 120 L250 120 L520 262 L560 262 L560 300Z" fill="#12151c"/>
+          <path d="M0 126 L246 126 L300 154 L0 154Z" fill="#7b533a"/>
+          <path d="M214 126 V64M262 126 V74" stroke="#2c313b" stroke-width="7" stroke-linecap="round"/>
+          <path d="M200 70 L276 88" stroke="url(#stripes3)" stroke-width="16"/>
+          <circle cx="214" cy="64" r="7" fill="#ffd60a"/>
+        </svg>
+        <div>
+          <p data-t="gateP1"></p>
+          <p data-t="gateP2"></p>
+          <div class="cta">
+            <a class="btn primary" href="#timer" data-t="p1Try"></a>
+            <a class="btn ghost" href="https://github.com/dviviantoro/detbmx" data-t="gateWatch"></a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
 
-  <footer>
-    <p><a href="https://github.com/dviviantoro/detbmx" data-t="footRepo"></a></p>
-  </footer>
+  <div class="wrap">
+    <details class="help">
+      <summary data-t="helpTitle"></summary>
+      <table>
+        <tr><td data-t="p1"></td><td data-t="s1"></td></tr>
+        <tr><td data-t="p2"></td><td data-t="s2"></td></tr>
+        <tr><td data-t="p3"></td><td data-t="s3"></td></tr>
+        <tr><td data-t="p4"></td><td data-t="s4"></td></tr>
+        <tr><td data-t="p5"></td><td data-t="s5"></td></tr>
+        <tr><td data-t="p6"></td><td data-t="s6"></td></tr>
+        <tr><td data-t="p7"></td><td data-t="s7"></td></tr>
+        <tr><td data-t="p8"></td><td data-t="s8"></td></tr>
+        <tr><td data-t="p9"></td><td data-t="s9"></td></tr>
+        <tr><td data-t="p10"></td><td data-t="s10"></td></tr>
+        <tr><td data-t="p11"></td><td data-t="s11"></td></tr>
+      </table>
+    </details>
+  </div>
 </main>
 
+<footer class="foot">
+  <div class="checker" aria-hidden="true"></div>
+  <div class="wrap foot-in">
+    <span class="wordmark">DET<b>BMX</b></span>
+    <p><a href="https://github.com/dviviantoro/detbmx" data-t="footRepo"></a></p>
+  </div>
+</footer>
+
 <script src="assets/sim-core.js"></script>
+<script src="assets/peer.js"></script>
 <script src="assets/i18n.js"></script>
 <script src="assets/led.js"></script>
+<script src="assets/sim3d.js"></script>
 <script src="assets/sim-ui.js"></script>
+<script src="assets/pair.js"></script>
 <script src="assets/app.js"></script>
 <script type="module" src="vendor/esp-web-tools/install-button.js"></script>
 </body>

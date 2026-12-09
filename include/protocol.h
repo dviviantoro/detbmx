@@ -1,7 +1,10 @@
 #pragma once
 #include <stdint.h>
 
-// Packets sent by a checkpoint to the display via ESP-NOW (broadcast, so no MAC addresses to configure).
+// Packets sent by a checkpoint to the display via ESP-NOW.
+// A checkpoint sends to the display's own (MAC) address once it is "registered": the address is stored in a
+// small flash area called "peer" (see PeerConfig below and partitions_checkpoint.csv). A checkpoint that was
+// never registered broadcasts instead, so a bench setup still works without any address.
 // The packet size changed when `flags` was added: flash the display and both checkpoints together,
 // an old device simply ignores packets of the wrong size.
 #define ESPNOW_CHANNEL 1
@@ -28,3 +31,25 @@ struct __attribute__((packed)) CheckpointPacket {
   uint8_t  batteryPct;  // battery charge 0..100
   uint8_t  flags;       // FLAG_*
 };
+
+// ---- Registering a checkpoint to its display (timer) ----
+// The guide page flashes the checkpoint program and, next to it, a 4 KB image holding this record at the
+// start of the "peer" partition (offset PEER_FLASH_OFFSET, must match partitions_checkpoint.csv).
+#define PEER_PARTITION_NAME    "peer"
+#define PEER_PARTITION_SUBTYPE 0x40          // custom data partition
+#define PEER_FLASH_OFFSET      0x150000
+#define PEER_MAGIC             "DBMX"
+#define PEER_VERSION           1
+
+struct __attribute__((packed)) PeerConfig {
+  char    magic[4];    // PEER_MAGIC
+  uint8_t version;     // PEER_VERSION
+  uint8_t mac[6];      // the display's Wi-Fi (station) address
+  uint8_t check;       // version ^ mac[0..5] ^ 0xA5
+};
+
+inline uint8_t peerCheck(const PeerConfig &c) {
+  uint8_t x = c.version ^ 0xA5;
+  for (int i = 0; i < 6; i++) x ^= c.mac[i];
+  return x;
+}

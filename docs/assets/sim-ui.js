@@ -1,5 +1,5 @@
-/* The "try it" simulator on the home page: the real timer logic (sim-core.js) behind big friendly buttons,
-   with a sentence under the display that says what the display means. */
+/* The "try it" page: the real timer logic (sim-core.js) in a 3D model (sim3d.js), plus a side panel that says in plain
+   words what the display means. If the 3D model cannot start, the side panel still works on its own. */
 (function () {
   'use strict';
   var Core = window.RaceSimCore, App = window.DetBMX;
@@ -12,6 +12,7 @@
   var disp = App.LedDisplay(svg);
   var sim = new Core.Sim({ onLog: function () {} });
   var vnow = 0, speed = 1;
+  var scene = null, sceneState = 'idle';   // idle | loading | ready | failed
 
   // Power both checkpoints. A first, so A becomes "checkpoint 1" on the display.
   sim.setCpPower(0, true);
@@ -21,40 +22,31 @@
     var s = Number(v).toFixed(digits);
     return App.getLang() === 'id' ? s.replace('.', ',') : s;
   }
+  function timerOn() { return scene ? scene.timerOn() : true; }
 
   // a short message that replaces the explanation for a few seconds
   var note = { text: '', until: 0 };
   function flash(text) { note.text = text; note.until = performance.now() + 3500; readout(); }
 
-  // ---------- controls ----------
+  // ---------- the side panel controls ----------
   var cpBox = [];
   document.querySelectorAll('[data-cp]').forEach(function (box) {
     var i = +box.getAttribute('data-cp');
     var q = function (r) { return box.querySelector('[data-role=' + r + ']'); };
-    var c = { power: q('power'), sensor: q('sensor'), idle: q('idle'), idleLabel: q('idlelabel'), mv: q('mv'), mvLabel: q('mvlabel'), pill: q('state') };
+    var c = { power: q('power'), sensor: q('sensor'), mv: q('mv'), mvLabel: q('mvlabel') };
     cpBox[i] = c;
-
-    // mark the right-distance window under the slider; 16 px = thumb width
-    var lo = +c.idle.min, hi = +c.idle.max, W = Core.CFG;
-    var win = box.querySelector('.win');
-    win.style.left = 'calc(8px + (100% - 16px) * ' + ((W.IDLE_MIN_MM - lo) / (hi - lo)) + ')';
-    win.style.width = 'calc((100% - 16px) * ' + ((W.IDLE_MAX_MM - W.IDLE_MIN_MM) / (hi - lo)) + ')';
-
     c.show = function () {
-      var d = +c.idle.value, v = +c.mv.value;
-      c.idleLabel.textContent = num(d / 1000, 2) + ' m';
+      var v = +c.mv.value;
       c.mvLabel.textContent = num(v / 1000, 2) + ' V · ' + Core.batteryPercentFromMv(v) + ' %';
-      sim.setIdleMm(i, d);
       sim.cps[i].mv = v;
     };
-    c.idle.addEventListener('input', c.show);
     c.mv.addEventListener('input', c.show);
     c.show();
-    c.power.addEventListener('change', function () { sim.setCpPower(i, c.power.checked); });
-    c.sensor.addEventListener('change', function () { sim.setSensor(i, c.sensor.checked); });
+    c.power.addEventListener('change', function () { if (scene) scene.setPower(i, c.power.checked, true); else sim.setCpPower(i, c.power.checked); });
+    c.sensor.addEventListener('change', function () { if (scene) scene.setPlug(i, c.sensor.checked, true); else sim.setSensor(i, c.sensor.checked); });
   });
 
-  var own = $('own-mv'), ownLabel = $('own-label');
+  var own = $('own-mv'), ownLabel = $('own-label'), ownPower = $('own-power');
   function showOwn() {
     var v = +own.value;
     sim.ownMv = v;
@@ -62,20 +54,33 @@
   }
   own.addEventListener('input', showOwn);
   showOwn();
+  ownPower.addEventListener('change', function () { if (scene) scene.setTimerPower(ownPower.checked, true); });
   App.onLang(function () { cpBox.forEach(function (c) { c.show(); }); showOwn(); });
 
-  function cross(i) {
-    var cp = sim.cps[i];
-    if (!cp.on) { flash(t('isOff', { name: cp.name })); return; }
-    if (!cp.sensorWanted || !cp.sensorOk) { flash(t('noSensor', { name: cp.name })); return; }
-    sim.cross(i);
-  }
-  $('sim-a').addEventListener('click', function () { cross(0); });
-  $('sim-b').addEventListener('click', function () { cross(1); });
-  $('sim-reset').addEventListener('click', function () { sim.shortPress(); });
-  $('sim-mode').addEventListener('click', function () { sim.longPress(); });
   $('sim-speed').addEventListener('change', function (e) { speed = +e.target.value; });
-  $('sim-race').addEventListener('click', function () {
+
+  // the 3D model tells us when the user clicked a switch in the scene
+  function onSceneEvent(e) {
+    if (e.type === 'power') cpBox[e.i].power.checked = e.on;
+    else if (e.type === 'sensor') cpBox[e.i].sensor.checked = e.ok;
+    else if (e.type === 'timer') ownPower.checked = e.on;
+  }
+
+  $('sim-tap').addEventListener('click', function () {
+    if (!timerOn()) { flash(t('sayTimerOff')); return; }
+    sim.shortPress();
+  });
+  $('sim-hold').addEventListener('click', function () {
+    if (!timerOn()) { flash(t('sayTimerOff')); return; }
+    sim.longPress();
+  });
+  $('sim-ride').addEventListener('click', function () {
+    if (scene) {
+      if (!sim.cps[0].on || !sim.cps[1].on) flash(t('needOn'));
+      scene.sendRider();
+      return;
+    }
+    // no 3D: just walk through both checkpoints
     if (!sim.cps[0].on || !sim.cps[1].on) { flash(t('needOn')); return; }
     if (sim.state !== Core.ST_READY || sim.mode === Core.MODE_TEST) {
       if (sim.mode === Core.MODE_TEST) sim.serialNextMode(); else sim.serialReset();
@@ -83,11 +88,21 @@
     sim.at(sim.now + 600, function () { sim.cross(0); });
     sim.at(sim.now + 600 + 4200 + 60, function () { sim.cross(1); });
   });
+  $('sim-home').addEventListener('click', function () { if (scene) scene.riderHome(); });
+  $('sim-reset-all').addEventListener('click', function () {
+    if (scene) scene.resetAll();
+    cpBox.forEach(function (c) { c.power.checked = true; c.sensor.checked = true; });
+    ownPower.checked = true;
+  });
+  document.querySelectorAll('[data-view]').forEach(function (b) {
+    b.addEventListener('click', function () { if (scene) scene.setView(b.getAttribute('data-view')); });
+  });
 
-  // ---------- the sentence under the display ----------
+  // ---------- the sentence beside the display ----------
   var WHY = { offline: 'whyOffline', fault: 'whyFault', range: 'whyRange' };
 
   function explain() {
+    if (!timerOn()) return t('sayTimerOff');
     if (sim.now < sim.bootEnd) return t('sayBoot');
     if (sim.now < sim.bannerUntil) return t('sayMode', { n: sim.mode + 1, name: t('modeName' + sim.mode) });
     if (sim.mode === Core.MODE_TEST) return t('sayTest');
@@ -105,7 +120,7 @@
   }
 
   function pageNote() {
-    if (sim.state !== Core.ST_READY || sim.now < sim.bannerUntil || sim.mode === Core.MODE_TEST) return '';
+    if (!timerOn() || sim.state !== Core.ST_READY || sim.now < sim.bannerUntil || sim.mode === Core.MODE_TEST) return '';
     switch (sim.page) {
       case 'link': return t('pgLink');
       case 'bat0': return t('pgBat0', { p: sim.ownPct });
@@ -118,32 +133,68 @@
 
   var STATE_KEY = { ready: 'stReady', range: 'stRange', fault: 'stFault', offline: 'stOff' };
   var sayEl = $('sim-say'), nowEl = $('sim-now');
+  var stat = [0, 1].map(function (i) {
+    var li = document.querySelector('[data-cpstat="' + i + '"]');
+    return { pill: li.querySelector('[data-role=state]'), dist: li.querySelector('[data-role=dist]') };
+  });
 
   function readout() {
     var say = performance.now() < note.until ? note.text : explain();
     if (sayEl.textContent !== say) sayEl.textContent = say;      // only on change: it is a live region
     var now = pageNote();
     if (nowEl.textContent !== now) nowEl.textContent = now;
-    // the pill on each checkpoint shows what the display thinks of that checkpoint
+    // what the display thinks of each checkpoint, and what its sensor sees
     for (var c = 0; c < 2; c++) {
       var st = 'offline';
       for (var k = 0; k < 4; k++) if (sim.sources[k].used && sim.sources[k].label === sim.cps[c].name) st = sim.sensorState(k);
-      var pill = cpBox[c].pill;
-      pill.textContent = t(STATE_KEY[st]);
+      if (!timerOn()) st = 'offline';
+      var pill = stat[c].pill, txt = t(STATE_KEY[st]);
+      if (pill.textContent !== txt) pill.textContent = txt;
       pill.className = 'pill' + (st === 'ready' ? ' ready' : st === 'offline' ? '' : ' warn');
+      var d = '';
+      if (scene && sim.cps[c].on && sim.cps[c].sensorWanted) {
+        var r = scene.cpReading(c);
+        d = r.mm > 8000 ? '—' : num(r.mm / 1000, 2) + ' m';
+      }
+      if (stat[c].dist.textContent !== d) stat[c].dist.textContent = d;
     }
   }
 
+  // ---------- loading the 3D model when the page is first opened ----------
+  var stepEl = $('step-timer'), stage = $('sim-stage'), loadEl = $('sim-loading'), failEl = $('sim-fallback');
+  function startScene() {
+    if (sceneState !== 'idle') return;
+    sceneState = 'loading';
+    var failed = function () {
+      sceneState = 'failed';
+      loadEl.hidden = true; failEl.hidden = false; stage.classList.add('nogl');
+    };
+    if (!App.loadScene) { failed(); return; }
+    App.loadScene({ canvas: $('sim-canvas'), stage: stage, sim: sim, t: t, onEvent: onSceneEvent }).then(function (s) {
+      scene = s;
+      sceneState = 'ready';
+      loadEl.hidden = true;
+      App.scene = s;
+      // a switch the user changed in the side panel before the model was ready
+      cpBox.forEach(function (c, i) { if (!c.power.checked) s.setPower(i, false, true); if (!c.sensor.checked) s.setPlug(i, false, true); });
+      if (!ownPower.checked) s.setTimerPower(false, true);
+    }).catch(function (e) {
+      if (window.console) console.warn('3D model not available:', e && e.message);
+      failed();
+    });
+  }
+
   // ---------- main loop ----------
-  var home = $('step-home');
   var lastReal = performance.now(), lastReadout = 0;
   function tick(ts) {
     var dt = Math.min(100, ts - lastReal);   // a background tab must not make the clock jump
     lastReal = ts;
-    if (!home.hidden) {                      // nothing to draw while another step is open
+    if (!stepEl.hidden) {                    // nothing to draw while another page is open
+      if (sceneState === 'idle') startScene();
       vnow += dt * speed;
       sim.advanceTo(vnow);
-      disp.update(sim.frame);
+      if (scene) scene.update(dt);
+      disp.update(timerOn() ? sim.frame : [0, 0, 0, 0]);
       if (ts - lastReadout > 150) { lastReadout = ts; readout(); }
     }
     requestAnimationFrame(tick);

@@ -9,7 +9,7 @@ All three devices are battery powered and measure their own battery. The big dis
 
 The two checkpoints are **not labeled**. The first one triggered starts the timer, the other one stops it. You can swap them or run the course in the opposite direction without changing anything.
 
-> **Build guide (for people new to electronics):** a simple step-by-step guide in English and Bahasa Indonesia lives in [`docs/`](docs/index.html) and is published with GitHub Pages at https://dviviantoro.github.io/detbmx/ (once Pages is enabled for the repository). It has a try-it simulator, the parts list, wiring diagrams with tick boxes, a one-click **program installer** that works from Chrome or Edge, and how to read the display.
+> **Website (for people new to electronics):** [`docs/`](docs/index.html) is published with GitHub Pages at https://dviviantoro.github.io/detbmx/ (once Pages is enabled for the repository), in English and Bahasa Indonesia. It opens on a landing page with the two products: the **Timer Set** (this project) and the **Gate Controller** (coming later). The Timer Set page holds a **3D simulator** (a timer with its button and two checkpoints you can drag, switch and push, plus a rider to send through the beams), the parts list, wiring diagrams with tick boxes, a one-click **program installer** (Chrome or Edge) that flashes the timer first and then the two checkpoints, placement help, and how to read the display.
 
 > **Status:** the display driver and digit mapping were tested on the real display (segment order and digit order confirmed). The race logic, ESP-NOW link, battery monitoring, status screens, readiness indicator and checkpoint firmware build successfully, and their logic is ported to the in-browser simulator and checked there (`node tools/sim-test.js`), but the firmware itself has **not yet been tested on hardware**.
 
@@ -60,12 +60,12 @@ flowchart LR
 1. At boot it starts the VL53L0X in its **long-range profile** (`LONG_RANGE_MODE`, reaches about 2 m) and reads it 30 times; the average is the **baseline** distance (keep the path clear during this).
 2. It keeps measuring continuously (about 33 ms per reading).
 3. If the reading differs from the baseline by more than `TRIGGER_DELTA_MM` (250 mm) for `CONFIRM_SAMPLES` (3) readings in a row, it counts as a crossing.
-4. It broadcasts a trigger packet over ESP-NOW (sent 3 times, since broadcast has no acknowledgement) and will not trigger again until the path is clear and 500 ms have passed.
+4. It sends a trigger packet over ESP-NOW to the timer it is registered to (sent 3 times, to survive a lost packet) and will not trigger again until the path is clear and 500 ms have passed.
 5. While idle, the baseline slowly follows drift, so small changes in the scene do not cause false triggers.
-6. Once a second it broadcasts a **status packet** (heartbeat) with its battery voltage and percentage, its current **idle distance** (smoothed) and a **sensor fault flag**. The display uses this to know the checkpoint is connected and ready.
+6. Once a second it sends a **status packet** (heartbeat) with its battery voltage and percentage, its current **idle distance** (smoothed) and a **sensor fault flag**. The display uses this to know the checkpoint is connected and ready.
 7. If the sensor is missing or stops answering for 1.5 s, the checkpoint does **not** halt: it keeps sending heartbeats with the fault flag (so the display can say so) and tries to start the sensor again every 2 s.
 
-Because it broadcasts, no MAC addresses are configured anywhere. Both checkpoints run **identical firmware**.
+Both checkpoints run **identical firmware** and are told which timer to talk to when they are flashed (see [Registering the timer](#registering-the-timer)). The timer needs no list of checkpoints: it learns their addresses by itself.
 
 ### Display unit
 
@@ -164,7 +164,7 @@ At power-up all segments, dots and the colon light for 1.5 s as a lamp test.
 
 ### Radio protocol
 
-Defined in [include/protocol.h](include/protocol.h). All packets are broadcast on **Wi-Fi channel 1** (`ESPNOW_CHANNEL`), unencrypted.
+Defined in [include/protocol.h](include/protocol.h). All packets travel on **Wi-Fi channel 1** (`ESPNOW_CHANNEL`), unencrypted. A checkpoint sends them to the MAC address of the timer it is registered to (unicast, so the radio reports whether the timer acknowledged); a checkpoint that has never been registered broadcasts instead, which any display hears.
 
 | Field | Size | Meaning |
 |---|---|---|
@@ -249,11 +249,34 @@ Digit 3 is mounted **upside down** on the display, which puts its dot at the top
 
 ---
 
+## Registering the timer
+
+The checkpoints must know the radio address (MAC) of the timer, and that address is only known once the timer has been flashed. So the order is fixed: **timer first, then the two checkpoints.**
+
+1. Flash the timer. Every 2 s it prints `DETBMX timer=7C:DF:A1:00:42:18` on its serial port (115200).
+2. The installer page reads that line over Web Serial (or you type the address from the label/serial monitor). 
+3. The page adds a 4 KB *address image* to the checkpoint install, so each checkpoint is flashed with the program **and** the timer's address in one go. Both checkpoints get the same address; do not label them.
+
+How it is stored: the checkpoint has its own partition table ([partitions_checkpoint.csv](partitions_checkpoint.csv)) with a 4 KB custom data partition `peer` at `0x150000`. The record is defined in [include/protocol.h](include/protocol.h) (`PeerConfig`: magic `DBMX`, version, 6 address bytes, a check byte). The page builds the same record in [docs/assets/peer.js](docs/assets/peer.js); `node tools/peer-test.js` compiles the real header and checks that both agree.
+
+Other ways to register, in the order the checkpoint looks for them:
+
+| Way | How |
+|---|---|
+| The page (normal) | step 3 of the installer |
+| Serial command | open the checkpoint's serial monitor and type `p 7C:DF:A1:00:42:18`; it stores the address and restarts. Just `p` clears it |
+| Compiled in | `build_flags = -DTIMER_MAC=\"7C:DF:A1:00:42:18\"` in [platformio.ini](platformio.ini) (used only if the partition holds no address) |
+| Nothing | the checkpoint broadcasts, so any display hears it |
+
+If a registered checkpoint prints `timer does not answer`, the timer is off, out of range, or the address is wrong (re-register it).
+
+---
+
 ## Build and flash
 
-**Easiest:** open the guide page, go to step 2 *Load program*, plug a board in and press its Install button (Chrome or Edge, no software needed). It writes the ready-made images from [`docs/firmware/`](docs/firmware/).
+**Easiest:** open the website, go to *Timer set*, then *Load program*, plug the **timer** in and press its Install button (Chrome or Edge, no software needed). The page reads the timer's address, then offers the checkpoint install, which you run once for each of the two checkpoints. It writes the ready-made images from [`docs/firmware/`](docs/firmware/).
 
-**Developers:** after changing any firmware, run `tools/build-firmware.sh`. It builds both environments and refreshes `docs/firmware/` (one merged image and one manifest per board), which you then commit. Otherwise the installer on the page keeps flashing the old program.
+**Developers:** after changing any firmware, run `tools/build-firmware.sh`. It builds both environments and refreshes `docs/firmware/` (one merged image and one manifest per board), which you then commit. Otherwise the installer on the page keeps flashing the old program. The protocol and the checkpoint partition table changed with the registration feature, so **flash all three devices** after updating.
 
 To build and flash by hand, install [PlatformIO](https://platformio.org/):
 
@@ -261,8 +284,9 @@ To build and flash by hand, install [PlatformIO](https://platformio.org/):
 # Display unit (ESP32-C3)
 pio run -e display -t upload --upload-port <port>
 
-# Checkpoint: flash the same firmware to both devices
+# Checkpoint: flash the same firmware to both devices, then register the timer
 pio run -e checkpoint -t upload --upload-port <port>
+#   then in the serial monitor:  p <timer address>     (see "Registering the timer")
 
 # Serial monitor
 pio device monitor -b 115200 --port <port>
@@ -322,6 +346,13 @@ Open the display's serial monitor (115200) and type:
 | `r` | Reset |
 | `m` | Next mode |
 
+The website simulator and the logic behind it are checked from the command line:
+
+```bash
+node tools/sim-test.js     # the in-browser port of the display firmware: 141 checks
+node tools/peer-test.js    # the address image, the partition table and the install manifest against the real protocol.h
+```
+
 Typing `a` then `b` should start and stop the stopwatch. Typing `a` twice should only start it. Simulated checkpoints send one heartbeat per key press, so they show as offline (and their half blinks) 3.5 s after the last key.
 
 The checkpoint prints `TRIGGER seq=... distance=... baseline=...` on its serial port each time it fires, and the display prints `START` / `FINISH` with the last two bytes of the checkpoint's MAC.
@@ -342,7 +373,8 @@ The checkpoint prints `TRIGGER seq=... distance=... baseline=...` on its serial 
 | Checkpoint never triggers | Delta too large for the beam, or the beam is not actually shortened by the runner |
 | Link screen shows `1-2-` | The checkpoints are off, out of radio range, or on a different channel. Check each checkpoint's serial output for `status battery=...` lines |
 | Battery shows 0 % or a wrong value | Divider not connected, wrong ADC pin, or wrong `BATTERY_DIVIDER_RATIO`. The checkpoint prints the voltage as `status battery=<mV>`; compare it with a multimeter |
-| Display does not react to checkpoints | Different Wi-Fi channel, or a Wi-Fi mode other than station set on one device |
+| Display does not react to checkpoints | Different Wi-Fi channel, a Wi-Fi mode other than station set on one device, or the checkpoint is registered to a different timer (type `p` on the checkpoint, then register again) |
+| Checkpoint prints `timer does not answer` | The timer is off or out of range, or the address stored in the checkpoint is not this timer's. Read `DETBMX timer=...` on the timer and register that address |
 | First crossing starts, nothing stops it | Both triggers came from the same checkpoint; the other one is not reaching the display |
 
 ## Known limits

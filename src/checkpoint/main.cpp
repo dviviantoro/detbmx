@@ -3,14 +3,22 @@
 #include <WiFi.h>
 #include <esp_now.h>
 #include <esp_wifi.h>
+#include <esp_partition.h>
+#include <esp_idf_version.h>
 #include <VL53L0X.h>
 #include "protocol.h"
 #include "battery.h"
 
 // Checkpoint: ESP32 + VL53L0X. Flash the same firmware to BOTH checkpoints.
 // When the measured distance changes by more than TRIGGER_DELTA_MM from the normal (baseline)
-// distance, it broadcasts a trigger over ESP-NOW. The display decides which one is start/finish:
+// distance, it sends a trigger over ESP-NOW. The display decides which one is start/finish:
 // the first checkpoint triggered starts the timer, the other one stops it.
+//
+// Registering: the checkpoint sends only to ONE display, whose address is stored in the "peer" flash area
+// (the guide page writes it while flashing; or type "p 7C:DF:A1:00:42:18" in the serial monitor; or build with
+// -DTIMER_MAC=\"7C:DF:A1:00:42:18\"). A checkpoint without an address broadcasts, so any display hears it.
+// Because the checkpoint sends to a single address, it also learns whether the display really received each
+// packet and reports "timer does not answer" in the serial log when it did not.
 //
 // The display wants an idle distance of about 1.5 to 2 m. The VL53L0X only reaches that in its
 // long-range mode (LONG_RANGE_MODE) and with a good target, so this firmware enables it.
@@ -30,7 +38,7 @@
 #define SENSOR_FAULT_MS   1500   // no valid reading for this long = sensor unavailable
 #define SENSOR_RETRY_MS   2000   // how often to try to start a missing / lost sensor again
 #define REARM_MS          500    // minimum time between two triggers
-#define SEND_REPEATS      3      // each trigger is sent several times (ESP-NOW broadcast has no ack)
+#define SEND_REPEATS      3      // each trigger is sent several times (the display ignores the repeats)
 
 // Battery: 1-cell Li-ion through a divider to an ADC1 pin (see include/battery.h)
 #define BATTERY_ADC_PIN        34     // input-only ADC1 pin on the ESP32
@@ -38,6 +46,9 @@
 
 VL53L0X sensor;
 const uint8_t BROADCAST[6] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
+uint8_t target[6] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};   // where packets go: the registered display, or broadcast
+bool registered = false;
+volatile uint16_t sendOk = 0, sendFail = 0;                  // delivery results of unicast sends (reset every status line)
 
 float baseline = 0;
 bool triggered = false;      // true while the beam is broken; re-arms when distance returns to baseline
@@ -71,7 +82,7 @@ uint8_t currentFlags() { return sensorOk ? 0 : FLAG_SENSOR_FAULT; }
 void sendTrigger(uint16_t distance) {
   CheckpointPacket p = {PACKET_MAGIC, PKT_TRIGGER, ++seq, distance, (uint16_t)baseline, batteryMv, batteryPct, currentFlags()};
   for (int i = 0; i < SEND_REPEATS; i++) {
-    esp_now_send(BROADCAST, (const uint8_t *)&p, sizeof(p));
+    esp_now_send(target, (const uint8_t *)&p, sizeof(p));
     delay(3);
   }
   Serial.printf("TRIGGER seq=%u distance=%u baseline=%.0f\n", seq, distance, baseline);
@@ -81,9 +92,92 @@ void sendTrigger(uint16_t distance) {
 void sendStatus() {
   updateBattery();
   CheckpointPacket p = {PACKET_MAGIC, PKT_STATUS, 0, reportedIdleMm(), (uint16_t)baseline, batteryMv, batteryPct, currentFlags()};
-  esp_now_send(BROADCAST, (const uint8_t *)&p, sizeof(p));
+  esp_now_send(target, (const uint8_t *)&p, sizeof(p));
   Serial.printf("status battery=%u mV (%u%%) idle=%u mm%s\n", batteryMv, batteryPct, reportedIdleMm(),
                 sensorOk ? "" : "  SENSOR UNAVAILABLE");
+  if (registered && sendFail > 0 && sendOk == 0)
+    Serial.println("timer does not answer: is it switched on, and is this the right address? (type  p <address>  to change it)");
+  sendOk = sendFail = 0;
+}
+
+// ---------- registering the display (timer) ----------
+const esp_partition_t *peerPartition() {
+  return esp_partition_find_first(ESP_PARTITION_TYPE_DATA, (esp_partition_subtype_t)PEER_PARTITION_SUBTYPE, PEER_PARTITION_NAME);
+}
+
+bool validTarget(const uint8_t *mac) {
+  if (mac[0] & 0x01) return false;                    // broadcast / multicast: not a device
+  for (int i = 0; i < 6; i++) if (mac[i]) return true;
+  return false;                                       // all zero
+}
+
+// "7C:DF:A1:00:42:18" (also with - or no separators) -> 6 bytes
+bool parseMac(const char *text, uint8_t out[6]) {
+  int n = 0, nib = -1;
+  for (const char *c = text; *c; c++) {
+    int v = (*c >= '0' && *c <= '9') ? *c - '0' : (*c >= 'a' && *c <= 'f') ? *c - 'a' + 10 : (*c >= 'A' && *c <= 'F') ? *c - 'A' + 10 : -1;
+    if (v < 0) { if (*c == ':' || *c == '-' || *c == ' ') continue; return false; }
+    if (nib < 0) nib = v;
+    else { if (n >= 6) return false; out[n++] = (uint8_t)(nib << 4 | v); nib = -1; }
+  }
+  return n == 6 && nib < 0;
+}
+
+bool loadRegisteredMac(uint8_t out[6]) {
+#ifdef TIMER_MAC
+  if (parseMac(TIMER_MAC, out) && validTarget(out)) return true;
+#endif
+  const esp_partition_t *part = peerPartition();
+  if (!part) return false;
+  PeerConfig c;
+  if (esp_partition_read(part, 0, &c, sizeof(c)) != ESP_OK) return false;
+  if (memcmp(c.magic, PEER_MAGIC, 4) != 0 || c.version != PEER_VERSION || c.check != peerCheck(c)) return false;
+  if (!validTarget(c.mac)) return false;
+  memcpy(out, c.mac, 6);
+  return true;
+}
+
+bool saveRegisteredMac(const uint8_t mac[6]) {
+  const esp_partition_t *part = peerPartition();
+  if (!part) return false;
+  PeerConfig c = {};
+  memcpy(c.magic, PEER_MAGIC, 4);
+  c.version = PEER_VERSION;
+  memcpy(c.mac, mac, 6);
+  c.check = peerCheck(c);
+  return esp_partition_erase_range(part, 0, part->size) == ESP_OK && esp_partition_write(part, 0, &c, sizeof(c)) == ESP_OK;
+}
+
+#if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(5, 5, 0)
+void onSent(const esp_now_send_info_t *, esp_now_send_status_t status) {
+#else
+void onSent(const uint8_t *, esp_now_send_status_t status) {
+#endif
+  if (status == ESP_NOW_SEND_SUCCESS) sendOk++; else sendFail++;
+}
+
+// Serial: "p 7C:DF:A1:00:42:18" registers that display, "p" alone un-registers (back to broadcast).
+void handleSerial() {
+  static char line[40];
+  static uint8_t len = 0;
+  while (Serial.available()) {
+    char c = Serial.read();
+    if (c != '\n' && c != '\r') { if (len < sizeof(line) - 1) line[len++] = c; continue; }
+    line[len] = 0;
+    len = 0;
+    if (line[0] != 'p' && line[0] != 'P') continue;
+    uint8_t mac[6];
+    if (line[1] == 0) {
+      const esp_partition_t *part = peerPartition();   // erased flash has no magic: reads back as "not registered"
+      if (part && esp_partition_erase_range(part, 0, part->size) == ESP_OK) { Serial.println("Registration cleared. Restarting..."); delay(300); ESP.restart(); }
+      else Serial.println("Could not clear the registration");
+    } else if (parseMac(line + 1, mac) && validTarget(mac)) {
+      if (saveRegisteredMac(mac)) { Serial.println("Registered. Restarting..."); delay(300); ESP.restart(); }
+      else Serial.println("Could not store the address (is this the checkpoint firmware with its own partition table?)");
+    } else {
+      Serial.println("Not an address. Example:  p 7C:DF:A1:00:42:18");
+    }
+  }
 }
 
 // One reading. `valid` is false on a timeout or when the I2C transfer failed (e.g. unplugged);
@@ -135,14 +229,21 @@ void setup() {
     Serial.println("ESP-NOW init failed");
     while (true) delay(1000);
   }
+  registered = loadRegisteredMac(target);
+  if (!registered) memcpy(target, BROADCAST, 6);
   esp_now_peer_info_t peer = {};
-  memcpy(peer.peer_addr, BROADCAST, 6);
+  memcpy(peer.peer_addr, target, 6);
   peer.channel = ESPNOW_CHANNEL;
   peer.encrypt = false;
   esp_now_add_peer(&peer);
+  esp_now_register_send_cb(onSent);
 
   Serial.print("MAC: ");
   Serial.println(WiFi.macAddress());
+  if (registered)
+    Serial.printf("Registered to timer %02X:%02X:%02X:%02X:%02X:%02X\n", target[0], target[1], target[2], target[3], target[4], target[5]);
+  else
+    Serial.println("Not registered to a timer: broadcasting to any display. (type  p <timer address>  to register)");
   updateBattery();
 
   // A missing sensor is not fatal: keep running so the display can show "sensor unavailable".
@@ -152,6 +253,7 @@ void setup() {
 }
 
 void loop() {
+  handleSerial();
   if (millis() - lastStatusMs >= STATUS_INTERVAL_MS) {
     lastStatusMs = millis();
     sendStatus();

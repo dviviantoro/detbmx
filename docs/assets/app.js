@@ -6,18 +6,28 @@
   var t = App.t;
   var $ = function (id) { return document.getElementById(id); };
 
-  // ======================= steps =======================
+  // ======================= pages =======================
   var STEPS = ['build', 'install', 'place', 'race'];
+  var PAGES = ['home', 'timer', 'gate'].concat(STEPS);
+  var TITLES = { home: '', timer: 'Timer set', gate: 'Gate controller', build: '1 Build', install: '2 Load programs', place: '3 Set up', race: '4 Race' };
 
   function route() {
     var h = (location.hash || '#home').slice(1);
-    if (h !== 'home' && STEPS.indexOf(h) < 0) h = 'home';
-    ['home'].concat(STEPS).forEach(function (s) { $('step-' + s).hidden = s !== h; });
-    var cur = STEPS.indexOf(h);
-    document.querySelectorAll('nav a').forEach(function (a, i) {
-      if (i === cur) a.setAttribute('aria-current', 'step'); else a.removeAttribute('aria-current');
-      a.classList.toggle('done', i < cur);
+    if (PAGES.indexOf(h) < 0) h = 'home';
+    PAGES.forEach(function (s) { $('step-' + s).hidden = s !== h; });
+    var inSet = h === 'timer' || STEPS.indexOf(h) >= 0;
+    $('stepper').hidden = !inSet;
+    var cur = h === 'timer' ? -1 : STEPS.indexOf(h);
+    document.querySelectorAll('nav.main a').forEach(function (a) {
+      var on = a.getAttribute('data-route').split(' ').indexOf(h) >= 0;
+      if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     });
+    document.querySelectorAll('#stepper a').forEach(function (a) {
+      var r = a.getAttribute('data-route'), i = r === 'timer' ? -1 : STEPS.indexOf(r);
+      if (r === h) a.setAttribute('aria-current', 'step'); else a.removeAttribute('aria-current');
+      a.classList.toggle('done', inSet && cur >= 0 && i >= 0 && i < cur);
+    });
+    document.title = (TITLES[h] ? TITLES[h] + ' · ' : '') + 'DetBMX';
     window.scrollTo(0, 0);
   }
   window.addEventListener('hashchange', route);
@@ -137,6 +147,32 @@
     save();
     count();
   });
+
+  // ======================= landing page: the real timer program, looping a race =======================
+  (function () {
+    var Core = window.RaceSimCore, svg = $('hero-display');
+    if (!Core || !svg) return;
+    var disp = App.LedDisplay(svg);
+    var sim = new Core.Sim({ onLog: function () {} });
+    sim.setCpPower(0, true);
+    sim.at(400, function () { sim.setCpPower(1, true); });
+    sim.ownMv = 3950;
+    function lap(base) {
+      sim.at(base + 7600, function () { sim.cross(0); });
+      sim.at(base + 7600 + 5370, function () { sim.cross(1); });
+      sim.at(base + 7600 + 5370 + 4800, function () { sim.shortPress(); });
+      sim.at(base + 7600 + 5370 + 5000, function () { lap(sim.now); });
+    }
+    lap(0);
+    var home = $('step-home'), vnow = 0, last = performance.now();
+    function tick(ts) {
+      var dt = Math.min(100, ts - last);
+      last = ts;
+      if (!home.hidden) { vnow += dt; sim.advanceTo(vnow); disp.update(sim.frame); }
+      requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+  })();
 
   // ======================= start =======================
   App.onLang(renderWiring);
