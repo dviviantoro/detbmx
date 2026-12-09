@@ -7,25 +7,39 @@
   var $ = function (id) { return document.getElementById(id); };
 
   // ======================= pages =======================
-  var STEPS = ['build', 'install', 'place', 'race'];
-  var PAGES = ['home', 'timer', 'gate'].concat(STEPS);
-  var TITLES = { home: '', timer: 'Timer set', gate: 'Gate controller', build: '1 Build', install: '2 Load programs', place: '3 Set up', race: '4 Race' };
+  var TIMER_STEPS = ['build', 'install', 'place', 'race'];
+  var GATE_STEPS = ['gate-build', 'gate-install', 'gate-place', 'gate-start'];
+  var PAGES = ['home', 'timer', 'gate'].concat(TIMER_STEPS, GATE_STEPS);
+  var TITLES = {
+    home: '', timer: 'Timer set', gate: 'Gate controller',
+    build: 'Timer set · 1 Build', install: 'Timer set · 2 Load programs', place: 'Timer set · 3 Set up', race: 'Timer set · 4 Race',
+    'gate-build': 'Gate controller · 1 Build', 'gate-install': 'Gate controller · 2 Load programs',
+    'gate-place': 'Gate controller · 3 Set up', 'gate-start': 'Gate controller · 4 Start'
+  };
 
   function route() {
     var h = (location.hash || '#home').slice(1);
     if (PAGES.indexOf(h) < 0) h = 'home';
     PAGES.forEach(function (s) { $('step-' + s).hidden = s !== h; });
-    var inSet = h === 'timer' || STEPS.indexOf(h) >= 0;
-    $('stepper').hidden = !inSet;
-    var cur = h === 'timer' ? -1 : STEPS.indexOf(h);
+    var inTimer = h === 'timer' || TIMER_STEPS.indexOf(h) >= 0;
+    var inGate = h === 'gate' || GATE_STEPS.indexOf(h) >= 0;
+    $('stepper-timer').hidden = !inTimer;
+    $('stepper-gate').hidden = !inGate;
+    document.querySelectorAll('[data-help]').forEach(function (n) {
+      var p = n.getAttribute('data-help');
+      n.hidden = !((p === 'timer' && inTimer) || (p === 'gate' && inGate));
+    });
     document.querySelectorAll('nav.main a').forEach(function (a) {
       var on = a.getAttribute('data-route').split(' ').indexOf(h) >= 0;
       if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     });
-    document.querySelectorAll('#stepper a').forEach(function (a) {
-      var r = a.getAttribute('data-route'), i = r === 'timer' ? -1 : STEPS.indexOf(r);
-      if (r === h) a.setAttribute('aria-current', 'step'); else a.removeAttribute('aria-current');
-      a.classList.toggle('done', inSet && cur >= 0 && i >= 0 && i < cur);
+    [['stepper-timer', TIMER_STEPS, 'timer'], ['stepper-gate', GATE_STEPS, 'gate']].forEach(function (g) {
+      var cur = h === g[2] ? -1 : g[1].indexOf(h);
+      document.querySelectorAll('#' + g[0] + ' a').forEach(function (a) {
+        var r = a.getAttribute('data-route'), i = r === g[2] ? -1 : g[1].indexOf(r);
+        if (r === h) a.setAttribute('aria-current', 'step'); else a.removeAttribute('aria-current');
+        a.classList.toggle('done', cur >= 0 && i >= 0 && i < cur);
+      });
     });
     document.title = (TITLES[h] ? TITLES[h] + ' · ' : '') + 'DetBMX';
     window.scrollTo(0, 0);
@@ -126,7 +140,28 @@
       pinBlock('c', 1, t('wSensor'), t('wSensorNote'), '', 'ESP32', ['3V3', 'GND', '21', '22'], t('wBoxSensor'), ['VIN', 'GND', 'SDA', 'SCL'], [
         { n: 1, l: 0, r: 0, c: 'red' }, { n: 2, l: 1, r: 1, c: 'ink' }, { n: 3, l: 2, r: 2, c: 'blue' }, { n: 4, l: 3, r: 3, c: 'amber' }]) +
       meterBlock('c', 2, 'ESP32', '34', 5);
+    renderGateLists();
     count();
+  }
+
+  // the gate build and check lists: plain tick-boxes, written from the dictionary (g_w_<list>_<n>)
+  var GATE_LISTS = { l1: 2, l2: 7, l3: 6, l4: 4, c2: 5, c3: 7, c4: 8, c5: 5, c6: 4, c7: 4, c8: 3, t: 12 };
+  var GATE_GROUPS = [
+    { el: 'count-glight', lists: ['l1', 'l2', 'l3', 'l4'], word: 'wiresLeft' },
+    { el: 'count-gctrl', lists: ['c2', 'c3', 'c4', 'c5', 'c6', 'c7', 'c8'], word: 'wiresLeft' },
+    { el: 'count-gtest', lists: ['t'], word: 'g_checksLeft' }
+  ];
+  function gateItem(key, n) {
+    var id = 'g' + key + '-' + n;
+    return '<li' + (store[id] ? ' class="ok"' : '') + '><label><input type="checkbox" data-wire="' + id + '"' + (store[id] ? ' checked' : '') + '>' +
+           '<span class="wno">' + n + '</span><span>' + t('g_w_' + key + '_' + n) + '</span></label></li>';
+  }
+  function renderGateLists() {
+    document.querySelectorAll('ul[data-gw]').forEach(function (ul) {
+      var key = ul.getAttribute('data-gw'), total = GATE_LISTS[key] || 0, h = '';
+      for (var i = 1; i <= total; i++) h += gateItem(key, i);
+      ul.innerHTML = h;
+    });
   }
 
   function count() {
@@ -136,6 +171,16 @@
       var el = $(d[2]);
       el.textContent = (n === d[1] ? '★ ' : '') + t('wiresLeft', { n: n, total: d[1] });
       el.style.color = n === d[1] ? 'var(--green)' : '';
+    });
+    GATE_GROUPS.forEach(function (g) {
+      var el = $(g.el), n = 0, total = 0;
+      if (!el) return;
+      g.lists.forEach(function (key) {
+        total += GATE_LISTS[key];
+        for (var i = 1; i <= GATE_LISTS[key]; i++) if (store['g' + key + '-' + i]) n++;
+      });
+      el.textContent = (n === total ? '★ ' : '') + t(g.word, { n: n, total: total });
+      el.style.color = n === total ? 'var(--green)' : '';
     });
   }
 
@@ -148,34 +193,79 @@
     count();
   });
 
-  // ======================= landing page: the real timer program, looping a race =======================
+  // ======================= landing page: the real programs, looping a start and a race =======================
+  // one frame loop for both little shows; each one only moves while the landing page is on screen
   (function () {
-    var Core = window.RaceSimCore, svg = $('hero-display');
-    if (!Core || !svg) return;
-    var disp = App.LedDisplay(svg);
-    var sim = new Core.Sim({ onLog: function () {} });
-    sim.setCpPower(0, true);
-    sim.at(400, function () { sim.setCpPower(1, true); });
-    sim.ownMv = 3950;
-    function lap(base) {
-      sim.at(base + 7600, function () { sim.cross(0); });
-      sim.at(base + 7600 + 5370, function () { sim.cross(1); });
-      sim.at(base + 7600 + 5370 + 4800, function () { sim.shortPress(); });
-      sim.at(base + 7600 + 5370 + 5000, function () { lap(sim.now); });
+    var shows = [];
+    var home = $('step-home'), last = performance.now();
+
+    // the gate: a controller and its light, pedal pressed again and again; the four dots are the four rings
+    var G = window.GateSimCore, lightsEl = $('hero-lights');
+    if (G && lightsEl) {
+      var dots = lightsEl.querySelectorAll('i'), shown = '', gsim = new G.Sim({ seed: 11, onLog: function () {}, onAudio: function () {}, onWire: function () {}, onEvent: function () {} });
+      gsim.setLightPower(0, true);
+      gsim.at(150, function () { gsim.setGatePower(0, true); });
+      var glap = function (base) {
+        gsim.at(base + 7000, function () { gsim.gates[0].setPedal(true); });
+        gsim.at(base + 7900, function () { gsim.gates[0].setPedal(false); });
+        gsim.at(base + 24000, function () { glap(gsim.now); });
+      };
+      glap(0);
+      var gnow = 0;
+      shows.push(function (dt) {
+        gnow += dt; gsim.advanceTo(gnow);
+        var r = gsim.lights[0].rings, key = r.map(function (x) { return x ? 1 : 0; }).join('');
+        if (key === shown) return;
+        shown = key;
+        for (var k = 0; k < dots.length; k++) dots[k].classList.toggle('on', !!r[k]);
+      });
     }
-    lap(0);
-    var home = $('step-home'), vnow = 0, last = performance.now();
+
+    // the timer: a checkpoint crossed, a second one crossed, the display shows the time
+    var Core = window.RaceSimCore, svg = $('hero-display');
+    if (Core && svg) {
+      var disp = App.LedDisplay(svg);
+      var sim = new Core.Sim({ onLog: function () {} });
+      sim.setCpPower(0, true);
+      sim.at(400, function () { sim.setCpPower(1, true); });
+      sim.ownMv = 3950;
+      var lap = function (base) {
+        sim.at(base + 7600, function () { sim.cross(0); });
+        sim.at(base + 7600 + 5370, function () { sim.cross(1); });
+        sim.at(base + 7600 + 5370 + 4800, function () { sim.shortPress(); });
+        sim.at(base + 7600 + 5370 + 5000, function () { lap(sim.now); });
+      };
+      lap(0);
+      var vnow = 0;
+      shows.push(function (dt) { vnow += dt; sim.advanceTo(vnow); disp.update(sim.frame); });
+    }
+
+    if (!shows.length || !home) return;
     function tick(ts) {
       var dt = Math.min(100, ts - last);
       last = ts;
-      if (!home.hidden) { vnow += dt; sim.advanceTo(vnow); disp.update(sim.frame); }
+      if (!home.hidden) shows.forEach(function (f) { f(dt); });
       requestAnimationFrame(tick);
     }
     requestAnimationFrame(tick);
   })();
 
   // ======================= start =======================
+  // the LED table turns into cards on a phone: each cell gets the name of its column
+  function labelTables() {
+    document.querySelectorAll('table.ledtable').forEach(function (tb) {
+      var heads = [].map.call(tb.querySelectorAll('thead th'), function (th) { return th.textContent; });
+      tb.querySelectorAll('tbody tr').forEach(function (tr) {
+        [].forEach.call(tr.querySelectorAll('td'), function (td, i) {
+          td.setAttribute('data-label', heads[i + 1] || '');
+          td.classList.toggle('none', td.textContent.trim() === '—');
+        });
+      });
+    });
+  }
+
   App.onLang(renderWiring);
+  App.onLang(labelTables);
   App.initMinis();
   App.i18nStart();
   route();

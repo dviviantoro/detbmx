@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>DetBMX · race kit for BMX tracks</title>
-<meta name="description" content="DetBMX: build-it-yourself race kit for BMX tracks. The counter timer set (two checkpoints and a big display) is ready to build. The gate controller is next.">
+<meta name="description" content="DetBMX: build-it-yourself race kit for BMX tracks. The gate controller starts the race and the timer set times it. Both are ready to build, with a 3D model you can play with.">
 <meta name="theme-color" content="#0b0d11">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='3' y='9' width='58' height='46' rx='9' fill='%23ffd60a'/%3E%3Cpath d='M15 44 28 20h6L21 44zm17 0 13-24h6L38 44z' fill='%230b0d11'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -31,6 +31,11 @@
   <symbol id="i-flag" viewBox="0 0 64 64"><path d="M14 58V8M14 10h38l-8 11 8 11H14"/></symbol>
   <symbol id="i-gate" viewBox="0 0 64 64"><path d="M6 56V14M58 56V14M6 22h52M6 38h52M6 22l26 16M32 22l26 16"/></symbol>
   <symbol id="i-hand" viewBox="0 0 64 64"><path d="M24 36V14a4 4 0 018 0v16M32 28v-6a4 4 0 018 0v8M40 30v-4a4 4 0 018 0v18c0 10-6 16-16 16h-4c-8 0-12-4-16-12l-6-10a4 4 0 017-4l6 7"/></symbol>
+  <symbol id="i-speaker" viewBox="0 0 64 64"><path d="M8 24h12l14-12v40L20 40H8z"/><path d="M42 22a14 14 0 010 20M48 14a24 24 0 010 36"/></symbol>
+  <symbol id="i-magnet" viewBox="0 0 64 64"><path d="M10 8h14v26a8 8 0 0016 0V8h14v26a22 22 0 01-44 0z"/><path d="M10 18h14M40 18h14"/></symbol>
+  <symbol id="i-light" viewBox="0 0 64 64"><rect x="20" y="4" width="24" height="56" rx="8"/><circle cx="32" cy="17" r="5"/><circle cx="32" cy="32" r="5"/><circle cx="32" cy="47" r="5"/></symbol>
+  <symbol id="i-pedal" viewBox="0 0 64 64"><path d="M8 44h48l-6-22H14z"/><path d="M14 52h36M20 33h24"/></symbol>
+  <symbol id="i-meter" viewBox="0 0 64 64"><rect x="12" y="6" width="40" height="52" rx="6"/><rect x="18" y="12" width="28" height="14" rx="2"/><circle cx="32" cy="42" r="8"/><path d="M32 42l5-4"/></symbol>
 </svg>
 
 <a class="skip" href="#main" data-t="skip"></a>
@@ -43,15 +48,26 @@
     </a>
     <nav class="main" data-t-aria="menuLabel">
       <a href="#home" data-route="home" data-t="navHome"></a>
+      <a href="#gate" data-route="gate gate-build gate-install gate-place gate-start" data-t="navGate"></a>
       <a href="#timer" data-route="timer build install place race" data-t="navTimer"></a>
-      <a href="#gate" data-route="gate"><span data-t="navGate"></span><span class="soon" data-t="soon"></span></a>
     </nav>
     <div class="lang" role="group" data-t-aria="langLabel">
       <button type="button" data-lang="id">ID</button>
       <button type="button" data-lang="en">EN</button>
     </div>
   </div>
-  <div class="stepper" id="stepper" hidden>
+  <div class="stepper" id="stepper-gate" hidden>
+    <div class="wrap">
+      <ol>
+        <li><a href="#gate" data-route="gate"><span class="n">★</span><span data-t="mTry"></span></a></li>
+        <li><a href="#gate-build" data-route="gate-build"><span class="n">1</span><span data-t="m1"></span></a></li>
+        <li><a href="#gate-install" data-route="gate-install"><span class="n">2</span><span data-t="m2"></span></a></li>
+        <li><a href="#gate-place" data-route="gate-place"><span class="n">3</span><span data-t="m3"></span></a></li>
+        <li><a href="#gate-start" data-route="gate-start"><span class="n">4</span><span data-t="g_m4"></span></a></li>
+      </ol>
+    </div>
+  </div>
+  <div class="stepper" id="stepper-timer" hidden>
     <div class="wrap">
       <ol>
         <li><a href="#timer" data-route="timer"><span class="n">★</span><span data-t="mTry"></span></a></li>
@@ -76,18 +92,19 @@
           <h1><span class="l1" data-t="heroH1a"></span> <span class="l2" data-t="heroH1b"></span></h1>
           <p class="lead" data-t="heroLead"></p>
           <div class="cta">
-            <a class="btn primary" href="#timer" data-t="heroCta1"></a>
-            <a class="btn ghost" href="#build" data-t="heroCta2"></a>
+            <a class="btn primary" href="#gate" data-t="heroCta1"></a>
+            <a class="btn ghost" href="#timer" data-t="heroCta2"></a>
           </div>
           <ul class="facts">
-            <li><b>1 + 2</b><span data-t="fact1"></span></li>
-            <li><b>0</b><span data-t="fact2"></span></li>
-            <li><b>3D</b><span data-t="fact3"></span></li>
+            <li><b>2</b><span data-t="fact1"></span></li>
+            <li><b>3D</b><span data-t="fact2"></span></li>
+            <li><b>EN·ID</b><span data-t="fact3"></span></li>
           </ul>
         </div>
         <div class="hero-art" aria-hidden="true">
           <div class="board-card">
-            <div class="plate-tag">01</div>
+            <div class="hc-row"><span class="plate sm">01</span><span class="hc-name" data-t="pgName"></span><div class="hero-lights" id="hero-lights"><i></i><i></i><i></i><i></i></div></div>
+            <div class="hc-row"><span class="plate sm">02</span><span class="hc-name" data-t="p1Name"></span></div>
             <div class="led-housing big"><svg class="led" id="hero-display"></svg></div>
             <div class="chips">
               <span class="chip"><i class="dot ok"></i><span data-t="heroChipA"></span></span>
@@ -106,6 +123,54 @@
         <h2 id="products-h" data-t="prodTitle"></h2>
       </header>
       <div class="products">
+        <article class="product available">
+          <div class="p-art">
+            <svg viewBox="0 0 560 300" aria-hidden="true">
+              <defs>
+                <linearGradient id="skyG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a2130"/><stop offset="1" stop-color="#0d1017"/></linearGradient>
+                <pattern id="stripesG" width="16" height="16" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="16" fill="#ffd60a"/><rect x="8" width="8" height="16" fill="#14161c"/></pattern>
+              </defs>
+              <rect width="560" height="300" fill="url(#skyG)"/>
+              <!-- the start deck and the ramp -->
+              <rect x="56" y="104" width="448" height="70" fill="#4a3a2d"/>
+              <rect x="56" y="104" width="448" height="8" fill="#6a5441"/>
+              <path d="M116 174H444L532 300H28z" fill="#7b533a"/>
+              <path d="M116 174L28 300M444 174L532 300" stroke="#f2efe6" stroke-width="3"/>
+              <!-- riders -->
+              <g><circle cx="196" cy="94" r="13" fill="#ffd60a"/><path d="M178 132L196 108L214 132z" fill="#ff4a1c"/></g>
+              <g><circle cx="364" cy="94" r="13" fill="#ffd60a"/><path d="M346 132L364 108L382 132z" fill="#3ea6ff"/></g>
+              <!-- posts and gates -->
+              <g fill="#2c313b"><rect x="106" y="108" width="9" height="66"/><rect x="276" y="112" width="9" height="62"/><rect x="446" y="108" width="9" height="66"/></g>
+              <rect x="120" y="132" width="152" height="42" fill="url(#stripesG)"/>
+              <rect x="290" y="132" width="152" height="42" fill="url(#stripesG)"/>
+              <g fill="#ffd60a"><circle cx="110" cy="118" r="7"/><circle cx="450" cy="118" r="7"/></g>
+              <!-- controllers on the deck, with their cable -->
+              <g><rect x="62" y="140" width="40" height="30" rx="6" fill="#20242c" stroke="#ffd60a" stroke-width="3"/><circle cx="73" cy="148" r="3" fill="#2ee59d"/><circle cx="82" cy="148" r="3" fill="#2ee59d"/><circle cx="91" cy="148" r="3" fill="#2ee59d"/></g>
+              <g><rect x="458" y="140" width="40" height="30" rx="6" fill="#20242c" stroke="#ffd60a" stroke-width="3"/><circle cx="469" cy="148" r="3" fill="#2ee59d"/><circle cx="478" cy="148" r="3" fill="#2ee59d"/><circle cx="487" cy="148" r="3" fill="#2ee59d"/></g>
+              <path d="M82 140V124H478V140" stroke="#f59e0b" stroke-width="3" fill="none" stroke-linecap="round" opacity=".9"/>
+              <!-- light towers and radio -->
+              <g><rect x="22" y="196" width="26" height="84" rx="8" fill="#20242c" stroke="#ffd60a" stroke-width="3"/><circle cx="35" cy="212" r="6" fill="#4a1410"/><circle cx="35" cy="228" r="6" fill="#4a3a08"/><circle cx="35" cy="244" r="6" fill="#4a3a08"/><circle cx="35" cy="260" r="6" fill="#2ee59d"/></g>
+              <g><rect x="512" y="196" width="26" height="84" rx="8" fill="#20242c" stroke="#ffd60a" stroke-width="3"/><circle cx="525" cy="212" r="6" fill="#4a1410"/><circle cx="525" cy="228" r="6" fill="#4a3a08"/><circle cx="525" cy="244" r="6" fill="#4a3a08"/><circle cx="525" cy="260" r="6" fill="#2ee59d"/></g>
+              <path d="M70 176C 60 190 44 190 38 194M490 176C 500 190 516 190 522 194" stroke="#3ea6ff" stroke-width="3" stroke-dasharray="2 8" stroke-linecap="round" fill="none"/>
+            </svg>
+          </div>
+          <div class="p-body">
+            <div class="p-top"><span class="plate sm">01</span><span class="badge ok" data-t="p1Tag"></span></div>
+            <h3 data-t="pgName"></h3>
+            <p data-t="pgText"></p>
+            <ul class="ticks">
+              <li data-t="pga"></li>
+              <li data-t="pgb"></li>
+              <li data-t="pgc"></li>
+              <li data-t="pgd"></li>
+            </ul>
+            <div class="cta">
+              <a class="btn primary" href="#gate" data-t="p1Try"></a>
+              <a class="btn ghost" href="#gate-build" data-t="p1Build"></a>
+            </div>
+          </div>
+        </article>
+
         <article class="product available">
           <div class="p-art">
             <svg viewBox="0 0 560 300" aria-hidden="true">
@@ -131,7 +196,7 @@
             <div class="p-led"><div class="led-housing small"><svg class="led" data-mini="1,2.,3,4|1,o,2,o|b,0.,8.,5" aria-hidden="true"></svg></div></div>
           </div>
           <div class="p-body">
-            <div class="p-top"><span class="plate sm">01</span><span class="badge ok" data-t="p1Tag"></span></div>
+            <div class="p-top"><span class="plate sm">02</span><span class="badge ok" data-t="p1Tag"></span></div>
             <h3 data-t="p1Name"></h3>
             <p data-t="p1Text"></p>
             <ul class="ticks">
@@ -146,40 +211,6 @@
             </div>
           </div>
         </article>
-
-        <article class="product soon">
-          <div class="p-art">
-            <svg viewBox="0 0 560 300" aria-hidden="true">
-              <defs>
-                <linearGradient id="sky2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a2130"/><stop offset="1" stop-color="#0d1017"/></linearGradient>
-                <pattern id="stripes2" width="16" height="16" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="16" fill="#ffd60a"/><rect x="8" width="8" height="16" fill="#14161c"/></pattern>
-              </defs>
-              <rect width="560" height="300" fill="url(#sky2)"/>
-              <path d="M0 300 L0 120 L250 120 L520 262 L560 262 L560 300Z" fill="#12151c"/>
-              <path d="M0 120 L250 120 L520 262" stroke="#2a303b" stroke-width="3" fill="none"/>
-              <!-- the start hill -->
-              <path d="M0 126 L246 126 L300 154 L0 154Z" fill="#7b533a"/>
-              <!-- the gate -->
-              <path d="M214 126 V64M262 126 V74" stroke="#2c313b" stroke-width="7" stroke-linecap="round"/>
-              <path d="M200 70 L276 88" stroke="url(#stripes2)" stroke-width="16" stroke-linecap="butt"/>
-              <circle cx="214" cy="64" r="7" fill="#ffd60a"/>
-              <path d="M130 108 C 150 96 168 96 186 108" stroke="#3ea6ff" stroke-width="3" stroke-dasharray="2 8" stroke-linecap="round" fill="none"/>
-              <text x="40" y="96" fill="#8b94a3" font-size="38" font-weight="800" font-style="italic" font-family="Archivo, sans-serif" letter-spacing="3">NEXT</text>
-            </svg>
-            <div class="ribbon" data-t="soon"></div>
-          </div>
-          <div class="p-body">
-            <div class="p-top"><span class="plate sm dim">02</span><span class="badge soon" data-t="p2Tag"></span></div>
-            <h3 data-t="p2Name"></h3>
-            <p data-t="p2Text"></p>
-            <ul class="ticks dim">
-              <li data-t="p2a"></li>
-            </ul>
-            <div class="cta">
-              <a class="btn ghost" href="#gate" data-t="p2More"></a>
-            </div>
-          </div>
-        </article>
       </div>
     </section>
 
@@ -189,12 +220,19 @@
           <p class="kicker"><span class="bar-sm"></span><span data-t="howKicker"></span></p>
           <h2 id="how-h" data-t="howTitle"></h2>
         </header>
+        <h3 class="mid first" data-t="howGate"></h3>
+        <ol class="how">
+          <li><span class="plate">1</span><h3 data-t="gh1t"></h3><p data-t="gh1"></p></li>
+          <li><span class="plate">2</span><h3 data-t="gh2t"></h3><p data-t="gh2"></p></li>
+          <li><span class="plate">3</span><h3 data-t="gh3t"></h3><p data-t="gh3"></p></li>
+        </ol>
+        <h3 class="mid" data-t="howTimer"></h3>
         <ol class="how">
           <li><span class="plate">1</span><h3 data-t="hw1t"></h3><p data-t="hw1"></p></li>
           <li><span class="plate">2</span><h3 data-t="hw2t"></h3><p data-t="hw2"></p></li>
           <li><span class="plate">3</span><h3 data-t="hw3t"></h3><p data-t="hw3"></p></li>
         </ol>
-        <div class="cta center"><a class="btn primary" href="#timer" data-t="heroCta1"></a></div>
+        <div class="cta center"><a class="btn primary" href="#gate" data-t="heroCta1"></a><a class="btn ghost" href="#timer" data-t="heroCta2"></a></div>
       </div>
     </section>
   </div>
@@ -203,7 +241,7 @@
   <div id="step-timer" class="page" hidden>
     <div class="wrap">
       <header class="pagehead">
-        <span class="plate">01</span>
+        <span class="plate">02</span>
         <div>
           <p class="kicker"><span class="bar-sm"></span><span data-t="tsKicker"></span></p>
           <h2 data-t="tsTitle"></h2>
@@ -596,39 +634,618 @@
     </div>
   </div>
 
-  <!-- ===================== GATE CONTROLLER (coming next) ===================== -->
+  <!-- ===================== GATE CONTROLLER: try it ===================== -->
   <div id="step-gate" class="page" hidden>
     <div class="wrap">
       <header class="pagehead">
-        <span class="plate dim">02</span>
+        <span class="plate">01</span>
         <div>
-          <p class="kicker"><span class="bar-sm"></span><span data-t="p2Tag"></span></p>
-          <h2 data-t="p2Name"></h2>
-          <p class="lead" data-t="gateLead"></p>
+          <p class="kicker"><span class="bar-sm"></span><span data-t="g_kicker"></span></p>
+          <h2 data-t="g_title"></h2>
+          <p class="lead" data-t="g_lead"></p>
         </div>
       </header>
-      <div class="gate-card">
-        <svg viewBox="0 0 560 300" aria-hidden="true">
-          <defs><pattern id="stripes3" width="16" height="16" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="16" fill="#ffd60a"/><rect x="8" width="8" height="16" fill="#14161c"/></pattern></defs>
-          <path d="M0 300 L0 120 L250 120 L520 262 L560 262 L560 300Z" fill="#12151c"/>
-          <path d="M0 126 L246 126 L300 154 L0 154Z" fill="#7b533a"/>
-          <path d="M214 126 V64M262 126 V74" stroke="#2c313b" stroke-width="7" stroke-linecap="round"/>
-          <path d="M200 70 L276 88" stroke="url(#stripes3)" stroke-width="16"/>
-          <circle cx="214" cy="64" r="7" fill="#ffd60a"/>
-        </svg>
-        <div>
-          <p data-t="gateP1"></p>
-          <p data-t="gateP2"></p>
-          <div class="cta">
-            <a class="btn primary" href="#timer" data-t="p1Try"></a>
-            <a class="btn ghost" href="https://github.com/dviviantoro/detbmx" data-t="gateWatch"></a>
+
+      <div class="sim gsim">
+        <div class="sim-stage" id="gsim-stage">
+          <canvas id="gsim-canvas" role="img" data-t-aria="g_stageAlt"></canvas>
+          <div class="sim-tags" aria-hidden="true"></div>
+          <div class="sim-tip" hidden></div>
+          <div class="sim-views" role="group" data-t-aria="viewsLabel">
+            <button type="button" data-gview="overview" data-t="vOverview"></button>
+            <button type="button" data-gview="gate" data-t="g_vGate"></button>
+            <button type="button" data-gview="c1" data-t="g_vC1"></button>
+            <button type="button" data-gview="c2" data-t="g_vC2"></button>
+            <button type="button" data-gview="lights" data-t="g_vLights"></button>
+          </div>
+          <p class="sim-hint" data-t="g_hint"></p>
+          <div class="sim-loading" id="gsim-loading"><span class="spin"></span><span data-t="loading3d"></span></div>
+          <div class="sim-fallback" id="gsim-fallback" hidden>
+            <p><b data-t="noGlTitle"></b></p>
+            <p data-t="noGl"></p>
           </div>
         </div>
+
+        <aside class="side gside">
+          <h3 data-t="g_sideTitle"></h3>
+          <div class="gunits">
+            <div class="gunit" data-gunit="0">
+              <div class="gu-head"><b data-t="g_ctrl1"></b><span class="pill" data-role="state"></span></div>
+              <div class="gu-leds"><span class="gled" data-role="led0"></span><span class="gled" data-role="led1"></span><span class="gled" data-role="led2"></span><span class="gu-vol" data-role="vol"></span></div>
+              <p class="gu-txt" data-role="ledtext"></p>
+            </div>
+            <div class="gunit" data-gunit="1">
+              <div class="gu-head"><b data-t="g_ctrl2"></b><span class="pill" data-role="state"></span></div>
+              <div class="gu-leds"><span class="gled" data-role="led0"></span><span class="gled" data-role="led1"></span><span class="gled" data-role="led2"></span><span class="gu-vol" data-role="vol"></span></div>
+              <p class="gu-txt" data-role="ledtext"></p>
+            </div>
+          </div>
+          <p class="say" id="gsim-say" aria-live="polite"></p>
+          <p class="now" id="gsim-now"></p>
+          <div class="actions">
+            <button type="button" class="btn primary" id="gsim-pedal0" data-t="g_pedal1"></button>
+            <button type="button" class="btn primary" id="gsim-pedal1" data-t="g_pedal2"></button>
+            <button type="button" class="btn ghost" id="gsim-reset" data-t="g_reset"></button>
+            <button type="button" class="btn ghost" id="gsim-sound" aria-pressed="false"></button>
+          </div>
+          <h4 data-t="tryTitle"></h4>
+          <ul class="try">
+            <li data-t="g_try1"></li>
+            <li data-t="g_try2"></li>
+            <li data-t="g_try3"></li>
+            <li data-t="g_try4"></li>
+            <li data-t="g_try5"></li>
+          </ul>
+        </aside>
       </div>
+
+      <details class="problems gprob">
+        <summary data-t="probTitle"></summary>
+        <p data-t="g_probHint"></p>
+        <div class="grid">
+          <fieldset class="ctl" data-g="0">
+            <legend data-t="g_ctrl1"></legend>
+            <label class="pwr"><input class="sw" type="checkbox" checked data-role="power"><span data-t="power"></span></label>
+            <label class="pwr"><input class="sw" type="checkbox" checked data-role="lpower"><span data-t="g_lightPower"></span></label>
+            <label class="pwr"><input class="sw" type="checkbox" checked data-role="files"><span data-t="g_files"></span></label>
+            <div class="line"><label><span data-t="batt"></span> <b data-role="voltslabel"></b></label>
+              <input type="range" data-role="volts" min="0" max="13" step="0.1" value="12.3" data-t-aria="batt"></div>
+            <div class="line"><label><span data-t="g_pairing"></span>
+              <select data-role="pair"><option value="own" data-t="g_pOwn"></option><option value="other" data-t="g_pOther"></option><option value="none" data-t="g_pNone"></option><option value="wrong" data-t="g_pWrong"></option></select></label></div>
+          </fieldset>
+          <fieldset class="ctl" data-g="1">
+            <legend data-t="g_ctrl2"></legend>
+            <label class="pwr"><input class="sw" type="checkbox" checked data-role="power"><span data-t="power"></span></label>
+            <label class="pwr"><input class="sw" type="checkbox" checked data-role="lpower"><span data-t="g_lightPower"></span></label>
+            <label class="pwr"><input class="sw" type="checkbox" checked data-role="files"><span data-t="g_files"></span></label>
+            <div class="line"><label><span data-t="batt"></span> <b data-role="voltslabel"></b></label>
+              <input type="range" data-role="volts" min="0" max="13" step="0.1" value="12.0" data-t-aria="batt"></div>
+            <div class="line"><label><span data-t="g_pairing"></span>
+              <select data-role="pair"><option value="own" data-t="g_pOwn"></option><option value="other" data-t="g_pOther"></option><option value="none" data-t="g_pNone"></option><option value="wrong" data-t="g_pWrong"></option></select></label></div>
+          </fieldset>
+          <fieldset class="ctl">
+            <legend data-t="g_worldLegend"></legend>
+            <label class="pwr"><input class="sw" type="checkbox" checked id="gsim-bus"><span data-t="g_bus"></span></label>
+            <div class="line"><label for="gsim-noise"><span data-t="g_noise"></span> <b id="gsim-noise-l">0 %</b></label>
+              <input type="range" id="gsim-noise" min="0" max="80" step="5" value="0"></div>
+            <div class="line"><label for="gsim-radio"><span data-t="g_radioLoss"></span> <b id="gsim-radio-l">0 %</b></label>
+              <input type="range" id="gsim-radio" min="0" max="80" step="5" value="0"></div>
+            <div class="line"><label for="gsim-speed" data-t="speed"></label>
+              <select id="gsim-speed"><option value="1">×1</option><option value="3">×3</option><option value="10">×10</option></select></div>
+            <button type="button" class="btn ghost small" id="gsim-all" data-t="putBack"></button>
+          </fieldset>
+        </div>
+      </details>
+
+      <details class="monitor">
+        <summary data-t="g_monTitle"></summary>
+        <p data-t="g_monHint"></p>
+        <pre id="gsim-log" tabindex="0" data-t-aria="g_monAria"></pre>
+        <form id="gsim-cmd-form" class="cmd" autocomplete="off">
+          <label><span data-t="g_cmdTo"></span>
+            <select id="gsim-cmd-gate"><option value="0" data-t="g_ctrl1"></option><option value="1" data-t="g_ctrl2"></option></select></label>
+          <input id="gsim-cmd" type="text" spellcheck="false" autocapitalize="off" placeholder="pair A4:CF:12:9B:7E:01" data-t-aria="g_cmdAria">
+          <button type="submit" class="btn ghost small" data-t="g_send"></button>
+        </form>
+      </details>
+
+      <h3 class="mid" data-t="howTitle2"></h3>
+      <ol class="missions">
+        <li><a href="#gate-build"><svg class="icon"><use href="#i-wire"/></svg><span class="plate sm">1</span><b data-t="m1"></b><span data-t="g_how1"></span></a></li>
+        <li><a href="#gate-install"><svg class="icon"><use href="#i-pc"/></svg><span class="plate sm">2</span><b data-t="m2"></b><span data-t="g_how2"></span></a></li>
+        <li><a href="#gate-place"><svg class="icon"><use href="#i-gate"/></svg><span class="plate sm">3</span><b data-t="m3"></b><span data-t="g_how3"></span></a></li>
+        <li><a href="#gate-start"><svg class="icon"><use href="#i-flag"/></svg><span class="plate sm">4</span><b data-t="g_m4"></b><span data-t="g_how4"></span></a></li>
+      </ol>
     </div>
   </div>
 
-  <div class="wrap">
+  <!-- ===================== GATE 1. BUILD ===================== -->
+  <div id="step-gate-build" class="page" hidden>
+    <div class="wrap">
+      <header class="pagehead">
+        <span class="plate">1</span>
+        <div><p class="kicker"><span class="bar-sm"></span><span data-t="m1"></span></p><h2 data-t="g_buildTitle"></h2><p class="lead" data-t="g_buildIntro"></p></div>
+      </header>
+
+      <div class="care">
+        <h3 data-t="g_careTitle"></h3>
+        <ul>
+          <li data-t="g_care1"></li>
+          <li data-t="g_care2"></li>
+          <li data-t="g_care3"></li>
+          <li data-t="g_care4"></li>
+          <li data-t="g_care5"></li>
+        </ul>
+      </div>
+
+      <h3 class="mid" data-t="g_partsTitle"></h3>
+      <p data-t="g_partsNote"></p>
+      <div class="parts-cols">
+        <section>
+          <p class="groupname" data-t="g_gCtrl"></p>
+          <ul class="parts">
+            <li><svg class="icon"><use href="#i-esp"/></svg><span data-t="g_pC3"></span></li>
+            <li><svg class="icon"><use href="#i-speaker"/></svg><span data-t="g_pDac"></span></li>
+            <li><svg class="icon"><use href="#i-pedal"/></svg><span data-t="g_pPedal"></span></li>
+            <li><svg class="icon"><use href="#i-btn"/></svg><span data-t="g_pVolBtn"></span></li>
+            <li><svg class="icon"><use href="#i-led"/></svg><span data-t="g_pStatus"></span></li>
+            <li><svg class="icon"><use href="#i-wire"/></svg><span data-t="g_pConv"></span></li>
+            <li><svg class="icon"><use href="#i-wire"/></svg><span data-t="g_pRs"></span></li>
+            <li><svg class="icon"><use href="#i-magnet"/></svg><span data-t="g_pMag"></span></li>
+            <li><svg class="icon"><use href="#i-pwr"/></svg><span data-t="g_pMos"></span></li>
+            <li><svg class="icon"><use href="#i-bat"/></svg><span data-t="g_pBat"></span></li>
+            <li><svg class="icon"><use href="#i-pwr"/></svg><span data-t="g_pBuck"></span></li>
+            <li><svg class="icon"><use href="#i-res"/></svg><span data-t="g_pResC"></span></li>
+          </ul>
+        </section>
+        <section>
+          <p class="groupname" data-t="g_gLight"></p>
+          <ul class="parts">
+            <li><svg class="icon"><use href="#i-esp"/></svg><span data-t="g_pEsp01"></span></li>
+            <li><svg class="icon"><use href="#i-light"/></svg><span data-t="g_pRings"></span></li>
+            <li><svg class="icon"><use href="#i-pwr"/></svg><span data-t="g_pReg"></span></li>
+            <li><svg class="icon"><use href="#i-wire"/></svg><span data-t="g_pConvL"></span></li>
+            <li><svg class="icon"><use href="#i-pwr"/></svg><span data-t="g_pSupply"></span></li>
+            <li><svg class="icon"><use href="#i-res"/></svg><span data-t="g_pResL"></span></li>
+            <li><svg class="icon"><use href="#i-btn"/></svg><span data-t="g_pJumper"></span></li>
+          </ul>
+          <p class="note-small" data-t="g_pTwo"></p>
+        </section>
+        <section>
+          <p class="groupname" data-t="g_gWhole"></p>
+          <ul class="parts">
+            <li><svg class="icon"><use href="#i-usb"/></svg><span data-t="g_pSerial"></span></li>
+            <li><svg class="icon"><use href="#i-usb"/></svg><span data-t="g_pCable"></span></li>
+            <li><svg class="icon"><use href="#i-pc"/></svg><span data-t="g_pPc"></span></li>
+            <li><svg class="icon"><use href="#i-meter"/></svg><span data-t="g_pMeter"></span></li>
+            <li><svg class="icon"><use href="#i-wire"/></svg><span data-t="g_pSolder"></span></li>
+            <li><svg class="icon"><use href="#i-wire"/></svg><span data-t="g_pRsWire"></span></li>
+            <li><svg class="icon"><use href="#i-hand"/></svg><span data-t="g_pLabels"></span></li>
+          </ul>
+        </section>
+      </div>
+      <div class="tip"><p><b data-t="g_buyTitle"></b></p><ul class="plain"><li data-t="g_buy1"></li><li data-t="g_buy2"></li><li data-t="g_buy3"></li><li data-t="g_buy4"></li></ul></div>
+      <figure class="photo"><img src="img/logic-level-converter.png" width="1024" height="1024" loading="lazy" alt="" data-t-alt="g_convAlt"><figcaption data-t="g_convCap"></figcaption></figure>
+
+      <!-- ---- light indicator ---- -->
+      <h3 class="mid" data-t="g_lightBuild"></h3>
+      <p data-t="g_lightBuildIntro"></p>
+      <div class="buildset">
+        <div>
+          <p class="msg" id="count-glight" aria-live="polite"></p>
+          <ol class="bstages">
+            <li class="bstage"><span class="plate sm">1</span><div><h4 data-t="g_l1t"></h4><p data-t="g_l1"></p><ul class="wires gw" data-gw="l1"></ul><p class="check" data-t="g_l1c"></p></div></li>
+            <li class="bstage"><span class="plate sm">2</span><div><h4 data-t="g_l2t"></h4><p data-t="g_l2"></p><ul class="wires gw" data-gw="l2"></ul><p class="check" data-t="g_l2c"></p></div></li>
+            <li class="bstage"><span class="plate sm">3</span><div><h4 data-t="g_l3t"></h4><p data-t="g_l3"></p><ul class="wires gw" data-gw="l3"></ul><p class="check" data-t="g_l3c"></p></div></li>
+            <li class="bstage"><span class="plate sm">4</span><div><h4 data-t="g_l4t"></h4><p data-t="g_l4"></p><ul class="wires gw" data-gw="l4"></ul><p class="check" data-t="g_l4c"></p></div></li>
+          </ol>
+        </div>
+        <div class="bside">
+          <figure class="paper"><a href="img/light-indicator-wiring.png" target="_blank" rel="noopener"><img src="img/light-indicator-wiring.png" width="1798" height="1530" loading="lazy" alt="" data-t-alt="g_lightImgAlt"></a><figcaption data-t="g_lightImgCap"></figcaption></figure>
+          <figure class="paper"><img src="img/esp01-pinout-mischianti.png" width="1651" height="486" loading="lazy" alt="" data-t-alt="g_pinoutAlt"><figcaption data-t="g_pinoutCap"></figcaption></figure>
+          <div class="tip"><p data-t="g_dataLine"></p></div>
+        </div>
+      </div>
+
+      <!-- ---- gate controller ---- -->
+      <h3 class="mid" data-t="g_ctrlBuild"></h3>
+      <p data-t="g_ctrlBuildIntro"></p>
+      <div class="care slim"><h3 data-t="g_usbTitle"></h3><p data-t="g_usbRule"></p></div>
+      <div class="buildset">
+        <div>
+          <p class="msg" id="count-gctrl" aria-live="polite"></p>
+          <ol class="bstages">
+            <li class="bstage"><span class="plate sm">1</span><div><h4 data-t="g_c1t"></h4><p data-t="g_c1"></p><p class="check" data-t="g_c1c"></p></div></li>
+            <li class="bstage"><span class="plate sm">2</span><div><h4 data-t="g_c2t"></h4><p data-t="g_c2"></p><ul class="wires gw" data-gw="c2"></ul><p class="check" data-t="g_c2c"></p></div></li>
+            <li class="bstage"><span class="plate sm">3</span><div><h4 data-t="g_c3t"></h4><p data-t="g_c3"></p><ul class="wires gw" data-gw="c3"></ul><p class="check" data-t="g_c3c"></p></div></li>
+            <li class="bstage"><span class="plate sm">4</span><div><h4 data-t="g_c4t"></h4><p data-t="g_c4"></p><ul class="wires gw" data-gw="c4"></ul><p class="check" data-t="g_c4c"></p></div></li>
+            <li class="bstage"><span class="plate sm">5</span><div><h4 data-t="g_c5t"></h4><p data-t="g_c5"></p><ul class="wires gw" data-gw="c5"></ul><p class="check" data-t="g_c5c"></p></div></li>
+            <li class="bstage"><span class="plate sm">6</span><div><h4 data-t="g_c6t"></h4><p data-t="g_c6"></p><ul class="wires gw" data-gw="c6"></ul><p class="check" data-t="g_c6c"></p></div></li>
+            <li class="bstage"><span class="plate sm">7</span><div><h4 data-t="g_c7t"></h4><p data-t="g_c7"></p><ul class="wires gw" data-gw="c7"></ul><p class="check" data-t="g_c7c"></p></div></li>
+            <li class="bstage"><span class="plate sm">8</span><div><h4 data-t="g_c8t"></h4><p data-t="g_c8"></p><ul class="wires gw" data-gw="c8"></ul><p class="check" data-t="g_c8c"></p></div></li>
+          </ol>
+        </div>
+        <div class="bside">
+          <figure class="paper"><a href="img/gate-controller-wiring.png" target="_blank" rel="noopener"><img src="img/gate-controller-wiring.png" width="1798" height="1482" loading="lazy" alt="" data-t-alt="g_ctrlImgAlt"></a><figcaption data-t="g_ctrlImgCap"></figcaption></figure>
+          <h4 data-t="g_pinsTitle"></h4>
+          <table class="pins">
+            <tr><td>GPIO0</td><td data-t="g_pin0"></td></tr>
+            <tr><td>GPIO1</td><td data-t="g_pin1"></td></tr>
+            <tr><td>GPIO2</td><td data-t="g_pin2"></td></tr>
+            <tr><td>GPIO3</td><td data-t="g_pin3"></td></tr>
+            <tr><td>GPIO4</td><td data-t="g_pin4"></td></tr>
+            <tr><td>GPIO5 · 6 · 10</td><td data-t="g_pin5"></td></tr>
+            <tr><td>GPIO7</td><td data-t="g_pin7"></td></tr>
+            <tr><td>GPIO8</td><td data-t="g_pin8"></td></tr>
+            <tr><td>GPIO20</td><td data-t="g_pin20"></td></tr>
+            <tr><td>GPIO21</td><td data-t="g_pin21"></td></tr>
+          </table>
+          <div class="tip"><p data-t="g_bootPins"></p></div>
+          <h4 data-t="g_powerTitle"></h4>
+          <div class="fig dark"><svg viewBox="0 0 840 250" role="img" data-t-aria="g_powerAlt">
+            <defs><marker id="gar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#f4f1ea"/></marker></defs>
+            <rect width="840" height="250" fill="#10131a"/>
+            <g fill="#20242c" stroke="#ffd60a" stroke-width="3"><rect x="12" y="96" width="112" height="58" rx="8"/><rect x="164" y="96" width="104" height="58" rx="8"/><rect x="308" y="96" width="132" height="58" rx="8"/><rect x="488" y="30" width="132" height="58" rx="8"/><rect x="488" y="160" width="132" height="58" rx="8"/><rect x="664" y="30" width="164" height="58" rx="8"/><rect x="664" y="160" width="164" height="58" rx="8"/></g>
+            <g stroke="#f4f1ea" stroke-width="3" fill="none" marker-end="url(#gar)"><path d="M124 125H162"/><path d="M268 125H306"/><path d="M440 110L486 62"/><path d="M440 140L486 190"/><path d="M620 59H662"/><path d="M620 189H662"/></g>
+            <g text-anchor="middle" style="font-size:15px;fill:#fff"><text x="68" y="121" data-t="g_pwBat"></text><text x="216" y="121" data-t="g_pwSw"></text><text x="374" y="121" data-t="g_pwSw12"></text><text x="554" y="55" data-t="g_pwBuck"></text><text x="554" y="185" data-t="g_pwMos"></text><text x="746" y="55" data-t="g_pw5v"></text><text x="746" y="185" data-t="g_pwMag"></text></g>
+            <g text-anchor="middle" style="font-size:12.5px;fill:#a9b2c0"><text x="68" y="141" data-t="g_pwBatS"></text><text x="216" y="141" data-t="g_pwSwS"></text><text x="374" y="141" data-t="g_pwSw12S"></text><text x="554" y="75" data-t="g_pwBuckS"></text><text x="554" y="205" data-t="g_pwMosS"></text><text x="746" y="75" data-t="g_pw5vS"></text><text x="746" y="205" data-t="g_pwMagS"></text></g>
+          </svg></div>
+        </div>
+      </div>
+
+      <div class="pager"><a class="btn ghost" href="#gate" data-t="back"></a><a class="btn primary" href="#gate-install" data-t="next"></a></div>
+    </div>
+  </div>
+
+  <!-- ===================== GATE 2. LOAD PROGRAMS ===================== -->
+  <div id="step-gate-install" class="page" hidden>
+    <div class="wrap">
+      <header class="pagehead">
+        <span class="plate">2</span>
+        <div><p class="kicker"><span class="bar-sm"></span><span data-t="m2"></span></p><h2 data-t="g_installTitle"></h2><p class="lead" data-t="g_installIntro"></p></div>
+      </header>
+
+      <div class="gpick" role="group" data-t-aria="g_pickLabel">
+        <span class="gp-l" data-t="g_pickLabel"></span>
+        <button type="button" data-gpick="1" aria-pressed="true" data-t="g_gate1"></button>
+        <button type="button" data-gpick="2" aria-pressed="false" data-t="g_gate2"></button>
+      </div>
+      <p class="small gp-hint" data-t="g_pickHint"></p>
+
+      <ol class="flow four">
+        <li class="stage" id="gstage-light">
+          <div class="s-head"><span class="plate">A</span><svg class="icon"><use href="#i-light"/></svg></div>
+          <h3 data-t="g_s1Title"></h3>
+          <p data-t="g_s1Text"></p>
+          <ol class="todo small">
+            <li data-t="g_s1a"></li>
+            <li data-t="g_s1b"></li>
+            <li data-t="g_s1c"></li>
+          </ol>
+          <esp-web-install-button id="light-install" manifest="firmware/light-indicator.json">
+            <button slot="activate" type="button" class="btn primary wide" data-t="g_installLight"></button>
+            <span slot="unsupported" class="msg bad" data-t="unsupported"></span>
+            <span slot="not-allowed" class="msg bad" data-t="needHttps"></span>
+          </esp-web-install-button>
+          <p class="after" data-t="g_s1After"></p>
+        </li>
+
+        <li class="stage" id="gstage-mac">
+          <div class="s-head"><span class="plate">B</span><svg class="icon"><use href="#i-hand"/></svg></div>
+          <h3 data-t="g_s2Title"></h3>
+          <p data-t="g_s2Text"></p>
+          <div class="addr" id="gaddr-show" aria-live="polite" data-empty="1">— : — : — : — : — : —</div>
+          <div class="row">
+            <button type="button" class="btn primary" id="gaddr-read" data-t="g_s2Read"></button>
+          </div>
+          <label class="field"><span data-t="g_s2Type"></span>
+            <input type="text" id="gaddr-input" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="23" placeholder="A4:CF:12:9B:7E:01">
+          </label>
+          <p class="msg" id="gaddr-msg" aria-live="polite"></p>
+          <p class="small" data-t="g_s2Help"></p>
+        </li>
+
+        <li class="stage" id="gstage-test">
+          <div class="s-head"><span class="plate">C</span><svg class="icon"><use href="#i-speaker"/></svg></div>
+          <h3 data-t="g_s3Title"></h3>
+          <p data-t="g_s3Text"></p>
+          <ol class="todo small">
+            <li data-t="g_s3a"></li>
+            <li data-t="g_s3b"></li>
+            <li data-t="g_s3c"></li>
+          </ol>
+          <esp-web-install-button id="test-install" manifest="firmware/gate-controller-test.json">
+            <button slot="activate" type="button" class="btn ghost wide" data-t="g_installTest"></button>
+            <span slot="unsupported" class="msg bad" data-t="unsupported"></span>
+            <span slot="not-allowed" class="msg bad" data-t="needHttps"></span>
+          </esp-web-install-button>
+          <p class="after" data-t="g_s3After"></p>
+        </li>
+
+        <li class="stage" id="gstage-ctrl">
+          <div class="s-head"><span class="plate">D</span><svg class="icon"><use href="#i-gate"/></svg></div>
+          <h3 data-t="g_s4Title"></h3>
+          <p data-t="g_s4Text"></p>
+          <ol class="todo small">
+            <li data-t="g_s4a"></li>
+            <li data-t="g_s4b"></li>
+          </ol>
+          <esp-web-install-button id="ctrl-install" manifest="firmware/gate-controller.json">
+            <button slot="activate" type="button" class="btn primary wide" data-t="g_installCtrl"></button>
+            <span slot="unsupported" class="msg bad" data-t="unsupported"></span>
+            <span slot="not-allowed" class="msg bad" data-t="needHttps"></span>
+          </esp-web-install-button>
+          <p class="after" data-t="g_s4After"></p>
+          <div class="pairbox locked" id="gpair-box">
+            <button type="button" class="btn primary wide" id="gpair-btn" disabled data-t="g_pairBtn"></button>
+            <p class="msg" id="gpair-msg" aria-live="polite"></p>
+            <p class="small" id="gpair-note"></p>
+          </div>
+        </li>
+      </ol>
+
+      <div class="tip"><p data-t="g_whyOrder"></p></div>
+      <div class="tip"><p data-t="g_noPort"></p></div>
+      <div class="tip good"><p data-t="g_twoGates"></p></div>
+
+      <h3 class="mid" data-t="workedTitle"></h3>
+      <ul>
+        <li data-t="g_worked1"></li>
+        <li data-t="g_worked2"></li>
+        <li data-t="g_worked3"></li>
+      </ul>
+
+      <details>
+        <summary data-t="helper"></summary>
+        <p data-t="g_installTech"></p>
+        <p data-t="g_pairTech"></p>
+        <p data-t="g_pairCmds"></p>
+      </details>
+
+      <div class="pager"><a class="btn ghost" href="#gate-build" data-t="back"></a><a class="btn primary" href="#gate-place" data-t="next"></a></div>
+    </div>
+  </div>
+
+  <!-- ===================== GATE 3. SET UP ===================== -->
+  <div id="step-gate-place" class="page" hidden>
+    <div class="wrap">
+      <header class="pagehead">
+        <span class="plate">3</span>
+        <div><p class="kicker"><span class="bar-sm"></span><span data-t="m3"></span></p><h2 data-t="g_placeTitle"></h2><p class="lead" data-t="g_placeIntro"></p></div>
+      </header>
+
+      <div class="two">
+        <div class="fig" role="img" data-t-aria="g_figAlt">
+          <svg viewBox="0 0 760 420" aria-hidden="true">
+            <defs>
+              <marker id="gh" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#f2efe6"/></marker>
+              <pattern id="gstripes" width="16" height="16" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="16" fill="#ffd60a"/><rect x="8" width="8" height="16" fill="#14161c"/></pattern>
+            </defs>
+            <rect width="760" height="420" fill="#10131a"/>
+            <!-- the start deck, seen from above -->
+            <rect x="40" y="26" width="680" height="150" rx="6" fill="#4a3a2d"/>
+            <text x="60" y="52" class="small" data-t="g_figDeck"></text>
+            <!-- ramp and track -->
+            <path d="M150 176H610L690 400H70z" fill="#7b533a"/>
+            <path d="M150 176L70 400M610 176L690 400" stroke="#f2efe6" stroke-width="4"/>
+            <!-- gates -->
+            <rect x="168" y="164" width="172" height="16" fill="url(#gstripes)"/>
+            <rect x="420" y="164" width="172" height="16" fill="url(#gstripes)"/>
+            <text x="254" y="154" text-anchor="middle" data-t="g_figGate1" style="font-size:16px"></text>
+            <text x="506" y="154" text-anchor="middle" data-t="g_figGate2" style="font-size:16px"></text>
+            <!-- riders -->
+            <circle cx="254" cy="128" r="13" fill="#ffd60a" stroke="#0b0d11" stroke-width="3"/><circle cx="506" cy="128" r="13" fill="#3ea6ff" stroke="#0b0d11" stroke-width="3"/>
+            <!-- controllers -->
+            <rect x="55" y="92" width="100" height="46" rx="8" fill="#20242c" stroke="#ffd60a" stroke-width="3"/><circle cx="91" cy="106" r="4" fill="#2ee59d"/><circle cx="105" cy="106" r="4" fill="#2ee59d"/><circle cx="119" cy="106" r="4" fill="#2ee59d"/>
+            <rect x="605" y="92" width="100" height="46" rx="8" fill="#20242c" stroke="#ffd60a" stroke-width="3"/><circle cx="641" cy="106" r="4" fill="#2ee59d"/><circle cx="655" cy="106" r="4" fill="#2ee59d"/><circle cx="669" cy="106" r="4" fill="#2ee59d"/>
+            <text x="105" y="128" text-anchor="middle" style="font-size:12px;fill:#fff" data-t="g_figCtrl1"></text>
+            <text x="655" y="128" text-anchor="middle" style="font-size:12px;fill:#fff" data-t="g_figCtrl2"></text>
+            <!-- pedals -->
+            <rect x="76" y="150" width="58" height="20" rx="5" fill="#ff4a1c"/><rect x="626" y="150" width="58" height="20" rx="5" fill="#ff4a1c"/>
+            <text x="105" y="192" text-anchor="middle" class="small" data-t="g_figPedal"></text><text x="655" y="192" text-anchor="middle" class="small" data-t="g_figPedal"></text>
+            <!-- cable between the controllers -->
+            <path d="M105 92V60H655V92" stroke="#f59e0b" stroke-width="5" fill="none" stroke-linecap="round"/>
+            <text x="380" y="82" text-anchor="middle" style="font-size:15px;fill:#f5b942" data-t="g_figCable"></text>
+            <!-- light towers and radio -->
+            <g><rect x="42" y="296" width="30" height="64" rx="8" fill="#20242c" stroke="#ffd60a" stroke-width="3"/><circle cx="57" cy="312" r="6" fill="#ff3b30"/><circle cx="57" cy="328" r="6" fill="#ffc414"/><circle cx="57" cy="344" r="6" fill="#2ee59d"/></g>
+            <g><rect x="688" y="296" width="30" height="64" rx="8" fill="#20242c" stroke="#ffd60a" stroke-width="3"/><circle cx="703" cy="312" r="6" fill="#ff3b30"/><circle cx="703" cy="328" r="6" fill="#ffc414"/><circle cx="703" cy="344" r="6" fill="#2ee59d"/></g>
+            <path d="M92 140C 80 190 60 240 58 290" stroke="#3ea6ff" stroke-width="4" stroke-dasharray="3 9" stroke-linecap="round" fill="none"/>
+            <path d="M668 140C 680 190 700 240 702 290" stroke="#3ea6ff" stroke-width="4" stroke-dasharray="3 9" stroke-linecap="round" fill="none"/>
+            <text x="82" y="380" text-anchor="middle" class="small" data-t="g_figLight1"></text><text x="678" y="380" text-anchor="middle" class="small" data-t="g_figLight2"></text>
+            <path d="M380 210V380" stroke="#f2efe6" stroke-width="3" stroke-dasharray="2 10" stroke-linecap="round" marker-end="url(#gh)"/>
+            <text x="394" y="300" data-t="g_figRide" style="font-size:15px"></text>
+          </svg>
+        </div>
+        <ol class="todo">
+          <li data-t="g_pl1"></li>
+          <li data-t="g_pl2"></li>
+          <li data-t="g_pl3"></li>
+          <li data-t="g_pl4"></li>
+          <li data-t="g_pl5"></li>
+          <li data-t="g_pl6"></li>
+        </ol>
+      </div>
+
+      <h3 class="mid" data-t="g_linkTitle"></h3>
+      <p data-t="g_linkIntro"></p>
+      <div class="minis">
+        <div class="mini good"><div class="lrow"><i class="gled" style="background:#2ee59d;box-shadow:0 0 12px #2ee59d"></i><i class="gled" style="background:#2ee59d;box-shadow:0 0 12px #2ee59d"></i><i class="gled" style="background:#2ee59d;box-shadow:0 0 12px #2ee59d"></i></div><p data-t="g_okAll"></p></div>
+        <div class="mini bad"><div class="lrow"><i class="gled" style="background:#2ee59d;box-shadow:0 0 12px #2ee59d"></i><i class="gled" style="background:#2ee59d;box-shadow:0 0 12px #2ee59d"></i><i class="gled" style="background:#ffc414;box-shadow:0 0 12px #ffc414"></i></div><p data-t="g_notHeard"></p></div>
+        <div class="mini bad"><div class="lrow"><i class="gled" style="background:#2ee59d;box-shadow:0 0 12px #2ee59d"></i><i class="gled" style="background:#ff3b30;box-shadow:0 0 12px #ff3b30"></i><i class="gled" style="background:#2ee59d;box-shadow:0 0 12px #2ee59d"></i></div><p data-t="g_noLight"></p></div>
+        <div class="mini bad"><div class="lrow"><i class="gled" style="background:#2ee59d;box-shadow:0 0 12px #2ee59d"></i><i class="gled" style="background:#2ee59d;box-shadow:0 0 12px #2ee59d"></i><i class="gled blink" style="background:#ff3b30;box-shadow:0 0 12px #ff3b30"></i></div><p data-t="g_audioBad"></p></div>
+      </div>
+      <div class="tip"><p data-t="g_ledNote"></p></div>
+
+      <h3 class="mid" data-t="g_magTitle"></h3>
+      <div class="care">
+        <h3 data-t="g_magWarn"></h3>
+        <ul>
+          <li data-t="g_mag1"></li>
+          <li data-t="g_mag2"></li>
+          <li data-t="g_mag3"></li>
+        </ul>
+      </div>
+      <ol class="todo">
+        <li data-t="g_mg1"></li>
+        <li data-t="g_mg2"></li>
+        <li data-t="g_mg3"></li>
+        <li data-t="g_mg4"></li>
+      </ol>
+
+      <h3 class="mid" data-t="g_firstTitle"></h3>
+      <p data-t="g_firstIntro"></p>
+      <ol class="todo">
+        <li data-t="g_f1"></li>
+        <li data-t="g_f2"></li>
+        <li data-t="g_f3"></li>
+        <li data-t="g_f4"></li>
+      </ol>
+      <div class="tip good"><p data-t="g_firstOk"></p></div>
+
+      <details>
+        <summary data-t="helper"></summary>
+        <p data-t="g_placeTech1"></p>
+        <p data-t="g_placeTech2"></p>
+        <p data-t="g_placeTech3"></p>
+      </details>
+
+      <div class="pager"><a class="btn ghost" href="#gate-install" data-t="back"></a><a class="btn primary" href="#gate-start" data-t="next"></a></div>
+    </div>
+  </div>
+
+  <!-- ===================== GATE 4. START ===================== -->
+  <div id="step-gate-start" class="page" hidden>
+    <div class="wrap">
+      <header class="pagehead">
+        <span class="plate">4</span>
+        <div><p class="kicker"><span class="bar-sm"></span><span data-t="g_m4"></span></p><h2 data-t="g_startTitle"></h2><p class="lead" data-t="g_startIntro"></p></div>
+      </header>
+
+      <div class="two">
+        <div>
+          <ol class="todo">
+            <li data-t="g_st1"></li>
+            <li data-t="g_st2"></li>
+            <li data-t="g_st3"></li>
+            <li data-t="g_st4"></li>
+            <li data-t="g_st5"></li>
+          </ol>
+        </div>
+        <div>
+          <h3 data-t="g_whoTitle"></h3>
+          <p data-t="g_who1"></p>
+          <p data-t="g_who2"></p>
+          <div class="tip good"><p data-t="g_who3"></p></div>
+        </div>
+      </div>
+
+      <h3 class="mid" data-t="g_timeTitle"></h3>
+      <div class="fig dark" role="img" data-t-aria="g_timeAlt">
+        <svg viewBox="0 50 900 200" aria-hidden="true">
+          <defs><marker id="gta" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#f2efe6"/></marker></defs>
+          <rect width="900" height="250" fill="#10131a"/>
+          <g stroke="#0b0d11" stroke-width="3">
+            <rect x="30" y="70" width="110" height="64" rx="8" fill="#3b4455"/>
+            <rect x="150" y="70" width="190" height="64" rx="8" fill="#ffd60a"/>
+            <rect x="350" y="70" width="180" height="64" rx="8" fill="#3ea6ff"/>
+            <rect x="540" y="70" width="120" height="64" rx="8" fill="#ff4a1c"/>
+            <rect x="670" y="70" width="200" height="64" rx="8" fill="#2ee59d"/>
+          </g>
+          <g text-anchor="middle" style="font-size:16px;font-weight:800">
+            <text x="85" y="108" style="fill:#fff" data-t="g_tl1"></text>
+            <text x="245" y="108" style="fill:#0b0d11" data-t="g_tl2"></text>
+            <text x="440" y="108" style="fill:#04101e" data-t="g_tl3"></text>
+            <text x="600" y="108" style="fill:#fff" data-t="g_tl4"></text>
+            <text x="770" y="108" style="fill:#04140d" data-t="g_tl5"></text>
+          </g>
+          <g text-anchor="middle" style="font-size:14px;fill:#c8cfdb">
+            <text x="85" y="160" data-t="g_tl1s"></text>
+            <text x="245" y="160" data-t="g_tl2s"></text>
+            <text x="440" y="160" data-t="g_tl3s"></text>
+            <text x="600" y="160" data-t="g_tl4s"></text>
+            <text x="770" y="160" data-t="g_tl5s"></text>
+          </g>
+          <path d="M30 196H870" stroke="#f2efe6" stroke-width="3" marker-end="url(#gta)"/>
+          <text x="30" y="226" style="font-size:14px;fill:#a9b2c0" data-t="g_tlNote"></text>
+        </svg>
+      </div>
+
+      <h3 class="mid" data-t="g_ledsTitle"></h3>
+      <p data-t="g_ledsIntro"></p>
+      <table class="ledtable">
+        <thead><tr><th></th><th data-t="g_led1"></th><th data-t="g_led2"></th><th data-t="g_led3"></th></tr></thead>
+        <tbody>
+          <tr><th><i class="gled" style="background:#2ee59d"></i> <span data-t="g_cGreen"></span></th><td data-t="g_t1green"></td><td data-t="g_t2green"></td><td data-t="g_t3green"></td></tr>
+          <tr><th><i class="gled" style="background:#ffc414"></i> <span data-t="g_cYellow"></span></th><td data-t="g_t1yellow"></td><td>—</td><td data-t="g_t3yellow"></td></tr>
+          <tr><th><i class="gled" style="background:#ff3b30"></i> <span data-t="g_cRed"></span></th><td data-t="g_t1red"></td><td data-t="g_t2red"></td><td>—</td></tr>
+          <tr><th><i class="gled blink" style="background:#ff3b30"></i> <span data-t="g_cBlink"></span></th><td data-t="g_t1blink"></td><td>—</td><td data-t="g_t3blink"></td></tr>
+          <tr><th><i class="gled" style="background:#fff"></i> <span data-t="g_cWhite"></span></th><td>—</td><td>—</td><td data-t="g_t3white"></td></tr>
+          <tr><th><i class="gled" style="background:#3ea6ff"></i> <span data-t="g_cBlue"></span></th><td>—</td><td>—</td><td data-t="g_t3blue"></td></tr>
+          <tr><th><i class="gled" style="background:#b06aff"></i> <span data-t="g_cPurple"></span></th><td data-t="g_t1purple"></td><td data-t="g_t2purple"></td><td data-t="g_t3purple"></td></tr>
+        </tbody>
+      </table>
+      <p data-t="g_ledsBoot"></p>
+
+      <h3 class="mid" data-t="g_volTitle"></h3>
+      <div class="two">
+        <div>
+          <p data-t="g_vol1"></p>
+          <p data-t="g_vol2"></p>
+        </div>
+        <div class="tip"><p data-t="g_vol3"></p></div>
+      </div>
+
+      <div class="care">
+        <h3 data-t="g_batTitle"></h3>
+        <ul>
+          <li data-t="g_bat1"></li>
+          <li data-t="g_bat2"></li>
+          <li data-t="g_bat3"></li>
+        </ul>
+      </div>
+
+      <h3 class="mid" data-t="g_testTitle"></h3>
+      <p data-t="g_testIntro"></p>
+      <p class="msg" id="count-gtest" aria-live="polite"></p>
+      <ul class="wires gw" data-gw="t"></ul>
+
+      <h3 class="mid" data-t="g_limitsTitle"></h3>
+      <div class="care">
+        <h3 data-t="g_limitsWarn"></h3>
+        <ul>
+          <li data-t="g_lim1"></li>
+          <li data-t="g_lim2"></li>
+          <li data-t="g_lim3"></li>
+          <li data-t="g_lim4"></li>
+          <li data-t="g_lim5"></li>
+        </ul>
+      </div>
+
+      <div class="pager"><a class="btn ghost" href="#gate-place" data-t="back"></a><a class="btn primary" href="#home" data-t="homeLink"></a></div>
+    </div>
+  </div>
+
+  <div class="wrap" data-help="gate" hidden>
+    <details class="help">
+      <summary data-t="g_helpTitle"></summary>
+      <table>
+        <tr><td data-t="g_hp1"></td><td data-t="g_hs1"></td></tr>
+        <tr><td data-t="g_hp2"></td><td data-t="g_hs2"></td></tr>
+        <tr><td data-t="g_hp3"></td><td data-t="g_hs3"></td></tr>
+        <tr><td data-t="g_hp4"></td><td data-t="g_hs4"></td></tr>
+        <tr><td data-t="g_hp5"></td><td data-t="g_hs5"></td></tr>
+        <tr><td data-t="g_hp6"></td><td data-t="g_hs6"></td></tr>
+        <tr><td data-t="g_hp7"></td><td data-t="g_hs7"></td></tr>
+        <tr><td data-t="g_hp8"></td><td data-t="g_hs8"></td></tr>
+        <tr><td data-t="g_hp9"></td><td data-t="g_hs9"></td></tr>
+        <tr><td data-t="g_hp10"></td><td data-t="g_hs10"></td></tr>
+        <tr><td data-t="g_hp11"></td><td data-t="g_hs11"></td></tr>
+        <tr><td data-t="g_hp12"></td><td data-t="g_hs12"></td></tr>
+      </table>
+    </details>
+  </div>
+
+  <div class="wrap" data-help="timer" hidden>
     <details class="help">
       <summary data-t="helpTitle"></summary>
       <table>
@@ -657,12 +1274,18 @@
 </footer>
 
 <script src="assets/sim-core.js"></script>
+<script src="assets/gate-core.js"></script>
 <script src="assets/peer.js"></script>
 <script src="assets/i18n.js"></script>
+<script src="assets/i18n-gate.js"></script>
+<script src="assets/i18n-gate-build.js"></script>
 <script src="assets/led.js"></script>
 <script src="assets/sim3d.js"></script>
+<script src="assets/gate3d.js"></script>
 <script src="assets/sim-ui.js"></script>
+<script src="assets/gate-ui.js"></script>
 <script src="assets/pair.js"></script>
+<script src="assets/gate-install.js"></script>
 <script src="assets/app.js"></script>
 <script type="module" src="vendor/esp-web-tools/install-button.js"></script>
 </body>

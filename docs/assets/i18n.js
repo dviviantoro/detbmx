@@ -1,5 +1,5 @@
 /* All the words on the page, in two languages: key: [English, Bahasa Indonesia].
-   Elements use data-t="key" (text, may contain simple tags) and data-t-aria="key" (screen-reader label). */
+   Elements use data-t="key" (text, may contain simple tags) and data-t-aria="key" (screen-reader label), data-t-alt="key" (image description). */
 (function () {
   'use strict';
 
@@ -10,7 +10,6 @@
     menuLabel: ["Main menu", "Menu utama"],
     langLabel: ["Language", "Bahasa"],
     navHome: ["Home", "Beranda"], navTimer: ["Timer set", "Set timer"], navGate: ["Gate controller", "Pengendali gerbang"],
-    soon: ["soon", "segera"],
     mTry: ["Try it in 3D", "Coba dalam 3D"],
     m1: ["Build", "Rakit"], m2: ["Load programs", "Isi program"], m3: ["Set up", "Pasang"], m4: ["Race", "Balapan"],
     next: ["Next", "Lanjut"], back: ["Back", "Kembali"],
@@ -18,19 +17,19 @@
 
     // ---- landing page ----
     heroKicker: ["BMX race kit · build it yourself", "Perlengkapan balap BMX · rakit sendiri"],
-    heroH1a: ["Time every run.", "Catat setiap lari."],
-    heroH1b: ["No wires on the track.", "Tanpa kabel di lintasan."],
-    heroLead: ["DetBMX is a small race kit you build yourself, for BMX tracks and clubs. It starts with the timer set: two checkpoints and one big display that shows your time.",
-               "DetBMX adalah perlengkapan balap kecil yang kamu rakit sendiri, untuk lintasan dan klub BMX. Dimulai dari set timer: dua pos dan satu layar besar yang menampilkan waktumu."],
-    heroCta1: ["Try the timer set in 3D", "Coba set timer dalam 3D"],
-    heroCta2: ["Build it yourself", "Rakit sendiri"],
-    fact1: ["one display and two checkpoints", "satu layar dan dua pos"],
-    fact2: ["wires between the devices", "kabel di antara alat-alat"],
-    fact3: ["a model you can play with", "model yang bisa kamu mainkan"],
-    heroChipA: ["Checkpoint A · ready", "Pos A · siap"], heroChipB: ["Checkpoint B · ready", "Pos B · siap"],
-    heroLive: ["the real timer program, live", "program timer asli, langsung"],
+    heroH1a: ["Start every run.", "Mulai setiap lari."],
+    heroH1b: ["Time every run.", "Catat setiap lari."],
+    heroLead: ["DetBMX is a small BMX race kit you build yourself, for tracks and clubs. A start gate with its own lights and voice, and a timer set with two checkpoints and one big display. Both run on small boards, and both talk by radio.",
+               "DetBMX adalah perlengkapan balap BMX kecil yang kamu rakit sendiri, untuk lintasan dan klub. Gerbang start dengan lampu dan suaranya sendiri, dan set timer dengan dua pos dan satu layar besar. Keduanya berjalan di papan kecil, dan keduanya berbicara lewat radio."],
+    heroCta1: ["Try the gate in 3D", "Coba gerbang dalam 3D"],
+    heroCta2: ["Try the timer set in 3D", "Coba set timer dalam 3D"],
+    fact1: ["kits you build yourself", "perlengkapan yang kamu rakit sendiri"],
+    fact2: ["models you can play with", "model yang bisa kamu mainkan"],
+    fact3: ["in English and Indonesian", "dalam bahasa Inggris dan Indonesia"],
+    heroChipA: ["Gate · ready", "Gerbang · siap"], heroChipB: ["Timer · ready", "Timer · siap"],
+    heroLive: ["the real programs, live", "program asli, langsung"],
     prodKicker: ["The kit", "Perlengkapan"],
-    prodTitle: ["Two products. One is ready, one is next.", "Dua produk. Satu sudah siap, satu berikutnya."],
+    prodTitle: ["Two products. Both ready to build.", "Dua produk. Keduanya siap dirakit."],
     p1Tag: ["Ready to build", "Siap dirakit"],
     p1Name: ["Counter timer set", "Set timer penghitung"],
     p1Text: ["Two checkpoints stand beside the track. Ride through the first and the clock starts. Ride through the second and it stops. A big display shows your time.",
@@ -40,14 +39,8 @@
     p1c: ["Radio between the devices, no cables on the track", "Radio di antara alat, tanpa kabel di lintasan"],
     p1d: ["The display blinks when something is not ready", "Layar berkedip kalau ada yang belum siap"],
     p1Try: ["Try it in 3D", "Coba dalam 3D"], p1Build: ["Build guide", "Panduan merakit"],
-    p2Tag: ["Coming next", "Berikutnya"],
-    p2Name: ["Gate controller", "Pengendali gerbang"],
-    p2Text: ["The next product in the kit. It will take care of the start gate. It is not ready yet, so there is nothing to build today.",
-             "Produk berikutnya dalam perlengkapan ini. Ia akan mengurus gerbang start. Belum siap, jadi belum ada yang bisa dirakit hari ini."],
-    p2a: ["In the plan. Not available yet.", "Dalam rencana. Belum tersedia."],
-    p2More: ["Read more", "Selengkapnya"],
-    howKicker: ["The timer set", "Set timer"],
-    howTitle: ["How it works", "Cara kerjanya"],
+    howKicker: ["The kit", "Perlengkapan"],
+    howTitle: ["From pedal to finish line", "Dari pedal sampai garis finis"],
     hw1t: ["Put a checkpoint at each end", "Taruh pos di tiap ujung"],
     hw1: ["Stand one checkpoint beside the track at the start, and the other at the finish. Each one looks across the track at a board.",
           "Tegakkan satu pos di samping lintasan di start, dan yang lain di finis. Masing-masing menghadap ke seberang lintasan, ke sebuah papan."],
@@ -337,12 +330,6 @@
     s10: ["Use Chrome or Edge on a computer, and open the page from its https address.", "Pakai Chrome atau Edge di komputer, dan buka halaman lewat alamat https-nya."],
     p11: ["A checkpoint never reaches the timer", "Pos tidak pernah sampai ke timer"],
     s11: ["Its address may be wrong, or the timer board was replaced. Do step 2 again with the timer's current address. A checkpoint also prints “timer does not answer” on its serial line.", "Alamatnya mungkin salah, atau papan timer diganti. Ulangi langkah 2 dengan alamat timer yang sekarang. Pos juga menuliskan “timer does not answer” di jalur serialnya."],
-    gateLead: ["The next product in the DetBMX kit.", "Produk berikutnya dalam perlengkapan DetBMX."],
-    gateP1: ["The gate controller will take care of the start gate, the same way the timer set takes care of the clock. It is in the plan, but it is not ready yet, so there is nothing to build or buy today.",
-             "Pengendali gerbang akan mengurus gerbang start, seperti set timer mengurus waktu. Ia ada dalam rencana, tapi belum siap, jadi belum ada yang bisa dirakit atau dibeli hari ini."],
-    gateP2: ["In the meantime, the timer set is ready: you can play with it in 3D, and build it step by step.",
-             "Sementara itu, set timer sudah siap: kamu bisa memainkannya dalam 3D, dan merakitnya selangkah demi selangkah."],
-    gateWatch: ["Follow the project on GitHub", "Ikuti proyeknya di GitHub"],
     footRepo: ["Source code, wiring details and all settings are on GitHub.", "Kode sumber, rincian kabel, dan semua pengaturan ada di GitHub."]
   };
 
@@ -360,6 +347,7 @@
   function apply() {
     document.documentElement.lang = lang;
     document.querySelectorAll('[data-t]').forEach(function (n) { n.innerHTML = t(n.getAttribute('data-t')); });
+    document.querySelectorAll('[data-t-alt]').forEach(function (n) { n.setAttribute('alt', t(n.getAttribute('data-t-alt'))); });
     document.querySelectorAll('[data-t-aria]').forEach(function (n) { n.setAttribute('aria-label', t(n.getAttribute('data-t-aria'))); });
     document.querySelectorAll('[data-lang]').forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-lang') === lang ? 'true' : 'false'); });
     listeners.forEach(function (f) { f(lang); });

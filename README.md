@@ -1,4 +1,207 @@
-# Race Timer: 7-segment display + ESP-NOW checkpoints
+# DetBMX: a BMX race kit you build yourself
+
+Two products that work on their own and fit together on a BMX start hill:
+
+| | Gate controller | Timer set |
+|---|---|---|
+| What it does | Starts the run: a voice says "ready", a random 2 to 6 s wait, the gates drop together, the light towers run red, yellow, yellow, green and a "go" sounds | Times the run: ride through the first checkpoint and the clock starts, through the second and it stops, a big 7-segment display shows the time |
+| Devices | 2 gate controllers (ESP32-C3) and 2 light indicators (ESP-01) | 1 display unit (ESP32-C3) and 2 checkpoints (ESP32 + VL53L0X) |
+| Link | RS-485 cable between the two controllers, ESP-NOW radio from each controller to its own light | ESP-NOW radio only |
+| Section | [Gate controller](#gate-controller) | [Timer set](#timer-set-7-segment-display--esp-now-checkpoints) |
+
+> **Website (for people new to electronics):** [`docs/`](docs/index.html) is published with GitHub Pages at https://dviviantoro.github.io/detbmx/, in English and Bahasa Indonesia. The landing page shows both products. Each product has the same four steps:
+>
+> 1. **Try it in 3D**: the real programs running in a 3D model you can push, switch and break on purpose.
+> 2. **Build**: parts list, wiring with tick boxes, and a check after every stage.
+> 3. **Load programs**: a one-click installer for Chrome or Edge (Web Serial, no software to install).
+> 4. **Set up** and **Start/Race**: where to put things, what the lights and the display mean.
+>
+> The gate pages also **pair** each controller with its light indicator from the browser.
+
+> **Status:** both products build, and the logic of each is ported to the in-browser simulators and checked against the real C++ headers from the command line (see [Tests and tools](#tests-and-tools)). **Neither has been tested on hardware yet.** That includes the browser installers and the pairing, which were only tried against a simulated serial port, and the radio range of both products.
+
+## Repository layout
+
+| Path | What is in it |
+|---|---|
+| `src/gate_controller/`, `src/light_indicator/`, `src/gate_controller_test/` | Gate firmware: controller, light indicator and the speaker bench test |
+| `src/display/`, `src/checkpoint/`, `src/bittest/` | Timer set firmware: display unit, checkpoint and a segment-bit wiring check |
+| `lib/gate_protocol/`, `lib/device_status/`, `lib/wav_file/` | Gate code shared by the controller and the host tests: messages, who starts the run, battery levels, LEDs, pairing |
+| `include/` | Timer set protocol and battery code |
+| `data/` | Voice clips of the gate controller (flashed to its LittleFS) |
+| `docs/` | The website: `index.html`, `assets/` (simulators, installer, translations), `firmware/` (ready-made images), `audio/`, `img/` |
+| `tools/` | Build scripts and the checks below |
+
+## Tests and tools
+
+Run from the repository root.
+
+```bash
+# Gate controller set
+node tools/gate-test.js                    # the in-browser gate simulator against the real C++ headers (scenarios, a whole two-gate world, thousands of starts): 91 checks
+./tools/run-gate-host-tests.sh             # message formats, who starts, lost messages, battery levels, MAC addresses (needs a C++17 compiler)
+node --test tools/web_tests/serial_helper.test.mjs   # the browser's Web Serial helper (MAC reading, pairing) against a fake serial port
+./tools/run-gate-simulation.sh             # one start of the two controllers on the cable, on this computer (options: --pedal both --loss 30 --runs 1000 ...)
+
+# Timer set
+node tools/sim-test.js                     # the in-browser display simulator: 141 checks
+node tools/peer-test.js                    # address image, partition table and install manifest against protocol.h
+
+# Firmware images for the website (commit docs/firmware/ afterwards)
+./tools/build-gate-firmware.sh             # light indicator, gate controller, speaker test
+./tools/build-firmware.sh                  # display unit and checkpoint
+```
+
+After changing any firmware, rebuild its images. Otherwise the installer on the website keeps flashing the old program.
+
+---
+
+## Gate controller
+
+Two gates side by side on the start hill. Each gate is held up by an electromagnet and has a **controller** (the brain) and a **light indicator** (four LED rings on a stand). Either rider's pedal starts both gates.
+
+### How a run works
+
+1. **Hold a pedal for 0.5 s.** That controller becomes the master of this run (its third status light turns white). A tap does nothing. A pedal that stays down does nothing until it is released.
+2. The master picks a random wait of **2 to 6 s** and tells the other controller over the RS-485 cable.
+3. Both controllers play the **"ready" voice** (about 5.5 s) and wait for the random delay.
+4. **Go:** each controller releases its magnet (the gate drops), sends "go" by radio to its light indicator (rings light red, yellow, yellow, green, 100 ms apart) and plays the "go" sound. The two gates drop a few milliseconds apart.
+5. After **4 s** the magnet is energized again, so the gate can be lifted back and sticks. The lights go off 5 s after green.
+
+If both pedals are held at the same moment, the controller with the lower id keeps the start. Neither controller is a fixed master, and there is no gate number to set: both run the same firmware.
+
+A controller whose sound clips cannot be read refuses to start a run (otherwise the gate would drop in silence) and says so with a blinking red third light. A controller that loses power or is reset drops its gate: **a gate held by a magnet falls whenever the magnet loses power.**
+
+```mermaid
+flowchart LR
+    subgraph G1["Gate 1"]
+        C1["Controller<br/>ESP32-C3"] -->|MOSFET| M1[Magnet]
+        P1[Pedal] --> C1
+        C1 -. "ESP-NOW" .-> L1["Light indicator<br/>ESP-01 + 4 rings"]
+    end
+    subgraph G2["Gate 2"]
+        C2["Controller<br/>ESP32-C3"] -->|MOSFET| M2[Magnet]
+        P2[Pedal] --> C2
+        C2 -. "ESP-NOW" .-> L2["Light indicator<br/>ESP-01 + 4 rings"]
+    end
+    C1 <-->|"RS-485, 115200 baud"| C2
+```
+
+### The three small lights on each controller
+
+| Colour | Light 1: battery | Light 2: light indicator | Light 3: gate |
+|---|---|---|---|
+| Green | 11.4 V or more | answering | ready, the other gate is heard |
+| Yellow | 10.8 V or more | | ready, the other gate is not heard |
+| Red | 10.2 V or more | not answering, or not paired | |
+| Blinking red | below 10.2 V | | sound fault: starts are disabled |
+| White | | | this gate started the run |
+| Blue | | | following the other gate's start |
+| Purple | no reading (below 5 V) | not checked yet | just switched on |
+
+At power-up the three lights show red, then green, then blue. The battery limits suit a 3S lithium-ion pack (12.6 V full); change `BAT_*` in [src/gate_controller/config.h](src/gate_controller/config.h) for another type. The light indicator runs its own test at power-up: ring 1 red, ring 2 yellow, ring 3 yellow, ring 4 green, then all off.
+
+### Wiring
+
+Signals marked (LS) go through the 4-channel logic level converter (the board is 3.3 V, the LEDs and the RS-485 module are 5 V). The website has the wiring diagrams, a tick list per build stage and a check to measure after each one.
+
+**Gate controller (ESP32-C3 Super Mini, `lolin_c3_mini`)**
+
+| Pin | Use |
+|---|---|
+| GPIO0 | battery voltage, through a divider (100 kΩ + 20 kΩ, 100 nF across the 20 kΩ) |
+| GPIO1 | RS-485 DI (LS channel 2) |
+| GPIO2 | volume up, to GND, 10 kΩ pull-up (strapping pin: do not hold while powering up) |
+| GPIO3 | pedal, high when pressed, 10 kΩ pull-down |
+| GPIO4 | MOSFET gate, high holds the gate |
+| GPIO5, 6, 10 | I2S amplifier BCLK, LRC, DIN |
+| GPIO7 | 3 status LEDs data (LS channel 1, 2.2 kΩ pull-up from HV1 to 5 V) |
+| GPIO8 | volume down, to GND, 10 kΩ pull-up (strapping pin) |
+| GPIO20 | RS-485 RO (LS channel 3) |
+| GPIO21 | RS-485 DE and RE, only for a module that does not switch direction itself (LS channel 4) |
+
+**Light indicator (ESP-01)**
+
+| Pin | Use |
+|---|---|
+| GPIO2 | LED data through converter channel 1 (LV1), 2.2 kΩ pull-up from HV1 to 5 V, 330 Ω in series to ring 1 DIN. No pull-down: it must be high at boot |
+| EN, RST, GPIO0 | each 10 kΩ to 3.3 V. GPIO0 to GND (jumper) = flash mode |
+| 3.3 V | regulator (500 mA or more) from the 5 V supply |
+| Rings | 4 × 12 LED WS2818 in a chain, red, yellow, yellow, green, 1000 µF across the 5 V close to ring 1 |
+
+The data line of the converter's fast channel is marginal for WS2818 LEDs. The 2.2 kΩ pull-up helps; if the rings still flicker or show wrong colours, a 74AHCT125 buffer on 5 V is the usual fix. Neither has been tried on this hardware.
+
+### Build and flash the gates
+
+**Easiest:** the website, *Gate controller*, then *Load programs*. Choose gate 1 or 2, then:
+
+| Part | What | How |
+|---|---|---|
+| A | Light indicator | ESP-01 on a USB-to-serial adapter, GPIO0 to GND, press Install (one image at offset 0, flash mode DOUT) |
+| B | Its address | The page reads the line `[BOOT] light indicator, MAC …` that the light prints at power-up, or you type the address. Stored in the browser, one per gate |
+| C | Speaker test (optional) | The controller on USB-C; plays every clip at every volume; leaves the magnet released |
+| D | Gate controller | Installs the program and the voice clips (bootloader at 0x0, partitions at 0x8000, boot_app0 at 0xE000, firmware at 0x10000, LittleFS at 0x290000), then the **Pair** button |
+
+Do it twice, once for each gate: the programs are identical, only the address differs. **Never connect USB-C while the board's 5 V pin is fed from the stepdown**, and keep the magnet unplugged until the last step.
+
+**With PlatformIO:**
+
+```bash
+pio run -e light_indicator -t upload                 # each light indicator (ESP-01)
+pio run -e gate_controller -t uploadfs               # voice clips, once per controller
+pio run -e gate_controller -t upload                 # each controller
+pio run -e gate_controller_test -t upload            # optional speaker test (replaces the controller program)
+pio device monitor -b 115200 --port <port>
+```
+
+### Pairing a controller with its light
+
+Each controller stores the address of **its own** light indicator in its memory (NVS), so it survives power-off and new installs. Without one the controller still starts and drops its gate, but its light stays dark and its second status light is red. In the controller's serial monitor (115200 baud):
+
+| Command | What it does |
+|---|---|
+| `pair A4:CF:12:9B:7E:01` | Saves that light indicator |
+| `peer` | Shows the saved address |
+| `unpair` | Forgets it |
+
+The website's **Pair** button sends `pair <address>` over Web Serial and waits for the controller to repeat the address and report that the light answers.
+
+### Configuration
+
+Set in [src/gate_controller/config.h](src/gate_controller/config.h), [src/light_indicator/config.h](src/light_indicator/config.h) and [lib/gate_protocol/gate_protocol.h](lib/gate_protocol/gate_protocol.h). The browser installer flashes the defaults: for anything else, build with PlatformIO.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `GATE_HOLD_LEVEL`, `GATE_DROP_LEVEL` | `HIGH`, `LOW` | Flip both if your MOSFET driver is inverted (the gate would be released while idle) |
+| `FOOT_HOLD_MS` | 500 | How long the pedal must be held |
+| `GATE_DROP_MS` | 4000 | How long the magnet stays released after "go" |
+| `RANDOM_DELAY_MIN_MS`, `RANDOM_DELAY_MAX_MS` | 2000, 6000 | The random wait (both controllers must agree) |
+| `VOLUME_MAX`, `VOLUME_DEFAULT` | 10, 7 | Volume steps; the level is saved |
+| `STATUS_LED_ORDER`, `LED_ORDER` | `NEO_GRB` | Change to `NEO_RGB` if red and green look swapped |
+| `STATUS_LED_BRIGHTNESS`, `LED_BRIGHTNESS` | 40, 100 | 0 to 255 |
+| `BAT_DIVIDER_RATIO`, `BAT_CALIBRATION` | 6.0, 1.0 | Divider and a correction from a multimeter reading |
+| `BAT_GOOD_V`, `BAT_MEDIUM_V`, `BAT_LOW_V` | 11.4, 10.8, 10.2 | Battery light thresholds (3S lithium-ion) |
+| `LIGHT_STEP_MS`, `LIGHT_HOLD_MS` | 100, 5000 | Time between rings, and how long all rings stay on |
+| `ESPNOW_CHANNEL`, `RS485_BAUD` | 1, 115200 | Radio channel and cable speed |
+
+### Safety
+
+- **A gate held by a magnet falls whenever the magnet loses power**: switching the controller off, a flat battery, a reset, an install, power-up. Make sure a falling gate cannot hurt anyone, and use a prop or lock if you can.
+- Connect the magnets **last**. Test with a 12 V lamp in place of the magnet.
+- Charge the battery before race day, and never let it run out with riders on the gate.
+- Check the polarity of your MOSFET module before the first real start: if the gate is released while the controller is idle, the driver is inverted.
+
+### Known limits (gate controller)
+
+- Not tested on hardware: the firmware, the browser installers, the pairing and the radio range. The 3D model's sizes are exaggerated for visibility.
+- The two gates drop a few milliseconds apart (the start message takes time on the cable). The 3D page shows the skew the simulator calculates; it has not been measured on real gates.
+- No encryption or authentication on the radio or the cable.
+- The browser installer cannot change compile-time settings (such as the MOSFET polarity or LED order); use PlatformIO for those.
+- The original `countdown_timer` and `check_point` projects of the source repository are not part of this one.
+
+---
+
+## Timer set: 7-segment display + ESP-NOW checkpoints
 
 A wireless race timer made of three devices:
 
@@ -9,13 +212,11 @@ All three devices are battery powered and measure their own battery. The big dis
 
 The two checkpoints are **not labeled**. The first one triggered starts the timer, the other one stops it. You can swap them or run the course in the opposite direction without changing anything.
 
-> **Website (for people new to electronics):** [`docs/`](docs/index.html) is published with GitHub Pages at https://dviviantoro.github.io/detbmx/ (once Pages is enabled for the repository), in English and Bahasa Indonesia. It opens on a landing page with the two products: the **Timer Set** (this project) and the **Gate Controller** (coming later). The Timer Set page holds a **3D simulator** (a timer with its button and two checkpoints you can drag, switch and push, plus a rider to send through the beams), the parts list, wiring diagrams with tick boxes, a one-click **program installer** (Chrome or Edge) that flashes the timer first and then the two checkpoints, placement help, and how to read the display.
-
 > **Status:** the display driver and digit mapping were tested on the real display (segment order and digit order confirmed). The race logic, ESP-NOW link, battery monitoring, status screens, readiness indicator and checkpoint firmware build successfully, and their logic is ported to the in-browser simulator and checked there (`node tools/sim-test.js`), but the firmware itself has **not yet been tested on hardware**.
 
 ---
 
-## System overview
+### System overview
 
 ```mermaid
 flowchart LR
@@ -37,7 +238,7 @@ flowchart LR
     E2 -. "ESP-NOW: heartbeat + battery every 1 s, trigger on crossing" .-> D
 ```
 
-### Typical course
+#### Typical course
 
 ```
    Checkpoint A                                   Checkpoint B
@@ -53,9 +254,9 @@ flowchart LR
 
 ---
 
-## How it works
+### How it works
 
-### Checkpoint
+#### Checkpoint
 
 1. At boot it starts the VL53L0X in its **long-range profile** (`LONG_RANGE_MODE`, reaches about 2 m) and reads it 30 times; the average is the **baseline** distance (keep the path clear during this).
 2. It keeps measuring continuously (about 33 ms per reading).
@@ -67,7 +268,7 @@ flowchart LR
 
 Both checkpoints run **identical firmware** and are told which timer to talk to when they are flashed (see [Registering the timer](#registering-the-timer)). The timer needs no list of checkpoints: it learns their addresses by itself.
 
-### Display unit
+#### Display unit
 
 1. Receives packets and timestamps them with `millis()` as soon as they arrive.
 2. Identifies each checkpoint by the sender's MAC address (learned automatically). The first checkpoint heard is called **checkpoint 1**, the second **checkpoint 2**. This is only a display label, it has nothing to do with start or finish.
@@ -85,7 +286,7 @@ Both checkpoints run **identical firmware** and are told which timer to talk to 
 
 Repeated copies of the same trigger are discarded using the packet's sequence number.
 
-### Status screens (before the race)
+#### Status screens (before the race)
 
 While the timer is ready (not started), the display cycles through status screens:
 
@@ -99,7 +300,7 @@ While the timer is ready (not started), the display cycles through status screen
 
 A battery page blinks when its charge is below 15 %. The cycle stops as soon as the race starts. Status screens are not shown in test mode.
 
-### Ready check
+#### Ready check
 
 The display tells you whether the system is ready to race. A checkpoint is **ready** when all of these are true:
 
@@ -133,7 +334,7 @@ Notes:
 - The display's serial port logs every change, for example `checkpoint 1: NOT READY, idle distance 1200 mm is outside 1500-2000 mm`.
 - Set `READY_INDICATOR` to `false` to switch the blinking off.
 
-### Low-battery dots
+#### Low-battery dots
 
 A low battery is also shown on the **decimal points**, on every screen (status screens, running, and the frozen result):
 
@@ -150,7 +351,7 @@ A low battery is also shown on the **decimal points**, on every screen (status s
 - **Side effect:** dot 2 is also the lower half of the colon and the decimal point of `SS.hh`. While checkpoint 2 is low, that dot blinks with the time shown.
 - A display unit with no battery divider connected reads an unreliable value, usually low, so its last dot may blink. Set `LOW_BATTERY_DOTS` to `false` while developing without a battery.
 
-### Modes
+#### Modes
 
 After a long press the display shows `P1`, `P2` or `P3` for about a second.
 
@@ -162,7 +363,7 @@ After a long press the display shows `P1`, `P2` or `P3` for about a second.
 
 At power-up all segments, dots and the colon light for 1.5 s as a lamp test.
 
-### Radio protocol
+#### Radio protocol
 
 Defined in [include/protocol.h](include/protocol.h). All packets travel on **Wi-Fi channel 1** (`ESPNOW_CHANNEL`), unencrypted. A checkpoint sends them to the MAC address of the timer it is registered to (unicast, so the radio reports whether the timer acknowledged); a checkpoint that has never been registered broadcasts instead, which any display hears.
 
@@ -181,9 +382,9 @@ The packet is 1 byte larger than before the ready check was added, so **flash th
 
 ---
 
-## Wiring
+### Wiring
 
-### Display unit (ESP32-C3, `lolin_c3_mini`)
+#### Display unit (ESP32-C3, `lolin_c3_mini`)
 
 ```
    ESP32-C3                       Display driver board (74HC595 + ULN2803)
@@ -206,7 +407,7 @@ The packet is 1 byte larger than before the ready check was added, so **flash th
 - Signal pin labels vary between boards, so match by function (data, clock, latch), not by name.
 - GPIO 3 is used for the button. You can change `BUTTON_PIN` in [src/display/main.cpp](src/display/main.cpp).
 
-### Checkpoint (ESP32 + VL53L0X)
+#### Checkpoint (ESP32 + VL53L0X)
 
 ```
    ESP32 (esp32dev)                VL53L0X breakout
@@ -225,7 +426,7 @@ The packet is 1 byte larger than before the ready check was added, so **flash th
 - **Battery monitor:** connect the battery through a voltage divider to GPIO 34 (see [Battery monitoring](#battery-monitoring)).
 - If your checkpoint board is not a plain ESP32, change `board` for `env:checkpoint` in [platformio.ini](platformio.ini) and adjust `SDA_PIN` / `SCL_PIN` in [src/checkpoint/main.cpp](src/checkpoint/main.cpp).
 
-### Battery monitoring
+#### Battery monitoring
 
 All three devices use the same circuit, a divider from the battery to one ADC pin:
 
@@ -241,7 +442,7 @@ All three devices use the same circuit, a divider from the battery to one ADC pi
 - The divider draws about 20 µA with 100k + 100k. Use larger resistors if standby current matters.
 - The display shows 0 % when powered from USB only with no battery connected, or when the pin floats. That is expected until the battery is wired.
 
-### Display segment mapping (measured, for reference)
+#### Display segment mapping (measured, for reference)
 
 The driver board's bits are not in the usual a to g order. A bit test on the real display showed hardware bits 0 to 7 light segments **C, D, E, G, F, DP, A, B**. The code translates the standard font to this order (`HW_BIT` table).
 
@@ -249,7 +450,7 @@ Digit 3 is mounted **upside down** on the display, which puts its dot at the top
 
 ---
 
-## Registering the timer
+### Registering the timer
 
 The checkpoints must know the radio address (MAC) of the timer, and that address is only known once the timer has been flashed. So the order is fixed: **timer first, then the two checkpoints.**
 
@@ -272,7 +473,7 @@ If a registered checkpoint prints `timer does not answer`, the timer is off, out
 
 ---
 
-## Build and flash
+### Build and flash
 
 **Easiest:** open the website, go to *Timer set*, then *Load program*, plug the **timer** in and press its Install button (Chrome or Edge, no software needed). The page reads the timer's address, then offers the checkpoint install, which you run once for each of the two checkpoints. It writes the ready-made images from [`docs/firmware/`](docs/firmware/).
 
@@ -298,7 +499,7 @@ The port on macOS looks like `/dev/cu.usbmodemXXXX`. Do not use `/dev/cu.Bluetoo
 
 ---
 
-## Configuration
+### Configuration
 
 | Setting | File | Default | Meaning |
 |---|---|---|---|
@@ -333,7 +534,7 @@ The port on macOS looks like `/dev/cu.usbmodemXXXX`. Do not use `/dev/cu.Bluetoo
 
 ---
 
-## Testing without checkpoints
+### Testing without checkpoints
 
 Open the display's serial monitor (115200) and type:
 
@@ -359,7 +560,7 @@ The checkpoint prints `TRIGGER seq=... distance=... baseline=...` on its serial 
 
 ---
 
-## Troubleshooting
+### Troubleshooting
 
 | Symptom | Likely cause |
 |---|---|
@@ -377,7 +578,7 @@ The checkpoint prints `TRIGGER seq=... distance=... baseline=...` on its serial 
 | Checkpoint prints `timer does not answer` | The timer is off or out of range, or the address stored in the checkpoint is not this timer's. Read `DETBMX timer=...` on the timer and register that address |
 | First crossing starts, nothing stops it | Both triggers came from the same checkpoint; the other one is not reaching the display |
 
-## Known limits
+### Known limits
 
 - **Timing accuracy:** each trigger is timestamped when it arrives at the display, so wireless delay adds a few milliseconds. With a 33 ms sensor measurement time and 3-sample confirmation, a crossing is detected roughly 70 - 100 ms late (an estimate, not measured on hardware). This is fine for human-scale timing, not for competition-grade results.
 - **Same latency for both checkpoints:** the detection delay is similar at both ends and mostly cancels out in the elapsed time.
