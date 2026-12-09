@@ -1,0 +1,133 @@
+# Scenarios for tools/gate-check.cpp and tools/gate-test.js. Both must print exactly the same lines.
+# A = the gate with the lower id, B = the other one.
+
+# --- message formats
+fmt bmx,0000002a,P,
+fmt bmx,deadbeef,P,
+fmt bmx,12345678,S,2000,0,
+fmt bmx,12345678,S,6000,65535,
+fmt bmx,1a2b3c4d,S,4321,17,
+fmt bmx,abcdef01,A,0,
+fmt bmx,5e6f7a8b,A,65535,
+parse Presence from=0000002a delay=0 nonce=0
+parse Presence from=deadbeef delay=0 nonce=0
+parse Start from=12345678 delay=2000 nonce=0
+parse Start from=12345678 delay=6000 nonce=65535
+parse Start from=12345678 delay=4321 nonce=17
+parse Ack from=abcdef01 delay=0 nonce=7
+parse Ack from=abcdef01 delay=0 nonce=65535
+parse invalid
+parse invalid
+parse invalid
+parse invalid
+parse invalid
+parse invalid
+parse invalid
+parse invalid
+parse invalid
+parse invalid
+parse invalid
+parse invalid
+parse invalid
+parse invalid
+parse invalid
+parse invalid
+parse invalid
+parse invalid
+parse invalid
+parse invalid
+parse invalid
+parse invalid
+parse invalid
+parse invalid
+parse invalid
+lightgo 1
+lightgo 1
+lightgo 0
+lightgo 0
+lightgo 0
+lightgo 0
+
+# --- one pedal: A is the master, B follows, A is told and stops repeating
+master A ok
+master A no
+resend A 1 sends=1
+resend A 0 sends=1
+resend A 1 sends=2
+start B begin=1 delay=3000 ack=1 nonce=100
+start B begin=0 delay=0 ack=1 nonce=100
+start A begin=0 delay=0 ack=0 nonce=0
+ack A acked=0
+ack A acked=1
+resend A 0 sends=2
+role A 1
+role B 2
+finish A role=0
+finish B role=0
+master A ok
+
+# --- the same message again: B only repeats its acknowledgement
+master A ok
+start B begin=1 delay=4000 ack=1 nonce=7
+start B begin=0 delay=0 ack=1 nonce=7
+start B begin=0 delay=0 ack=0 nonce=0
+start B begin=0 delay=0 ack=1 nonce=7
+start B begin=0 delay=0 ack=0 nonce=0
+
+# --- a lost acknowledgement: A repeats until MAX_SENDS
+master A ok
+resend A 1 sends=1
+resend A 1 sends=2
+resend A 1 sends=3
+resend A 1 sends=4
+resend A 1 sends=5
+resend A 1 sends=6
+resend A 1 sends=7
+resend A 1 sends=8
+resend A 0 sends=8
+resend A 0 sends=8
+ack A acked=1
+resend A 0 sends=8
+
+# --- both pedals: the lower id stays master, the higher one gives way
+master A ok
+master B ok
+start A begin=0 delay=0 ack=0 nonce=0
+start B begin=1 delay=3000 ack=1 nonce=11
+role A 1
+role B 2
+ack A acked=1
+resend A 0 sends=0
+
+# --- both pedals, but the gate that would give way has already reached GO
+master A ok
+master B ok
+start B begin=0 delay=0 ack=0 nonce=0
+start A begin=0 delay=0 ack=0 nonce=0
+role A 1
+role B 1
+
+# --- a master that is already running ignores a start from a LOWER id when it can no longer yield (canYield 0, after GO)
+master B ok
+start B begin=0 delay=0 ack=0 nonce=0
+role B 1
+
+# --- an echo of its own message is ignored
+master A ok
+start A begin=0 delay=0 ack=0 nonce=0
+role A 1
+
+# --- millis() wraps around
+master A ok
+resend A 1 sends=1
+resend A 0 sends=1
+resend A 1 sends=2
+resend A 0 sends=2
+resend A 0 sends=2
+resend A 1 sends=3
+
+# --- an ack from itself or with a wrong nonce does not count
+master A ok
+ack A acked=0
+ack A acked=0
+ack A acked=1

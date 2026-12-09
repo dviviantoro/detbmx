@@ -1,0 +1,147 @@
+# Scenarios for tools/gate-check.cpp and tools/gate-test.js. Both must print exactly the same lines.
+# A = the gate with the lower id, B = the other one.
+
+# --- message formats
+fmt presence 0000002a
+fmt presence deadbeef
+fmt start 12345678 2000 0
+fmt start 12345678 6000 65535
+fmt start 1a2b3c4d 4321 17
+fmt ack abcdef01 0
+fmt ack 5e6f7a8b 65535
+parse bmx,0000002a,P,
+parse bmx,deadbeef,P,
+parse bmx,12345678,S,2000,0,
+parse bmx,12345678,S,6000,65535,
+parse bmx,12345678,S,4321,17,
+parse bmx,ABCDEF01,A,7,
+parse bmx,abcdef01,A,65535,
+parse
+parse bmx
+parse bmx,
+parse bmx,1234567,P,
+parse bmx,123456789,P,
+parse bmx,1234567g,P,
+parse bmx,12345678,P
+parse bmx,12345678,P,x
+parse bmx,12345678,Q,
+parse bmx,12345678,S,3000,5
+parse bmx,12345678,S,3000,5,x
+parse bmx,12345678,S,1999,5,
+parse bmx,12345678,S,6001,5,
+parse bmx,12345678,S,-3000,5,
+parse bmx,12345678,S,3000,65536,
+parse bmx,12345678,S,3000,,
+parse bmx,12345678,S,,5,
+parse bmx,12345678,S,3000x,5,
+parse bmx,12345678,A,
+parse bmx,12345678,A,99999999999,
+parse xbmx,12345678,P,
+parse bmx_cp,12345678,0,
+parse bmx_gate_1,3000,
+parse bmx,12345678,S,+3000,5,
+parse bmx,12345678,S, 3000,5,
+lightgo bmx_light,1,
+lightgo bmx_light,1,xyz
+lightgo bmx_light,0,
+lightgo bmx_light,1
+lightgo
+lightgo bmx_ligh
+
+# --- one pedal: A is the master, B follows, A is told and stops repeating
+new A 1a2b3c4d
+new B 5e6f7a8b
+master A 100 3000 1000
+master A 101 3000 1000
+resend A 1000
+resend A 1040
+resend A 1080
+start B 1a2b3c4d 100 3000 1 1085
+start B 1a2b3c4d 100 3000 1 1165
+start A 1a2b3c4d 100 3000 1 1085
+ack A 5e6f7a8b 99
+ack A 5e6f7a8b 100
+resend A 1160
+role A
+role B
+finish A
+finish B
+master A 102 2500 2000
+
+# --- the same message again: B only repeats its acknowledgement
+new A 1a2b3c4d
+new B 5e6f7a8b
+master A 7 4000 0
+start B 1a2b3c4d 7 4000 1 3
+start B 1a2b3c4d 7 4000 1 83
+start B 1a2b3c4d 8 4000 1 90
+start B 1a2b3c4d 7 4000 1 29999
+start B 1a2b3c4d 7 4000 1 40000
+
+# --- a lost acknowledgement: A repeats until MAX_SENDS
+new A 1a2b3c4d
+master A 55 5000 100
+resend A 100
+resend A 180
+resend A 260
+resend A 340
+resend A 420
+resend A 500
+resend A 580
+resend A 660
+resend A 740
+resend A 5000
+ack A 5e6f7a8b 55
+resend A 9000
+
+# --- both pedals: the lower id stays master, the higher one gives way
+new A 1a2b3c4d
+new B 5e6f7a8b
+master A 11 3000 500
+master B 22 5000 500
+start A 5e6f7a8b 22 5000 1 503
+start B 1a2b3c4d 11 3000 1 503
+role A
+role B
+ack A 5e6f7a8b 11
+resend A 700
+
+# --- both pedals, but the gate that would give way has already reached GO
+new A 1a2b3c4d
+new B 5e6f7a8b
+master A 11 3000 500
+master B 22 5000 500
+start B 1a2b3c4d 11 3000 0 503
+start A 5e6f7a8b 22 5000 1 503
+role A
+role B
+
+# --- a master that is already running ignores a start from a LOWER id when it can no longer yield (canYield 0, after GO)
+new A 1a2b3c4d
+new B 5e6f7a8b
+master B 22 5000 0
+start B 1a2b3c4d 11 3000 0 4000
+role B
+
+# --- an echo of its own message is ignored
+new A 1a2b3c4d
+master A 3 3500 10
+start A 1a2b3c4d 3 3500 1 20
+role A
+
+# --- millis() wraps around
+new A 1a2b3c4d
+master A 9 3000 4294967280
+resend A 4294967280
+resend A 4294967320
+resend A 4294967360
+resend A 4294967376
+resend A 64
+resend A 144
+
+# --- an ack from itself or with a wrong nonce does not count
+new A 1a2b3c4d
+master A 40 3000 0
+ack A 1a2b3c4d 40
+ack A 5e6f7a8b 41
+ack A 5e6f7a8b 40
