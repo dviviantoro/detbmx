@@ -5,13 +5,13 @@ A wireless race timer made of three devices:
 - **1 display unit** (ESP32-C3) that drives a large 4-digit 7-segment display laid out `MM:SS`.
 - **2 checkpoint units** (ESP32 + VL53L0X time-of-flight sensor) that detect someone passing through.
 
-All three devices are battery powered and measure their own battery. Before a race the big display shows whether both checkpoints are connected and the battery level of every device.
+All three devices are battery powered and measure their own battery. The big display is the one indicator of the whole system: before a race it shows whether each checkpoint is connected, whether its distance sensor works, whether its idle distance is in the proper 1.5 - 2 m window, and the battery level of every device. A checkpoint that is not ready makes its half of the display blink.
 
 The two checkpoints are **not labeled**. The first one triggered starts the timer, the other one stops it. You can swap them or run the course in the opposite direction without changing anything.
 
 > **Build guide:** a step-by-step guide with materials, wiring diagrams, flashing instructions and an in-browser simulator lives in [`docs/`](docs/index.html) and is published with GitHub Pages at https://dviviantoro.github.io/bmx-trainer-v2/ (once Pages is enabled for the repository).
 
-> **Status:** the display driver and digit mapping were tested on the real display (segment order and digit order confirmed). The race logic, ESP-NOW link, battery monitoring, status screens and checkpoint firmware build successfully but have **not yet been tested on hardware**.
+> **Status:** the display driver and digit mapping were tested on the real display (segment order and digit order confirmed). The race logic, ESP-NOW link, battery monitoring, status screens, readiness indicator and checkpoint firmware build successfully, and their logic is ported to the in-browser simulator and checked there (`node tools/sim-test.js`), but the firmware itself has **not yet been tested on hardware**.
 
 ---
 
@@ -57,12 +57,13 @@ flowchart LR
 
 ### Checkpoint
 
-1. At boot it reads the VL53L0X 30 times and stores the average as the **baseline** distance (keep the path clear during this).
-2. It keeps measuring continuously (about 20 ms per reading).
-3. If the reading differs from the baseline by more than `TRIGGER_DELTA_MM` (150 mm) for `CONFIRM_SAMPLES` (2) readings in a row, it counts as a crossing.
+1. At boot it starts the VL53L0X in its **long-range profile** (`LONG_RANGE_MODE`, reaches about 2 m) and reads it 30 times; the average is the **baseline** distance (keep the path clear during this).
+2. It keeps measuring continuously (about 33 ms per reading).
+3. If the reading differs from the baseline by more than `TRIGGER_DELTA_MM` (250 mm) for `CONFIRM_SAMPLES` (3) readings in a row, it counts as a crossing.
 4. It broadcasts a trigger packet over ESP-NOW (sent 3 times, since broadcast has no acknowledgement) and will not trigger again until the path is clear and 500 ms have passed.
 5. While idle, the baseline slowly follows drift, so small changes in the scene do not cause false triggers.
-6. Once a second it broadcasts a **status packet** (heartbeat) with its battery voltage and percentage. The display uses this to know the checkpoint is connected.
+6. Once a second it broadcasts a **status packet** (heartbeat) with its battery voltage and percentage, its current **idle distance** (smoothed) and a **sensor fault flag**. The display uses this to know the checkpoint is connected and ready.
+7. If the sensor is missing or stops answering for 1.5 s, the checkpoint does **not** halt: it keeps sending heartbeats with the fault flag (so the display can say so) and tries to start the sensor again every 2 s.
 
 Because it broadcasts, no MAC addresses are configured anywhere. Both checkpoints run **identical firmware**.
 
@@ -70,7 +71,7 @@ Because it broadcasts, no MAC addresses are configured anywhere. Both checkpoint
 
 1. Receives packets and timestamps them with `millis()` as soon as they arrive.
 2. Identifies each checkpoint by the sender's MAC address (learned automatically). The first checkpoint heard is called **checkpoint 1**, the second **checkpoint 2**. This is only a display label, it has nothing to do with start or finish.
-3. Treats a checkpoint as **connected** while it has sent any packet in the last 3.5 s.
+3. Treats a checkpoint as **connected** while it has sent any packet in the last 3.5 s, and as **ready** when it is connected, its sensor works and its idle distance is inside `IDLE_MIN_MM` - `IDLE_MAX_MM` (see [Ready check](#ready-check)).
 4. Measures its own battery every 2 s.
 5. Applies the race rules:
 
@@ -90,13 +91,47 @@ While the timer is ready (not started), the display cycles through status screen
 
 | Screen | Example | Meaning | Time |
 |---|---|---|---|
-| Link | `1o2o` | Checkpoint 1 and 2. `o` = connected, `-` = no signal. `1o2-` means checkpoint 2 is not connected. | 2 s |
+| Link | `1o2o` | Checkpoint 1 and 2. `o` = ready, `-` = no signal, `E` = sensor not available, `r` = idle distance out of range. `1o2-` means checkpoint 2 is offline. | 2 s |
 | Battery, this display | `b0:85` | `b` = battery, `0` = this display unit, then percent | 1.5 s |
 | Battery, checkpoint 1 | `b1:72` | Only shown while checkpoint 1 is connected | 1.5 s |
 | Battery, checkpoint 2 | `b2:FU` | Only shown while checkpoint 2 is connected. `FU` = 100 % (full) | 1.5 s |
-| Ready | `00.00` (or `05:00` in countdown mode) | The start value. **Only shown when both checkpoints are connected.** | 3 s |
+| Ready | `00.00` (or `05:00` in countdown mode) | The start value. Steady = go. | 3 s |
 
-So if you never see the ready time, one of the checkpoints is not connected. A battery page blinks when its charge is below 15 %. The cycle stops as soon as the race starts. Status screens are not shown in test mode.
+A battery page blinks when its charge is below 15 %. The cycle stops as soon as the race starts. Status screens are not shown in test mode.
+
+### Ready check
+
+The display tells you whether the system is ready to race. A checkpoint is **ready** when all of these are true:
+
+1. it is **connected** (a packet in the last 3.5 s),
+2. its **distance sensor works** (not unplugged, not failed),
+3. its **idle distance** (what the sensor sees while nobody crosses) is between **1.5 m and 2.0 m** (`IDLE_MIN_MM`, `IDLE_MAX_MM`).
+
+While a checkpoint is **not** ready, its half of the display blinks on every status screen, before the race starts:
+
+| What blinks | Meaning |
+|---|---|
+| nothing | both checkpoints ready, the start value `00.00` is steady |
+| digits 1-2 | checkpoint 1 is not ready |
+| digits 3-4 | checkpoint 2 is not ready |
+| all four digits | neither is ready (for example right after power-up, before any checkpoint is heard) |
+
+The **link screen** says why, with a letter in place of the `o`:
+
+| Link screen | Meaning | What to do |
+|---|---|---|
+| `1o2o` | both ready | |
+| `1-2o` | checkpoint 1 offline: switched off, out of radio range, or another channel | power it, check `ESPNOW_CHANNEL` |
+| `1E2o` | checkpoint 1 is connected but its sensor is not available | check SDA / SCL / 3.3 V / GND of the VL53L0X (the checkpoint retries every 2 s, no restart needed) |
+| `1r2o` | checkpoint 1's idle distance is outside 1.5 - 2 m: too near, too far, or nothing in range | aim at a target 1.5 - 2 m away; read `idle=... mm` on its serial port |
+
+Notes:
+
+- It is an **indicator, not a lock**: a trigger still starts the timer even if a checkpoint is not ready, so a rider is never lost. It only shows before the start; a running race or a result is never blanked.
+- Digits 1-2 mean checkpoint **1** and digits 3-4 checkpoint **2**: the numbering is the order the display first heard them (see above), not the physical position.
+- **Hysteresis:** once ready, a checkpoint needs to leave the window by `IDLE_HYST_MM` (50 mm) before it counts as not ready, so a reading that wobbles at 1.50 m does not flicker the display. Coming back needs the reading to be inside the window itself.
+- The display's serial port logs every change, for example `checkpoint 1: NOT READY, idle distance 1200 mm is outside 1500-2000 mm`.
+- Set `READY_INDICATOR` to `false` to switch the blinking off.
 
 ### Low-battery dots
 
@@ -136,10 +171,13 @@ Defined in [include/protocol.h](include/protocol.h). All packets are broadcast o
 | `magic` | 1 byte | `0xC7`, rejects unrelated packets |
 | `type` | 1 byte | `1` = trigger (crossing), `2` = status (heartbeat, every 1 s) |
 | `seq` | 2 bytes | trigger only: increments per trigger; the 3 repeats share one value |
-| `distanceMm` | 2 bytes | trigger only: reading that caused it |
+| `distanceMm` | 2 bytes | trigger: the reading that caused it. Status: the current idle distance (smoothed); `0` = sensor unavailable, `8190` = nothing in range |
 | `baselineMm` | 2 bytes | normal distance (for debugging) |
 | `batteryMv` | 2 bytes | battery voltage in millivolts |
 | `batteryPct` | 1 byte | battery charge, 0 to 100 |
+| `flags` | 1 byte | bit 0 (`FLAG_SENSOR_FAULT`) = the distance sensor does not answer |
+
+The packet is 1 byte larger than before the ready check was added, so **flash the display and both checkpoints together**; a device on old firmware ignores packets of the other size.
 
 ---
 
@@ -182,8 +220,8 @@ Defined in [include/protocol.h](include/protocol.h). All packets are broadcast o
       USB 5 V (or battery pack)
 ```
 
-- Point the sensor across the path at a wall, post or reflector on the opposite side. The runner breaks the beam and the reading drops.
-- The VL53L0X reads up to about 1.2 m.
+- Point the sensor across the path at a wall, post or reflector on the opposite side, **1.5 to 2 m away**: the display only calls a checkpoint ready inside that window. The runner breaks the beam and the reading drops.
+- The VL53L0X reads up to about 1.2 m in its standard mode. The checkpoint firmware switches it to the long-range profile, which can reach about 2 m **only with a light, flat target facing the sensor and not in direct sunlight**. If a checkpoint shows `r` although the target really is at 1.5 - 2 m, read `idle=... mm` on its serial port; a VL53L1X (up to about 4 m) is the usual upgrade, but it needs a different library and firmware.
 - **Battery monitor:** connect the battery through a voltage divider to GPIO 34 (see [Battery monitoring](#battery-monitoring)).
 - If your checkpoint board is not a plain ESP32, change `board` for `env:checkpoint` in [platformio.ini](platformio.ini) and adjust `SDA_PIN` / `SCL_PIN` in [src/checkpoint/main.cpp](src/checkpoint/main.cpp).
 
@@ -243,11 +281,18 @@ The port on macOS looks like `/dev/cu.usbmodemXXXX`. Do not use `/dev/cu.Bluetoo
 | `SEG_ACTIVE_HIGH`, `MSB_FIRST` | display | true, true | Shift register polarity and bit order |
 | `REVERSE_DIGITS` | display | true | Digit order (digit 1 = leftmost) |
 | `ROTATED_DIGITS_MASK` | display | `0x04` | Which digits are mounted upside down |
-| `TRIGGER_DELTA_MM` | checkpoint | 150 | Distance change that counts as a crossing |
-| `CONFIRM_SAMPLES` | checkpoint | 2 | Consecutive readings needed |
-| `TIMING_BUDGET_US` | checkpoint | 20000 | Sensor measurement time (lower is faster but noisier) |
+| `TRIGGER_DELTA_MM` | checkpoint | 250 | Distance change that counts as a crossing |
+| `CONFIRM_SAMPLES` | checkpoint | 3 | Consecutive readings needed |
+| `LONG_RANGE_MODE` | checkpoint | true | VL53L0X long-range profile (about 2 m, noisier, sensitive to light) |
+| `TIMING_BUDGET_US` | checkpoint | 33000 | Sensor measurement time (lower is faster but shorter range and noisier) |
+| `SENSOR_FAULT_MS` | checkpoint | 1500 | No valid reading for this long = sensor unavailable |
+| `SENSOR_RETRY_MS` | checkpoint | 2000 | How often a missing sensor is tried again |
 | `REARM_MS` | checkpoint | 500 | Minimum time between triggers |
 | `LINK_TIMEOUT_MS` | display | 3500 | Checkpoint is "disconnected" after this long without a packet |
+| `IDLE_MIN_MM`, `IDLE_MAX_MM` | display | 1500, 2000 | Idle distance window in which a checkpoint is ready |
+| `IDLE_HYST_MM` | display | 50 | Once ready, leave the window by this much to become not ready |
+| `READY_INDICATOR` | display | true | `false` switches the blinking "not ready" halves off |
+| `READY_BLINK_MS` | display | 500 | Time the digits stay on, and then off, while not ready |
 | `LOW_BATTERY_PCT` | display | 15 | Battery page and the device's dot blink below this |
 | `LOW_BATTERY_CLEAR_PCT` | display | 18 | The dot stops blinking again at or above this |
 | `LOW_BATTERY_DOTS` | display | true | `false` switches the dot indicators off |
@@ -266,12 +311,14 @@ Open the display's serial monitor (115200) and type:
 
 | Key | Action |
 |---|---|
-| `a` | Simulate a trigger from checkpoint A |
-| `b` | Simulate a trigger from checkpoint B |
+| `a` | Simulate a trigger from checkpoint A (preceded by a ready heartbeat) |
+| `b` | Simulate a trigger from checkpoint B (preceded by a ready heartbeat) |
+| `A` | Simulate one heartbeat of a ready checkpoint A (idle 1.75 m, sensor ok) |
+| `B` | Simulate one heartbeat of a ready checkpoint B |
 | `r` | Reset |
 | `m` | Next mode |
 
-Typing `a` then `b` should start and stop the stopwatch. Typing `a` twice should only start it. Simulated checkpoints do not send heartbeats, so they show as disconnected on the status screens after 3.5 s.
+Typing `a` then `b` should start and stop the stopwatch. Typing `a` twice should only start it. Simulated checkpoints send one heartbeat per key press, so they show as offline (and their half blinks) 3.5 s after the last key.
 
 The checkpoint prints `TRIGGER seq=... distance=... baseline=...` on its serial port each time it fires, and the display prints `START` / `FINISH` with the last two bytes of the checkpoint's MAC.
 
@@ -284,17 +331,20 @@ The checkpoint prints `TRIGGER seq=... distance=... baseline=...` on its serial 
 | Display is dark | Display board not powered, grounds not shared, or DATA/CLK/LATCH on the wrong pins |
 | Digits scrambled or segments wrong | Check `HW_BIT`, `MSB_FIRST` and `SEG_ACTIVE_HIGH` |
 | Digits appear right-to-left | Toggle `REVERSE_DIGITS` |
-| Checkpoint prints "VL53L0X not found" | I2C wiring or wrong SDA/SCL pins |
+| Checkpoint prints "VL53L0X not found - check wiring (retrying)", display shows `E` | I2C wiring, wrong SDA/SCL pins, or no 3.3 V on the sensor. The checkpoint keeps retrying, no restart needed |
+| Display blinks and the link screen shows `r` | The idle distance is outside 1.5 - 2 m. Read `idle=... mm` on the checkpoint's serial port, and re-aim or move the target. Under bright light the long-range profile may not reach 2 m |
+| Whole display blinks | No checkpoint has been heard yet (power them) or neither is ready; see the link screen |
 | Checkpoint triggers constantly | Baseline measured while something was moving; restart with the path clear, or raise `TRIGGER_DELTA_MM` |
 | Checkpoint never triggers | Delta too large for the beam, or the beam is not actually shortened by the runner |
-| Link screen shows `1-2-` or ready time never appears | The checkpoints are off, out of range, or on a different channel. Check each checkpoint's serial output for `status battery=...` lines |
+| Link screen shows `1-2-` | The checkpoints are off, out of radio range, or on a different channel. Check each checkpoint's serial output for `status battery=...` lines |
 | Battery shows 0 % or a wrong value | Divider not connected, wrong ADC pin, or wrong `BATTERY_DIVIDER_RATIO`. The checkpoint prints the voltage as `status battery=<mV>`; compare it with a multimeter |
 | Display does not react to checkpoints | Different Wi-Fi channel, or a Wi-Fi mode other than station set on one device |
 | First crossing starts, nothing stops it | Both triggers came from the same checkpoint; the other one is not reaching the display |
 
 ## Known limits
 
-- **Timing accuracy:** each trigger is timestamped when it arrives at the display, so wireless delay adds a few milliseconds. With a 20 ms sensor measurement time and 2-sample confirmation, a crossing can be detected up to roughly 40 ms late. This is fine for human-scale timing, not for competition-grade results.
+- **Timing accuracy:** each trigger is timestamped when it arrives at the display, so wireless delay adds a few milliseconds. With a 33 ms sensor measurement time and 3-sample confirmation, a crossing is detected roughly 70 - 100 ms late (an estimate, not measured on hardware). This is fine for human-scale timing, not for competition-grade results.
 - **Same latency for both checkpoints:** the detection delay is similar at both ends and mostly cancels out in the elapsed time.
 - **No encryption or authentication:** any ESP-NOW device on channel 1 with the right packet format can trigger the display.
 - **Fast or narrow objects:** an object passing through the beam faster than the sensor's sample time may be missed.
+- **1.5 - 2 m is the edge of the VL53L0X:** the long-range profile reaches it only with a good target and little sunlight, and it is noisier there (hence the larger `TRIGGER_DELTA_MM` and 3-sample confirmation). If it is not reliable outdoors, a VL53L1X sensor is the usual upgrade.

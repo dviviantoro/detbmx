@@ -93,7 +93,25 @@
     var mv = box.querySelector('[data-role=mv]');
     var label = box.querySelector('[data-role=label]');
     var cross = box.querySelector('[data-role=cross]');
-    cpBox[i] = { power: power, mv: mv, cross: cross };
+    var sensor = box.querySelector('[data-role=sensor]');
+    var idle = box.querySelector('[data-role=idle]');
+    var idleLabel = box.querySelector('[data-role=idlelabel]');
+    var win = box.querySelector('.win');
+    var pill = box.querySelector('[data-role=state]');
+    cpBox[i] = { power: power, mv: mv, cross: cross, pill: pill };
+
+    // mark the ready window (IDLE_MIN_MM .. IDLE_MAX_MM) under the slider; 16 px = thumb width
+    var lo = +idle.min, hi = +idle.max, C = Core.CFG;
+    win.style.left = 'calc(8px + (100% - 16px) * ' + ((C.IDLE_MIN_MM - lo) / (hi - lo)) + ')';
+    win.style.width = 'calc((100% - 16px) * ' + ((C.IDLE_MAX_MM - C.IDLE_MIN_MM) / (hi - lo)) + ')';
+    function showIdle() {
+      var v = +idle.value;
+      idleLabel.textContent = (v / 1000).toFixed(2) + ' m';
+      sim.setIdleMm(i, v);
+    }
+    idle.addEventListener('input', showIdle);
+    showIdle();
+    sensor.addEventListener('change', function () { sim.setSensor(i, sensor.checked); });
     function showMv() {
       var v = +mv.value;
       label.textContent = (v / 1000).toFixed(2) + ' V · ' + Core.batteryPercentFromMv(v) + ' %';
@@ -112,6 +130,7 @@
   function doCross(i) {
     if (!sim.cross(i)) {
       if (!sim.cps[i].on) onLog({ t: sim.now, tag: 'display', msg: '(checkpoint ' + sim.cps[i].name + ' is off, nothing was sent)' });
+      else onLog({ t: sim.now, tag: 'cp' + sim.cps[i].name, msg: 'nothing detected: the distance sensor is not available' });
     }
   }
 
@@ -163,6 +182,9 @@
   var lastReadout = 0;
   function pad(n, w) { n = String(n); while (n.length < w) n = '0' + n; return n; }
 
+  var STATE_TEXT = { ready: 'ready', range: 'out of range', fault: 'no sensor', offline: 'offline' };
+  var STATE_SHORT = { ready: 'ready', range: 'range', fault: 'no sensor', offline: 'offline' };
+
   function updateReadout() {
     var booting = sim.now < sim.bootEnd;
     rState.textContent = booting ? 'BOOT' : Core.STATE_NAMES[sim.state];
@@ -171,9 +193,17 @@
     var l = [];
     for (var s = 0; s < 2; s++) {
       var src = sim.sources[s];
-      l.push((s + 1) + (src.used ? '=' + src.label : '') + (sim.connected(s) ? ' ✓' : ' ✗'));
+      l.push((s + 1) + (src.used ? '=' + src.label : '') + ' ' + STATE_SHORT[sim.sensorState(s)]);
     }
     rLink.textContent = l.join('  ');
+    // the pill on each checkpoint panel shows what the DISPLAY thinks of that checkpoint
+    for (var c = 0; c < 2; c++) {
+      var st = 'offline';
+      for (var k = 0; k < 4; k++) if (sim.sources[k].used && sim.sources[k].label === sim.cps[c].name) st = sim.sensorState(k);
+      var pill = cpBox[c].pill;
+      pill.textContent = STATE_TEXT[st];
+      pill.className = 'pill' + (st === 'ready' ? ' ready' : st === 'offline' ? '' : ' warn');
+    }
     var ms = sim.elapsedMs();
     rTime.textContent = pad(Math.floor(ms / 60000), 2) + ':' + pad(Math.floor(ms / 1000) % 60, 2) + '.' + pad(Math.floor((ms % 1000) / 10), 2);
     var hw = sim.hardwareBytes();

@@ -109,7 +109,7 @@
 
   <h3>How a race works</h3>
   <ol class="flow reveal">
-    <li><b>Power up</b>The display shows link status and battery levels. The ready time appears only once both checkpoints are connected.</li>
+    <li><b>Power up</b>The display shows each checkpoint's status and the battery levels. A checkpoint that is not ready (offline, no sensor, or idle distance outside 1.5 – 2 m) makes its half of the display blink. Steady means go.</li>
     <li><b>First gate</b>Whichever checkpoint is crossed first starts the timer. It is remembered as the start gate.</li>
     <li><b>Other gate</b>A crossing of the <em>other</em> checkpoint stops the timer. The result stays on the display.</li>
     <li><b>Reset</b>A short press of the button gets ready for the next run. A long press changes mode.</li>
@@ -125,7 +125,7 @@
       <tr><td>Digit 3 mounted upside down; 0 to 9 glyph shapes</td><td><span class="tag untested">built from the measurements, not yet confirmed on the display</span></td></tr>
       <tr><td>Button, modes, stopwatch, countdown, status screens</td><td><span class="tag untested">compiles, not yet run on hardware</span></td></tr>
       <tr><td>Checkpoints, ESP-NOW link, battery monitors</td><td><span class="tag untested">compiles, not yet run on hardware</span></td></tr>
-      <tr><td>In-browser simulator on this page</td><td><span class="tag tested">77 automated checks against the firmware logic</span></td></tr>
+      <tr><td>In-browser simulator on this page</td><td><span class="tag tested">141 automated checks against the firmware logic</span></td></tr>
     </tbody>
   </table></div>
   <p>Treat the untested parts as a first draft to verify as you build. The checklists in each step tell you what to look for.</p>
@@ -154,7 +154,7 @@
 
     <div class="grp">Checkpoint · build two</div>
     <label class="chk"><input type="checkbox" data-key="m-esp"><span>ESP32 dev board (ESP32 DevKit type)<small>Choose one with a USB connector, so you need no USB-serial adapter (see <a href="#no-adapter">step 07</a>). The firmware assumes <code>board = esp32dev</code>, I²C on GPIO 21/22 and battery ADC on GPIO 34. Change them if your board differs.</small></span><span class="q">× 2</span></label>
-    <label class="chk"><input type="checkbox" data-key="m-tof"><span>VL53L0X time-of-flight breakout<small>Reads about 3 cm to 1.2 m. It speaks I²C.</small></span><span class="q">× 2</span></label>
+    <label class="chk"><input type="checkbox" data-key="m-tof"><span>VL53L0X time-of-flight breakout<small>Reads about 3 cm to 1.2 m normally, and up to about 2 m in the long-range mode this firmware uses. It speaks I²C.</small></span><span class="q">× 2</span></label>
     <label class="chk"><input type="checkbox" data-key="m-cell1"><span>1S Li-ion / LiPo cell with a charger and protection module<small>A suggestion, not a tested part.</small></span><span class="q">× 2</span></label>
     <label class="chk"><input type="checkbox" data-key="m-boost"><span>5 V boost module (cell to the board's VIN or USB)<small>A suggestion. Many dev boards need more than a bare cell provides to hold a steady 3.3 V. Power the board and the divider from the same cell.</small></span><span class="q">× 2</span></label>
     <label class="chk"><input type="checkbox" data-key="m-r1"><span>100 kΩ resistors for the battery divider<small>Two per checkpoint.</small></span><span class="q">× 4</span></label>
@@ -540,16 +540,18 @@ const uint8_t HW_BIT[8] = {   6, 7, 0, 1, 2, 4, 3, 5 };</code></pre>
   <h3>Placing a checkpoint</h3>
   <ul>
     <li>Mount the sensor facing across the path, at the height of whatever should break the beam.</li>
-    <li>Put a flat or reflective target on the opposite side, within about 1 m. The target gives the sensor a steady baseline.</li>
+    <li>Put a flat, light-coloured or reflective target on the opposite side, <strong>1.5 to 2 m away</strong> and facing the sensor squarely. The target gives the sensor a steady baseline, and the display only calls the checkpoint ready when the idle distance is inside that window (see <a href="#ready-check">the ready check</a>).</li>
+    <li>Avoid direct sunlight on the target or the sensor. The long-range profile reaches about 2 m only with a good target and little ambient infrared; in bright sun it may fall short of 2 m.</li>
     <li><strong>Keep the path clear when you switch it on.</strong> For about a second after boot the checkpoint measures its baseline distance. Something standing in the beam at that moment becomes the "normal" distance.</li>
-    <li>A crossing is a change of more than 150 mm for two readings in a row. After a trigger the checkpoint waits for the beam to clear and 500 ms to pass before it can fire again.</li>
+    <li>A crossing is a change of more than 250 mm for three readings in a row (about 100 ms). After a trigger the checkpoint waits for the beam to clear and 500 ms to pass before it can fire again.</li>
   </ul>
   <div class="callout note reveal"><span class="k">Both checkpoints are identical</span>
     <p>There is no "start" or "finish" setting. Flash the same firmware to both and place them at the two ends of the course. The display decides which one started the run.</p></div>
 
   <div class="checklist reveal">
     <div class="grp">Checkpoint checks (each one)</div>
-    <label class="chk"><input type="checkbox" data-key="c-i2c"><span>It prints a baseline distance at boot<small>If it prints <code>VL53L0X not found</code>, recheck SDA, SCL, power and ground.</small></span></label>
+    <label class="chk"><input type="checkbox" data-key="c-i2c"><span>It prints a baseline distance at boot<small>If it prints <code>VL53L0X not found</code>, recheck SDA, SCL, power and ground. It does not stop: it retries every 2 s, so you can fix the wiring without restarting.</small></span></label>
+    <label class="chk"><input type="checkbox" data-key="c-idle-dist"><span>Its <code>status</code> line shows <code>idle=</code> between 1500 and 2000 mm with the path clear<small>Outside that window the display keeps blinking for this checkpoint.</small></span></label>
     <label class="chk"><input type="checkbox" data-key="c-trig"><span>Waving a hand through the beam prints <code>TRIGGER</code></span></label>
     <label class="chk"><input type="checkbox" data-key="c-idle"><span>It stays quiet when nothing moves</span></label>
   </div>
@@ -660,7 +662,7 @@ status battery=4012 mV (81%)</code></pre>
   <div class="tbl reveal"><table>
     <thead><tr><th>Packet</th><th>When</th><th>What the display does</th></tr></thead>
     <tbody>
-      <tr><td><code>status</code></td><td>Every 1 s from each checkpoint</td><td>Marks that checkpoint connected and updates its battery level</td></tr>
+      <tr><td><code>status</code></td><td>Every 1 s from each checkpoint</td><td>Marks that checkpoint connected, updates its battery level, and records its idle distance and whether its sensor works</td></tr>
       <tr><td><code>trigger</code></td><td>When the beam is broken. Sent 3 times.</td><td>Starts or stops the timer. The three copies share one sequence number and count once.</td></tr>
     </tbody>
   </table></div>
@@ -680,7 +682,7 @@ status battery=4012 mV (81%)</code></pre>
       <path class="arrow" d="M750,130 H454" stroke="#6fe3a1" marker-end="url(#ah)"/>
       <text class="msg" x="600" y="122" text-anchor="middle">heartbeat · battery 3.80 V</text>
       <rect x="290" y="148" width="320" height="26" rx="4" fill="#1a140f" stroke="#3a3229"/>
-      <text class="msgbox" x="450" y="165" text-anchor="middle">both linked → "1o2o", then the ready screen</text>
+      <text class="msgbox" x="450" y="165" text-anchor="middle">both ready → "1o2o", nothing blinks</text>
 
       <path class="arrow" d="M150,214 H446" stroke="#ffb347" marker-end="url(#ah)"/>
       <text class="msg" x="300" y="206" text-anchor="middle">trigger seq 7 (sent ×3)</text>
@@ -714,27 +716,59 @@ status battery=4012 mV (81%)</code></pre>
 
   <h3>Bringing the system up</h3>
   <ol>
-    <li>Power the <strong>display unit</strong> first. After the lamp test it cycles between the link screen <code>1-2-</code> (both links down) and its own battery page.</li>
-    <li>Power <strong>checkpoint one</strong>, wait a couple of seconds. The link screen changes to <code>1o2-</code>.</li>
-    <li>Power <strong>checkpoint two</strong>. It changes to <code>1o2o</code>, and the ready time (<code>00.00</code>) joins the cycle.</li>
+    <li>Power the <strong>display unit</strong> first. After the lamp test it cycles between the link screen <code>1-2-</code> (both links down), its own battery page and <code>00.00</code>. The whole display blinks, because no checkpoint is ready yet.</li>
+    <li>Power <strong>checkpoint one</strong> with its sensor aimed at a target 1.5 – 2 m away, and wait a couple of seconds. The link screen changes to <code>1o2-</code> and digits 1 – 2 stop blinking. Only digits 3 – 4 still blink.</li>
+    <li>Power <strong>checkpoint two</strong> the same way. The link screen reads <code>1o2o</code> and nothing blinks any more: the system is ready.</li>
   </ol>
   <div class="callout note reveal"><span class="k">Which is "1" and which is "2"?</span>
     <p>Checkpoint numbers on the display are only a label for <em>the order the display first heard them</em>. They have nothing to do with start and finish. If you reboot the display, the numbering can swap. The same numbers decide which dot blinks for a low battery: dot 1 is checkpoint 1, dot 2 is checkpoint 2.</p></div>
   <div class="callout warn reveal"><span class="k">Things that break the link</span>
     <p>All three devices must use the same Wi-Fi channel (<code>ESPNOW_CHANNEL</code> in <code>include/protocol.h</code>, default 1). The link also needs a clear radio path. A checkpoint counts as disconnected after 3.5 s of silence. Packets are not encrypted: any ESP-NOW device on channel 1 with the right packet layout could trigger the display.</p></div>
 
+  <h3 id="ready-check">The ready check: what the blinking means</h3>
+  <p>The display is the one place that tells you whether the system is ready. A checkpoint is <strong>ready</strong> when all three are true: it is <strong>connected</strong>, its <strong>distance sensor answers</strong>, and the <strong>idle distance</strong> it sees while nobody crosses is between <strong>1.5 m and 2.0 m</strong> (<code>IDLE_MIN_MM</code>, <code>IDLE_MAX_MM</code>). Before the race, the half of the display that belongs to a checkpoint that is not ready blinks, on every status screen:</p>
+  <div class="tbl reveal"><table>
+    <thead><tr><th>What blinks</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td>Nothing</td><td>Both checkpoints are ready. <code>00.00</code> is steady: cross a gate to start.</td></tr>
+      <tr><td>Digits 1 – 2</td><td>Checkpoint 1 is not ready</td></tr>
+      <tr><td>Digits 3 – 4</td><td>Checkpoint 2 is not ready</td></tr>
+      <tr><td>All four digits</td><td>Neither is ready, for example right after power-up before any checkpoint is heard</td></tr>
+    </tbody>
+  </table></div>
+  <p>The link screen says <em>why</em>, with a letter in place of the <code>o</code>:</p>
+  <div class="tbl reveal"><table>
+    <thead><tr><th>Link screen</th><th>Meaning</th><th>What to do</th></tr></thead>
+    <tbody>
+      <tr><td><code>1o2o</code></td><td>Both ready</td><td>—</td></tr>
+      <tr><td><code>1-2o</code></td><td>Checkpoint 1 is <strong>offline</strong>: off, out of radio range, or on another channel</td><td>Power it, check <code>ESPNOW_CHANNEL</code></td></tr>
+      <tr><td><code>1E2o</code></td><td>Checkpoint 1 is connected but its <strong>sensor is not available</strong></td><td>Check SDA, SCL, 3.3 V and GND of the VL53L0X. The checkpoint retries every 2 s, no restart needed.</td></tr>
+      <tr><td><code>1r2o</code></td><td>Checkpoint 1's <strong>idle distance is out of range</strong>: too near, too far, or nothing in range</td><td>Aim at a target 1.5 – 2 m away. Read <code>idle=… mm</code> on its serial port.</td></tr>
+    </tbody>
+  </table></div>
+  <ul>
+    <li><strong>It is an indicator, not a lock.</strong> A trigger still starts the timer when a checkpoint is not ready, so a rider is never lost. The blinking only appears before the start: a running race or a result is never blanked.</li>
+    <li>Digits 1 – 2 are checkpoint <strong>1</strong> and digits 3 – 4 are checkpoint <strong>2</strong>, using the order the display first heard them (see the note above), not the physical position.</li>
+    <li><strong>No flicker at the edges.</strong> Once ready, a checkpoint has to leave the window by 50 mm (<code>IDLE_HYST_MM</code>) before it counts as not ready. Becoming ready again needs the reading inside the window itself.</li>
+    <li>The display's serial port logs every change, for example <code>checkpoint 1: NOT READY, idle distance 1200 mm is outside 1500-2000 mm</code>.</li>
+  </ul>
+  <div class="callout warn reveal"><span class="k">1.5 – 2 m is the edge of this sensor</span>
+    <p>The VL53L0X normally reaches about 1.2 m. The checkpoint firmware switches it to its long-range profile, which can reach about 2 m <em>only</em> with a light, flat target facing the sensor and little sunlight, and with more noise. This has not been tested on the real sensor. If a checkpoint shows <code>r</code> although the target is at 1.5 – 2 m, read <code>idle=… mm</code> on its serial port. The usual upgrade is a VL53L1X (up to about 4 m), which needs a different library and firmware.</p></div>
+
   <div class="checklist reveal">
     <div class="grp">Link checks</div>
-    <label class="chk"><input type="checkbox" data-key="i-link1"><span>The link screen shows <code>1o2-</code> after checkpoint one is powered</span></label>
-    <label class="chk"><input type="checkbox" data-key="i-link2"><span>It shows <code>1o2o</code> after both are on, and the ready time appears</span></label>
-    <label class="chk"><input type="checkbox" data-key="i-drop"><span>Switching a checkpoint off turns its <code>o</code> into <code>-</code> within about 4 s</span></label>
+    <label class="chk"><input type="checkbox" data-key="i-link1"><span>The link screen shows <code>1o2-</code> after checkpoint one is powered, and digits 1 – 2 stop blinking</span></label>
+    <label class="chk"><input type="checkbox" data-key="i-link2"><span>It shows <code>1o2o</code> after both are on, and nothing blinks</span></label>
+    <label class="chk"><input type="checkbox" data-key="i-drop"><span>Switching a checkpoint off turns its <code>o</code> into <code>-</code> within about 4 s, and its half blinks</span></label>
+    <label class="chk"><input type="checkbox" data-key="i-nosens"><span>Unplugging a sensor turns its <code>o</code> into <code>E</code> within about 2 s, and its half blinks</span></label>
+    <label class="chk"><input type="checkbox" data-key="i-outrange"><span>Aiming a sensor at something 1 m away turns its <code>o</code> into <code>r</code> and its half blinks</span></label>
   </div>
 </section>
 
 <!-- ================= 09 simulate ================= -->
 <section class="step" id="simulate" data-nav>
   <div class="step-head reveal"><div class="num">09</div><div><h2>Simulate</h2><p>Try the whole system before you wire anything</p></div></div>
-  <div class="tags"><span class="tag tested">logic checked by 77 automated tests</span></div>
+  <div class="tags"><span class="tag tested">logic checked by 141 automated checks</span></div>
 
   <p>This is the real display firmware's state machine, ported to JavaScript and driven by a virtual clock. It shows the same screens, applies the same rules, and sends the same bytes to the shift registers as the board would.</p>
 
@@ -749,7 +783,7 @@ status battery=4012 mV (81%)</code></pre>
       <div><span>State</span><b id="r-state">boot</b></div>
       <div><span>Mode</span><b id="r-mode">P1 Stopwatch</b></div>
       <div><span>Start gate</span><b id="r-gate">none</b></div>
-      <div><span>Links</span><b id="r-link">1 ✗ 2 ✗</b></div>
+      <div><span>Checkpoints</span><b id="r-link">1 offline  2 offline</b></div>
       <div><span>Elapsed</span><b id="r-time">00:00.00</b></div>
     </div>
 
@@ -761,11 +795,19 @@ status battery=4012 mV (81%)</code></pre>
       </fieldset>
       <fieldset class="ctl" data-cp="0"><legend>Checkpoint A</legend>
         <label class="pwr"><input class="sw" type="checkbox" checked data-role="power" aria-label="Checkpoint A power"> power</label>
+        <div class="pill" data-role="state" aria-live="polite">offline</div>
+        <label class="pwr"><input class="sw" type="checkbox" checked data-role="sensor" aria-label="Checkpoint A distance sensor connected"> sensor connected</label>
+        <div class="row"><label>Idle distance <b data-role="idlelabel"></b></label>
+          <div class="idle"><input type="range" data-role="idle" min="300" max="2600" step="10" value="1750" aria-label="Checkpoint A idle distance in millimetres"><i class="win" aria-hidden="true"></i></div></div>
         <div class="row"><label>Battery <b data-role="label"></b></label><input type="range" data-role="mv" min="3300" max="4200" step="10" value="4200" aria-label="Checkpoint A battery voltage"></div>
         <div class="row"><button class="btn hot" data-role="cross" type="button">Cross the beam <kbd>a</kbd></button></div>
       </fieldset>
       <fieldset class="ctl" data-cp="1"><legend>Checkpoint B</legend>
         <label class="pwr"><input class="sw" type="checkbox" checked data-role="power" aria-label="Checkpoint B power"> power</label>
+        <div class="pill" data-role="state" aria-live="polite">offline</div>
+        <label class="pwr"><input class="sw" type="checkbox" checked data-role="sensor" aria-label="Checkpoint B distance sensor connected"> sensor connected</label>
+        <div class="row"><label>Idle distance <b data-role="idlelabel"></b></label>
+          <div class="idle"><input type="range" data-role="idle" min="300" max="2600" step="10" value="1750" aria-label="Checkpoint B idle distance in millimetres"><i class="win" aria-hidden="true"></i></div></div>
         <div class="row"><label>Battery <b data-role="label"></b></label><input type="range" data-role="mv" min="3300" max="4200" step="10" value="3800" aria-label="Checkpoint B battery voltage"></div>
         <div class="row"><button class="btn hot" data-role="cross" type="button">Cross the beam <kbd>b</kbd></button></div>
       </fieldset>
@@ -783,7 +825,10 @@ status battery=4012 mV (81%)</code></pre>
 
   <h3>Things to try</h3>
   <ul>
-    <li><strong>Watch the status cycle.</strong> With both checkpoints on, it cycles link, display battery, checkpoint batteries and the ready time. Switch B off: after 3.5 s its <code>o</code> becomes <code>-</code> and the ready time disappears.</li>
+    <li><strong>Watch the status cycle.</strong> With both checkpoints on and ready, nothing blinks and it cycles link, display battery, checkpoint batteries and the ready time. Switch B off: after 3.5 s its <code>o</code> becomes <code>-</code> and digits 3 – 4 blink.</li>
+    <li><strong>Drag A's idle distance</strong> below 1.5 m or above 2.0 m (the green mark under the slider is the window). Digits 1 – 2 blink and the link screen shows <code>1r2o</code>. Drag it back and the blinking stops. Wobble it around 1.5 m: it does not flicker, because of the 50 mm hysteresis.</li>
+    <li><strong>Untick “sensor connected”</strong> on B. After 1.5 s its checkpoint reports a fault: <code>1o2E</code>, digits 3 – 4 blink, and <em>Cross the beam</em> does nothing. Tick it again: the checkpoint finds it at its next retry, within about 3 s.</li>
+    <li><strong>Start a race while a checkpoint is not ready.</strong> It still starts: the blinking is an indicator, not a lock. Once the race runs, nothing blinks.</li>
     <li><strong>Start a race</strong> by crossing A, then cross A again: nothing happens, because the start gate cannot stop its own race. Cross B and it stops.</li>
     <li><strong>Drag a battery below 15 %.</strong> Its page blinks, and so does its dot: the first dot for checkpoint 1 (A, if it was switched on first), the second for checkpoint 2, the last dot for the display unit. Drag it back above 18 % to stop it. Watch the second dot while a race runs: it is also the colon.</li>
     <li><strong>Raise packet loss to 60 %.</strong> Heartbeats go missing and links flap, but a trigger still usually gets through, because it is sent three times.</li>
@@ -796,13 +841,15 @@ status battery=4012 mV (81%)</code></pre>
   <div class="tbl reveal"><table>
     <thead><tr><th>Key</th><th>Effect</th></tr></thead>
     <tbody>
-      <tr><td><code>a</code></td><td>Simulates a trigger from a fake checkpoint A</td></tr>
-      <tr><td><code>b</code></td><td>Simulates a trigger from a fake checkpoint B</td></tr>
+      <tr><td><code>a</code></td><td>Simulates a trigger from a fake checkpoint A (preceded by a ready heartbeat)</td></tr>
+      <tr><td><code>b</code></td><td>Simulates a trigger from a fake checkpoint B (preceded by a ready heartbeat)</td></tr>
+      <tr><td><code>A</code></td><td>Simulates one heartbeat of a ready checkpoint A (idle 1.75 m, sensor ok)</td></tr>
+      <tr><td><code>B</code></td><td>Simulates one heartbeat of a ready checkpoint B</td></tr>
       <tr><td><code>r</code></td><td>Reset</td></tr>
       <tr><td><code>m</code></td><td>Next mode</td></tr>
     </tbody>
   </table></div>
-  <p>Typing <code>a</code> then <code>b</code> starts and stops the stopwatch. Typing <code>a</code> twice only starts it. Fake checkpoints send no heartbeat, so they show as disconnected on the status screens after 3.5 s.</p>
+  <p>Typing <code>a</code> then <code>b</code> starts and stops the stopwatch. Typing <code>a</code> twice only starts it. Fake checkpoints send one heartbeat per key press, so they show as offline, and their half of the display blinks, 3.5 s after the last key.</p>
 
   <div class="callout note reveal"><span class="k">What this simulator does not model</span>
     <p>It does not model radio range or interference, the VL53L0X's real measurements, or the timing jitter of the real devices. It was written by hand from <code>src/display/main.cpp</code>, so it will not follow the firmware if you change it.</p></div>
@@ -820,7 +867,8 @@ status battery=4012 mV (81%)</code></pre>
     <div class="grp">On site</div>
     <label class="chk"><input type="checkbox" data-key="f-place"><span>Checkpoints placed at both ends, sensors aimed at their targets</span></label>
     <label class="chk"><input type="checkbox" data-key="f-clear"><span>Path is clear <em>as each checkpoint is switched on</em></span></label>
-    <label class="chk"><input type="checkbox" data-key="f-link"><span>Display shows <code>1o2o</code> and the ready time</span></label>
+    <label class="chk"><input type="checkbox" data-key="f-link"><span>Display shows <code>1o2o</code> and nothing blinks</span></label>
+    <label class="chk"><input type="checkbox" data-key="f-idle"><span>With the path clear, each checkpoint reads an <code>idle=</code> between 1500 and 2000 mm and stays ready in the wind and shade changes</span></label>
     <label class="chk"><input type="checkbox" data-key="f-run"><span>Cross one gate, then the other: time starts and stops</span></label>
     <label class="chk"><input type="checkbox" data-key="f-swap"><span>Run it in the opposite direction: it still works</span></label>
     <label class="chk"><input type="checkbox" data-key="f-reset"><span>Short press resets; long press cycles P1 / P2 / P3</span></label>
@@ -830,9 +878,10 @@ status battery=4012 mV (81%)</code></pre>
 
   <h3>Tuning</h3>
   <ul>
-    <li><strong>False triggers:</strong> raise <code>TRIGGER_DELTA_MM</code> or <code>CONFIRM_SAMPLES</code> in the checkpoint firmware, and aim at a steadier target.</li>
-    <li><strong>Missed fast crossings:</strong> lower <code>TIMING_BUDGET_US</code> for a faster, noisier sensor, and keep <code>CONFIRM_SAMPLES</code> at 2.</li>
-    <li><strong>Timing accuracy:</strong> each trigger is timestamped when it reaches the display. A crossing can be detected up to roughly 40 ms late, and wireless delay adds a few milliseconds. This suits timing people, not competition-grade results.</li>
+    <li><strong>False triggers:</strong> raise <code>TRIGGER_DELTA_MM</code> or <code>CONFIRM_SAMPLES</code> in the checkpoint firmware, and aim at a steadier, lighter target. At 1.5 – 2 m the sensor is noisier and can drop out for a few readings, which is why the defaults are 250 mm and 3 readings.</li>
+    <li><strong>Missed fast crossings:</strong> lower <code>CONFIRM_SAMPLES</code> to 2 or <code>TIMING_BUDGET_US</code> for a faster, noisier sensor. Both shorten the range margin.</li>
+    <li><strong><code>r</code> although the target is in range:</strong> read <code>idle=…</code> on the checkpoint's serial port. Move the target closer, use a lighter one, shade it from the sun, or widen the window with <code>IDLE_MIN_MM</code> / <code>IDLE_MAX_MM</code> on the display.</li>
+    <li><strong>Timing accuracy:</strong> each trigger is timestamped when it reaches the display. A crossing is detected roughly 70 – 100 ms after it happens (three readings of 33 ms; an estimate, not measured on hardware), and wireless delay adds a few milliseconds. Both checkpoints have the same delay, so most of it cancels out of the measured time, but readings can differ by up to about 35 ms between the two. This suits timing people, not competition-grade results.</li>
   </ul>
 </section>
 
@@ -848,10 +897,12 @@ status battery=4012 mV (81%)</code></pre>
       <tr><td>Shapes are wrong or garbled</td><td>Check <code>HW_BIT</code>. If everything is inverted try <code>SEG_ACTIVE_HIGH false</code>; if scrambled try <code>MSB_FIRST false</code>.</td></tr>
       <tr><td>Digits run right to left</td><td>Toggle <code>REVERSE_DIGITS</code>.</td></tr>
       <tr><td>Digit 3 looks upside down</td><td>Adjust <code>ROTATED_DIGITS_MASK</code> (<code>0x00</code> if no digit is rotated).</td></tr>
-      <tr><td>Checkpoint prints "VL53L0X not found"</td><td>I²C wiring, wrong SDA / SCL pins, or no 3.3 V on the sensor.</td></tr>
+      <tr><td>Checkpoint prints "VL53L0X not found … (retrying)", display shows <code>E</code></td><td>I²C wiring, wrong SDA / SCL pins, or no 3.3 V on the sensor. The checkpoint keeps retrying every 2 s, no restart needed.</td></tr>
+      <tr><td>Half of the display blinks and the link screen shows <code>r</code></td><td>The idle distance is outside 1.5 – 2 m. Read <code>idle=… mm</code> on the checkpoint's serial port, then re-aim or move the target. Bright light can stop the long-range profile short of 2 m.</td></tr>
+      <tr><td>The whole display blinks</td><td>No checkpoint has been heard yet, or neither is ready. Power the checkpoints and read the link screen.</td></tr>
       <tr><td>Checkpoint triggers constantly</td><td>Baseline measured with something moving in the beam. Restart with the path clear, or raise <code>TRIGGER_DELTA_MM</code>.</td></tr>
       <tr><td>Checkpoint never triggers</td><td>The change in distance is smaller than <code>TRIGGER_DELTA_MM</code>, or nothing is really breaking the beam.</td></tr>
-      <tr><td>Link screen shows dashes, ready time never appears</td><td>A checkpoint is off, out of range, or on another channel. Look for <code>status battery=…</code> lines on its serial port.</td></tr>
+      <tr><td>Link screen shows dashes</td><td>A checkpoint is off, out of range, or on another channel. Look for <code>status battery=…</code> lines on its serial port.</td></tr>
       <tr><td>First crossing starts, nothing stops it</td><td>The second trigger is also from the start gate, or the other checkpoint is not reaching the display.</td></tr>
       <tr><td>Battery shows 0 % or a wrong value</td><td>Divider not connected, wrong ADC pin, or wrong <code>BATTERY_DIVIDER_RATIO</code>. Compare the printed millivolts with a multimeter.</td></tr>
     </tbody>
@@ -874,6 +925,10 @@ status battery=4012 mV (81%)</code></pre>
       <tr><td><code>MIN_RACE_MS</code></td><td>display</td><td>200</td><td>Ignore a finish this soon after the start</td></tr>
       <tr><td><code>LONG_PRESS_MS</code></td><td>display</td><td>1500</td><td>Hold time for changing mode</td></tr>
       <tr><td><code>LINK_TIMEOUT_MS</code></td><td>display</td><td>3500</td><td>Checkpoint disconnected after this long without a packet</td></tr>
+      <tr><td><code>IDLE_MIN_MM</code>, <code>IDLE_MAX_MM</code></td><td>display</td><td>1500, 2000</td><td>Idle distance window in which a checkpoint is ready</td></tr>
+      <tr><td><code>IDLE_HYST_MM</code></td><td>display</td><td>50</td><td>Once ready, leave the window by this much to become not ready</td></tr>
+      <tr><td><code>READY_INDICATOR</code></td><td>display</td><td>true</td><td><code>false</code> switches the blinking “not ready” halves off</td></tr>
+      <tr><td><code>READY_BLINK_MS</code></td><td>display</td><td>500</td><td>Time the digits stay on, and then off, while not ready</td></tr>
       <tr><td><code>LOW_BATTERY_PCT</code></td><td>display</td><td>15</td><td>Battery page and the device's dot blink below this</td></tr>
       <tr><td><code>LOW_BATTERY_CLEAR_PCT</code></td><td>display</td><td>18</td><td>The dot stops blinking again at or above this</td></tr>
       <tr><td><code>LOW_BATTERY_DOTS</code></td><td>display</td><td>true</td><td><code>false</code> switches the dot indicators off</td></tr>
@@ -881,9 +936,12 @@ status battery=4012 mV (81%)</code></pre>
       <tr><td><code>BATTERY_ADC_PIN</code></td><td>display / checkpoint</td><td>0 / 34</td><td>Divider input</td></tr>
       <tr><td><code>BATTERY_DIVIDER_RATIO</code></td><td>both</td><td>2.0</td><td>(R1 + R2) / R2</td></tr>
       <tr><td><code>SDA_PIN / SCL_PIN</code></td><td>checkpoint</td><td>21 / 22</td><td>I²C to the sensor</td></tr>
-      <tr><td><code>TRIGGER_DELTA_MM</code></td><td>checkpoint</td><td>150</td><td>Distance change that counts as a crossing</td></tr>
-      <tr><td><code>CONFIRM_SAMPLES</code></td><td>checkpoint</td><td>2</td><td>Consecutive readings needed</td></tr>
-      <tr><td><code>TIMING_BUDGET_US</code></td><td>checkpoint</td><td>20000</td><td>Sensor measurement time (lower is faster but noisier)</td></tr>
+      <tr><td><code>TRIGGER_DELTA_MM</code></td><td>checkpoint</td><td>250</td><td>Distance change that counts as a crossing</td></tr>
+      <tr><td><code>CONFIRM_SAMPLES</code></td><td>checkpoint</td><td>3</td><td>Consecutive readings needed</td></tr>
+      <tr><td><code>LONG_RANGE_MODE</code></td><td>checkpoint</td><td>true</td><td>VL53L0X long-range profile: about 2 m, noisier, sensitive to light</td></tr>
+      <tr><td><code>TIMING_BUDGET_US</code></td><td>checkpoint</td><td>33000</td><td>Sensor measurement time (lower is faster, shorter range and noisier)</td></tr>
+      <tr><td><code>SENSOR_FAULT_MS</code></td><td>checkpoint</td><td>1500</td><td>No valid reading for this long means the sensor is unavailable</td></tr>
+      <tr><td><code>SENSOR_RETRY_MS</code></td><td>checkpoint</td><td>2000</td><td>How often a missing sensor is tried again</td></tr>
       <tr><td><code>REARM_MS</code></td><td>checkpoint</td><td>500</td><td>Minimum time between triggers</td></tr>
       <tr><td><code>SEND_REPEATS</code></td><td>checkpoint</td><td>3</td><td>Copies sent of each trigger</td></tr>
       <tr><td><code>STATUS_INTERVAL_MS</code></td><td>protocol.h</td><td>1000</td><td>Heartbeat period</td></tr>
@@ -905,13 +963,13 @@ status battery=4012 mV (81%)</code></pre>
   <div class="tbl reveal"><table>
     <thead><tr><th>Example</th><th>Meaning</th><th>Shown for</th></tr></thead>
     <tbody>
-      <tr><td><code>1o2o</code></td><td>Links: <code>o</code> connected, <code>-</code> no signal</td><td>2 s</td></tr>
+      <tr><td><code>1o2o</code></td><td>Checkpoints 1 and 2: <code>o</code> ready, <code>-</code> no signal, <code>E</code> sensor not available, <code>r</code> idle distance out of range</td><td>2 s</td></tr>
       <tr><td><code>b0:85</code></td><td>Battery of the display unit (percent). <code>FU</code> means 100 %.</td><td>1.5 s</td></tr>
       <tr><td><code>b1:72</code>, <code>b2:FU</code></td><td>Battery of checkpoint 1 or 2, only while it is connected</td><td>1.5 s each</td></tr>
-      <tr><td><code>00.00</code></td><td>The ready time, only while <em>both</em> checkpoints are connected</td><td>3 s</td></tr>
+      <tr><td><code>00.00</code></td><td>The start value. Steady when both checkpoints are ready.</td><td>3 s</td></tr>
     </tbody>
   </table></div>
-  <p>Low batteries are also shown on the decimal points of every screen. See <a href="#low-dots">Low-battery dots</a>.</p>
+  <p>A checkpoint that is not ready makes its half of these screens blink (digits 1 – 2 for checkpoint 1, 3 – 4 for checkpoint 2). See <a href="#ready-check">the ready check</a>. Low batteries are also shown on the decimal points of every screen. See <a href="#low-dots">Low-battery dots</a>.</p>
 </section>
 
 <footer>
