@@ -1,0 +1,33 @@
+{
+  "name": "DetBMX speaker test",
+  "version": "2026.12.09-a1a0e1e",
+  "new_install_prompt_erase": false,
+  "new_install_improv_wait_time": 0,
+  "builds": [
+    {
+      "chipFamily": "ESP32-C3",
+      "parts": [
+        {
+          "path": "gate-controller/bootloader.bin",
+          "offset": 0
+        },
+        {
+          "path": "gate-controller/partitions.bin",
+          "offset": 32768
+        },
+        {
+          "path": "gate-controller/boot_app0.bin",
+          "offset": 57344
+        },
+        {
+          "path": "gate-controller/test-firmware.bin",
+          "offset": 65536
+        },
+        {
+          "path": "gate-controller/littlefs.bin",
+          "offset": 2686976
+        }
+      ]
+    }
+  ]
+}
