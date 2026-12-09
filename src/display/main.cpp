@@ -17,17 +17,26 @@
 //   3 TEST      : all digits cycle 0-9 (checks the display)
 //
 // Before a race (state READY) the display cycles through status screens:
-//   "1o2o"  link:    checkpoint 1 and 2; o = connected, - = no signal for LINK_TIMEOUT_MS
+//   "1o2o"  link:    checkpoint 1 and 2. o = ready, - = no signal for LINK_TIMEOUT_MS,
+//                    E = distance sensor not available, r = idle distance out of range
 //   "b0:85" battery: b + device (0 = this display, 1 / 2 = checkpoints) + percent, "FU" = 100 %
-//   "00.00" ready:   only shown when BOTH checkpoints are connected (the timer start value)
+//   "00.00" ready:   the timer start value
 // Checkpoints are numbered 1 and 2 in the order they were first heard.
+//
+// The display is the one place that tells whether the system is ready. A checkpoint is READY when it is
+// connected, its sensor works and its idle distance is between IDLE_MIN_MM and IDLE_MAX_MM (1.5 - 2 m).
+// While a checkpoint is NOT ready, its half of the display blinks on every screen before the race:
+//   digits 1-2 blink = checkpoint 1 not ready      digits 3-4 blink = checkpoint 2 not ready
+// Nothing blinking = both checkpoints ready. (It is only an indicator: a trigger still starts the timer.)
 //
 // Low battery (below LOW_BATTERY_PCT) is also shown on the decimal points, on every screen:
 //   dot 1 (first digit)  blinks = checkpoint 1 low      dot 4 (last digit) blinks = this display low
 //   dot 2 (second digit) blinks = checkpoint 2 low      dot 3 is not used for this
 // Dot 2 is also the lower half of the colon / the decimal point, so a low checkpoint 2 makes those blink.
 //
-// Serial (115200): r = reset, m = next mode, a / b = simulate checkpoint A / B (test without hardware)
+// Serial (115200): r = reset, m = next mode, a / b = simulate a trigger of checkpoint A / B,
+//                  A / B = simulate a heartbeat of a ready checkpoint (test without hardware).
+// The serial log also reports when a checkpoint becomes ready / not ready and why.
 
 #define NUM_DIGITS 4
 
@@ -48,6 +57,11 @@
 #define MIN_RACE_MS         200    // ignore a "finish" trigger this soon after the start
 #define LONG_PRESS_MS       1500
 #define LINK_TIMEOUT_MS     3500   // checkpoint counts as disconnected after this long without a packet
+#define IDLE_MIN_MM         1500   // a checkpoint is ready when its idle distance is inside this window
+#define IDLE_MAX_MM         2000
+#define IDLE_HYST_MM        50     // once ready it must leave the window by this much to become not-ready
+#define READY_INDICATOR     true   // false switches the blinking "not ready" halves off
+#define READY_BLINK_MS      500    // digits are shown for this long, then blank for this long
 #define LOW_BATTERY_PCT     15     // below this the battery page and the device's dot blink
 #define LOW_BATTERY_CLEAR_PCT 18   // the dot only stops again at or above this (no flicker near the limit)
 #define LOW_BATTERY_DOTS    true   // false switches the dot indicators off
@@ -66,6 +80,8 @@ const uint8_t SEG_O = 0x5C;      // lowercase o
 const uint8_t SEG_F = 0x71;
 const uint8_t SEG_U = 0x3E;
 const uint8_t SEG_MINUS = 0x40;
+const uint8_t SEG_E = 0x79;      // E: sensor not available
+const uint8_t SEG_R = 0x50;      // lowercase r: idle distance out of range
 
 // Measured with the bit test: hardware bit 0..7 lights C, D, E, G, F, DP, A, B.
 // Hardware bit for each logical segment (a b c d e f g dp):
@@ -112,11 +128,11 @@ void clearFrame() { memset(frame, 0, NUM_DIGITS); }
 
 // ======================= ESP-NOW events =======================
 #define EV_SIZE 16
-struct Event { uint8_t mac[6]; uint8_t type; uint16_t seq; uint32_t t; uint16_t mv; uint8_t pct; };
+struct Event { uint8_t mac[6]; uint8_t type; uint16_t seq; uint32_t t; uint16_t mv; uint8_t pct; uint16_t dist; uint8_t flags; };
 Event events[EV_SIZE];
 volatile uint8_t evHead = 0, evTail = 0;
 
-void pushEvent(const uint8_t *mac, uint8_t type, uint16_t seq, uint16_t mv, uint8_t pct) {
+void pushEvent(const uint8_t *mac, uint8_t type, uint16_t seq, uint16_t mv, uint8_t pct, uint16_t dist, uint8_t flags) {
   uint8_t next = (evHead + 1) % EV_SIZE;
   if (next == evTail) return;  // full, drop
   memcpy(events[evHead].mac, mac, 6);
@@ -125,6 +141,8 @@ void pushEvent(const uint8_t *mac, uint8_t type, uint16_t seq, uint16_t mv, uint
   events[evHead].t = millis();  // timestamp as early as possible
   events[evHead].mv = mv;
   events[evHead].pct = pct;
+  events[evHead].dist = dist;
+  events[evHead].flags = flags;
   evHead = next;
 }
 
@@ -133,7 +151,7 @@ void onRecv(const esp_now_recv_info_t *info, const uint8_t *data, int len) {
   CheckpointPacket p;
   memcpy(&p, data, sizeof(p));
   if (p.magic != PACKET_MAGIC || (p.type != PKT_TRIGGER && p.type != PKT_STATUS)) return;
-  pushEvent(info->src_addr, p.type, p.seq, p.batteryMv, p.batteryPct);
+  pushEvent(info->src_addr, p.type, p.seq, p.batteryMv, p.batteryPct, p.distanceMm, p.flags);
 }
 
 // ======================= Timer state =======================
@@ -155,6 +173,9 @@ struct Source {
   uint32_t lastSeen;   // millis() of the last packet of any type
   uint16_t mv;
   uint8_t pct;
+  uint16_t idleMm;     // idle distance from the last heartbeat (0 = sensor unavailable, 8190 = nothing in range)
+  uint8_t flags;       // FLAG_* of the last packet
+  bool rangeOk;        // idle distance inside the window (with hysteresis)
 } sources[4];
 
 uint16_t ownMv = 0;      // this display's own battery
@@ -178,6 +199,25 @@ int sourceSlot(const uint8_t *mac) {
 
 bool connected(int slot, uint32_t now) {
   return sources[slot].used && now - sources[slot].lastSeen < LINK_TIMEOUT_MS;
+}
+
+// Why a checkpoint is (not) ready for a race.
+enum SensorState { SS_OFFLINE, SS_FAULT, SS_RANGE, SS_READY };
+
+SensorState sensorState(int slot, uint32_t now) {
+  if (!connected(slot, now)) return SS_OFFLINE;                       // no signal
+  if (sources[slot].flags & FLAG_SENSOR_FAULT) return SS_FAULT;       // sensor unplugged / failed
+  if (!sources[slot].rangeOk) return SS_RANGE;                        // idle distance outside the window
+  return SS_READY;
+}
+
+// Inside [IDLE_MIN_MM, IDLE_MAX_MM] = ready. Once ready, only leaving the window by IDLE_HYST_MM undoes it,
+// so a reading that wobbles around an edge does not make the display flicker.
+void updateRange(Source &src) {
+  uint16_t d = src.idleMm;
+  if (src.flags & FLAG_SENSOR_FAULT) src.rangeOk = false;
+  else if (src.rangeOk) src.rangeOk = d + IDLE_HYST_MM >= IDLE_MIN_MM && d <= IDLE_MAX_MM + IDLE_HYST_MM;
+  else src.rangeOk = d >= IDLE_MIN_MM && d <= IDLE_MAX_MM;
 }
 
 void updateOwnBattery() {
@@ -204,10 +244,17 @@ void handleEvent(const Event &e) {
   int s = sourceSlot(e.mac);
   if (s < 0) return;
 
-  // Any packet proves the checkpoint is alive and carries its battery level.
+  // Any packet proves the checkpoint is alive and carries its battery level and sensor health.
+  bool wasUp = sources[s].lastSeen != 0 && e.t - sources[s].lastSeen < LINK_TIMEOUT_MS;
   sources[s].lastSeen = e.t;
   sources[s].mv = e.mv;
   sources[s].pct = e.pct;
+  sources[s].flags = e.flags;
+  if (!wasUp) sources[s].rangeOk = false;   // (re)connecting: wait for a fresh idle distance
+  if (e.type == PKT_STATUS) {               // heartbeat: carries the idle distance
+    sources[s].idleMm = e.dist;
+    updateRange(sources[s]);
+  }
   if (e.type != PKT_TRIGGER) return;
 
   if (sources[s].lastSeq == e.seq) return;  // repeat of an already handled trigger
@@ -252,12 +299,22 @@ void renderReadyTime() {
   else renderMs(0, false);
 }
 
-// "1o2o": checkpoint 1 and 2 link status
+// One letter for a checkpoint: o = ready, - = offline, E = sensor not available, r = out of range
+uint8_t stateGlyph(int slot, uint32_t now) {
+  switch (sensorState(slot, now)) {
+    case SS_READY: return SEG_O;
+    case SS_FAULT: return SEG_E;
+    case SS_RANGE: return SEG_R;
+    default:       return SEG_MINUS;
+  }
+}
+
+// "1o2o": checkpoint 1 and 2 status
 void renderLink(uint32_t now) {
   frame[0] = FONT[1];
-  frame[1] = connected(0, now) ? SEG_O : SEG_MINUS;
+  frame[1] = stateGlyph(0, now);
   frame[2] = FONT[2];
-  frame[3] = connected(1, now) ? SEG_O : SEG_MINUS;
+  frame[3] = stateGlyph(1, now);
 }
 
 // "b1:85": battery of device `id` (0 = this display, 1 / 2 = checkpoints). 100 % shows "FU" (full).
@@ -274,7 +331,16 @@ void renderBattery(int id, uint8_t pct, uint32_t now) {
   }
 }
 
-// Shown while READY: link status, each battery, then the start time (only if both checkpoints are up).
+// Blanks the half of the display that belongs to a checkpoint that is not ready:
+// digits 1-2 = checkpoint 1, digits 3-4 = checkpoint 2.
+void applyNotReadyBlink(uint32_t now) {
+  if (!READY_INDICATOR) return;
+  if ((now / READY_BLINK_MS) % 2 == 0) return;  // digits visible phase
+  if (sensorState(0, now) != SS_READY) frame[0] = frame[1] = 0;
+  if (sensorState(1, now) != SS_READY) frame[2] = frame[3] = 0;
+}
+
+// Shown while READY: link status, each battery (of the connected checkpoints), then the start time.
 void renderStatus(uint32_t now) {
   enum { PG_LINK, PG_BAT_OWN, PG_BAT_CP1, PG_BAT_CP2, PG_READY };
   uint8_t pages[5];
@@ -287,7 +353,7 @@ void renderStatus(uint32_t now) {
   add(PG_BAT_OWN, 1500);
   if (c1) add(PG_BAT_CP1, 1500);
   if (c2) add(PG_BAT_CP2, 1500);
-  if (c1 && c2) add(PG_READY, 3000);
+  add(PG_READY, 3000);
 
   uint32_t total = 0;
   for (int i = 0; i < n; i++) total += dur[i];
@@ -321,6 +387,7 @@ void renderBody(uint32_t now) {
 
   if (state == ST_READY) {
     renderStatus(now);
+    applyNotReadyBlink(now);
     return;
   }
 
@@ -375,6 +442,23 @@ void applyLowBatteryDots(uint32_t now) {
   if (lowOwn)   setDot(3, on);
 }
 
+// Log every change of a checkpoint's readiness (helps to see why the display is blinking).
+void logReadiness(uint32_t now) {
+  static int8_t last[2] = {-1, -1};
+  for (int i = 0; i < 2; i++) {
+    int st = sensorState(i, now);
+    if (st == last[i]) continue;
+    last[i] = st;
+    switch (st) {
+      case SS_READY:   Serial.printf("checkpoint %d: ready (idle %u mm)\n", i + 1, sources[i].idleMm); break;
+      case SS_RANGE:   Serial.printf("checkpoint %d: NOT READY, idle distance %u mm is outside %d-%d mm\n",
+                                     i + 1, sources[i].idleMm, IDLE_MIN_MM, IDLE_MAX_MM); break;
+      case SS_FAULT:   Serial.printf("checkpoint %d: NOT READY, distance sensor not available\n", i + 1); break;
+      default:         Serial.printf("checkpoint %d: NOT READY, offline\n", i + 1); break;
+    }
+  }
+}
+
 void render(uint32_t now) {
   renderBody(now);
   applyLowBatteryDots(now);
@@ -408,9 +492,14 @@ void handleSerial() {
     static uint16_t fakeSeq = 0;
     if (c == 'r') resetTimer();
     else if (c == 'm') nextMode();
-    else if (c == 'a' || c == 'b') {
+    else if (c == 'A' || c == 'B') {  // fake heartbeat of a ready checkpoint (idle 1.75 m, sensor ok)
+      uint8_t mac[6] = {0, 0, 0, 0, 0, (uint8_t)(c == 'A' ? 0xA : 0xB)};
+      pushEvent(mac, PKT_STATUS, 0, 3900, 63, 1750, 0);
+    }
+    else if (c == 'a' || c == 'b') {  // fake trigger (preceded by a ready heartbeat)
       uint8_t mac[6] = {0, 0, 0, 0, 0, (uint8_t)(c == 'a' ? 0xA : 0xB)};
-      pushEvent(mac, PKT_TRIGGER, ++fakeSeq, 3900, 63);
+      pushEvent(mac, PKT_STATUS, 0, 3900, 63, 1750, 0);
+      pushEvent(mac, PKT_TRIGGER, ++fakeSeq, 3900, 63, 1000, 0);
     }
   }
 }
@@ -459,6 +548,7 @@ void loop() {
   }
 
   updateLowBatteryFlags(now);
+  logReadiness(now);
   render(now);
   if (memcmp(frame, shown, NUM_DIGITS) != 0) refresh();
 }

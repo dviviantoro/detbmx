@@ -23,20 +23,29 @@
     LOW_BATTERY_CLEAR_PCT: 18,
     LOW_BATTERY_DOTS: true,
     DOT_BLINK_MS: 400,
+    IDLE_MIN_MM: 1500,
+    IDLE_MAX_MM: 2000,
+    IDLE_HYST_MM: 50,
+    READY_INDICATOR: true,
+    READY_BLINK_MS: 500,
     REVERSE_DIGITS: true,
     ROTATED_DIGITS_MASK: 0x04,
     STATUS_INTERVAL_MS: 1000,   // protocol.h
     SEND_REPEATS: 3,            // checkpoint
     REARM_MS: 500,              // checkpoint
+    SENSOR_FAULT_MS: 1500,      // checkpoint: no valid reading for this long = sensor unavailable
+    SENSOR_RETRY_MS: 2000,      // checkpoint: how often a missing sensor is tried again
     LAMP_TEST_MS: 1500,         // display setup()
     CHECKPOINT_BOOT_MS: 1000    // checkpoint setup(): sensor init + 30 baseline readings
   };
   var NUM_DIGITS = 4;
   var FONT = [0x3F, 0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0x07, 0x7F, 0x6F];
-  var SEG = { P: 0x73, DP: 0x80, B: 0x7C, O: 0x5C, F: 0x71, U: 0x3E, MINUS: 0x40 };
+  var SEG = { P: 0x73, DP: 0x80, B: 0x7C, O: 0x5C, F: 0x71, U: 0x3E, MINUS: 0x40, E: 0x79, R: 0x50 };
   // logical segment (a b c d e f g dp) -> hardware bit, measured on the real display
   var HW_BIT = [6, 7, 0, 1, 2, 4, 3, 5];
   var PKT_TRIGGER = 1, PKT_STATUS = 2;
+  var FLAG_SENSOR_FAULT = 0x01;
+  var SS_OFFLINE = 'offline', SS_FAULT = 'fault', SS_RANGE = 'range', SS_READY = 'ready';
   var MODE_STOPWATCH = 0, MODE_COUNTDOWN = 1, MODE_TEST = 2, MODE_COUNT = 3;
   var ST_READY = 0, ST_RUNNING = 1, ST_STOPPED = 2;
   var MODE_NAMES = ['Stopwatch', 'Countdown', 'Test'];
@@ -85,7 +94,13 @@
   }
 
   Sim.prototype._newCp = function (name, mac, mv) {
-    return { name: name, mac: mac, on: false, gen: 0, seq: 0, mv: mv, lastTrig: -1e9 };
+    return {
+      name: name, mac: mac, on: false, gen: 0, seq: 0, mv: mv, lastTrig: -1e9,
+      idleMm: 1750,          // distance the sensor sees while nobody crosses
+      sensorWanted: true,    // physically connected
+      sensorOk: true,        // what the checkpoint firmware currently believes
+      sensorTok: 0
+    };
   };
 
   Sim.prototype.log = function (tag, msg) { this.onLog({ t: this.now, tag: tag, msg: msg }); };
@@ -120,8 +135,10 @@
     this.bannerUntil = 0;
     this.sources = [];
     for (var i = 0; i < 4; i++) {
-      this.sources.push({ used: false, mac: null, label: '', lastSeq: 0xFFFF, lastSeen: 0, mv: 0, pct: 0 });
+      this.sources.push({ used: false, mac: null, label: '', lastSeq: 0xFFFF, lastSeen: 0, mv: 0, pct: 0,
+                          idleMm: 0, flags: 0, rangeOk: false });
     }
+    this._lastReadiness = [null, null];
     this.ownPct = 0;
     this.lowOwn = false;
     this.lowCp = [false, false];
@@ -182,13 +199,37 @@
     return s.used && this.now - s.lastSeen < CFG.LINK_TIMEOUT_MS;
   };
 
+  // Why a checkpoint is (not) ready: 'offline' | 'fault' | 'range' | 'ready'
+  Sim.prototype.sensorState = function (slot) {
+    var s = this.sources[slot];
+    if (!this.connected(slot)) return SS_OFFLINE;
+    if (s.flags & FLAG_SENSOR_FAULT) return SS_FAULT;
+    if (!s.rangeOk) return SS_RANGE;
+    return SS_READY;
+  };
+
+  // Inside the window = ready. Once ready, only leaving it by IDLE_HYST_MM undoes that (no flicker).
+  function updateRange(src) {
+    var d = src.idleMm;
+    if (src.flags & FLAG_SENSOR_FAULT) src.rangeOk = false;
+    else if (src.rangeOk) src.rangeOk = d + CFG.IDLE_HYST_MM >= CFG.IDLE_MIN_MM && d <= CFG.IDLE_MAX_MM + CFG.IDLE_HYST_MM;
+    else src.rangeOk = d >= CFG.IDLE_MIN_MM && d <= CFG.IDLE_MAX_MM;
+  }
+
   Sim.prototype._handleEvent = function (e) {
     var s = this._sourceSlot(e.mac, e.label);
     if (s < 0) return;
     var src = this.sources[s];
+    var wasUp = src.lastSeen !== 0 && e.t - src.lastSeen < CFG.LINK_TIMEOUT_MS;
     src.lastSeen = e.t;
     src.mv = e.mv;
     src.pct = e.pct;
+    src.flags = e.flags;
+    if (!wasUp) src.rangeOk = false;             // (re)connecting: wait for a fresh idle distance
+    if (e.type === PKT_STATUS) {                 // heartbeat carries the idle distance
+      src.idleMm = e.dist;
+      updateRange(src);
+    }
     if (e.type !== PKT_TRIGGER) return;
     if (src.lastSeq === e.seq) return;           // repeat of a trigger already handled
     src.lastSeq = e.seq;
@@ -258,6 +299,16 @@
     }
   };
 
+  // One letter for a checkpoint: o = ready, - = offline, E = sensor not available, r = out of range
+  Sim.prototype._stateGlyph = function (slot) {
+    switch (this.sensorState(slot)) {
+      case SS_READY: return SEG.O;
+      case SS_FAULT: return SEG.E;
+      case SS_RANGE: return SEG.R;
+      default: return SEG.MINUS;
+    }
+  };
+
   // Which status page is on screen now: 'link' | 'bat0' | 'bat1' | 'bat2' | 'ready'
   Sim.prototype._statusPage = function () {
     var pages = [], dur = [];
@@ -266,7 +317,7 @@
     pages.push('bat0'); dur.push(1500);
     if (c1) { pages.push('bat1'); dur.push(1500); }
     if (c2) { pages.push('bat2'); dur.push(1500); }
-    if (c1 && c2) { pages.push('ready'); dur.push(3000); }
+    pages.push('ready'); dur.push(3000);
     var total = 0, i;
     for (i = 0; i < dur.length; i++) total += dur[i];
     var t = Math.floor(this.now % total);
@@ -281,14 +332,36 @@
     switch (page) {
       case 'link':
         f[0] = FONT[1];
-        f[1] = this.connected(0) ? SEG.O : SEG.MINUS;
+        f[1] = this._stateGlyph(0);
         f[2] = FONT[2];
-        f[3] = this.connected(1) ? SEG.O : SEG.MINUS;
+        f[3] = this._stateGlyph(1);
         break;
       case 'bat0': this._renderBattery(f, 0, this.ownPct); break;
       case 'bat1': this._renderBattery(f, 1, this.sources[0].pct); break;
       case 'bat2': this._renderBattery(f, 2, this.sources[1].pct); break;
       default: this._renderReadyTime(f);
+    }
+  };
+
+  // Blanks the half that belongs to a checkpoint that is not ready: digits 1-2 = cp 1, digits 3-4 = cp 2
+  Sim.prototype._applyNotReadyBlink = function (f) {
+    if (!CFG.READY_INDICATOR) return;
+    if (Math.floor(this.now / CFG.READY_BLINK_MS) % 2 === 0) return;   // digits visible phase
+    if (this.sensorState(0) !== SS_READY) f[0] = f[1] = 0;
+    if (this.sensorState(1) !== SS_READY) f[2] = f[3] = 0;
+  };
+
+  // Log every change of a checkpoint's readiness (display firmware logReadiness())
+  Sim.prototype._logReadiness = function () {
+    for (var i = 0; i < 2; i++) {
+      var st = this.sensorState(i);
+      if (st === this._lastReadiness[i]) continue;
+      this._lastReadiness[i] = st;
+      var n = 'checkpoint ' + (i + 1) + ': ', idle = this.sources[i].idleMm;
+      if (st === SS_READY) this.log('display', n + 'ready (idle ' + idle + ' mm)');
+      else if (st === SS_RANGE) this.log('display', n + 'NOT READY, idle distance ' + idle + ' mm is outside ' + CFG.IDLE_MIN_MM + '-' + CFG.IDLE_MAX_MM + ' mm');
+      else if (st === SS_FAULT) this.log('display', n + 'NOT READY, distance sensor not available');
+      else this.log('display', n + 'NOT READY, offline');
     }
   };
 
@@ -338,6 +411,7 @@
     }
     if (this.state === ST_READY) {
       this._renderStatus(f);
+      this._applyNotReadyBlink(f);
       this.frame = f; return;
     }
     var elapsed = 0;
@@ -368,16 +442,19 @@
       this._updateOwnBattery();
     }
     this._updateLowFlags();
+    if (this.now >= this.bootEnd) this._logReadiness();    // loop() only runs after setup()
     this._render();
   };
 
   // ---------- radio + checkpoints ----------
-  Sim.prototype._deliver = function (cp, type, seq) {
+  Sim.prototype._deliver = function (cp, type, seq, dist) {
     if (this.now < this.bootEnd) return;                       // ESP-NOW not started yet
     if (Math.random() * 100 < this.lossPct) return;            // lost in the air
     this._handleEvent({
       mac: cp.mac, label: cp.name, type: type, seq: seq, t: this.now,
-      mv: cp.mv, pct: batteryPercentFromMv(cp.mv)
+      mv: cp.mv, pct: batteryPercentFromMv(cp.mv),
+      dist: type === PKT_STATUS ? (cp.sensorOk ? cp.idleMm : 0) : dist,
+      flags: cp.sensorOk ? 0 : FLAG_SENSOR_FAULT
     });
   };
 
@@ -387,6 +464,7 @@
     cp.on = on;
     cp.gen++;
     if (!on) return;
+    cp.sensorOk = cp.sensorWanted;     // setup() tries to start the sensor once
     var gen = cp.gen;
     function beat() {
       if (!cp.on || cp.gen !== gen) return;
@@ -396,16 +474,35 @@
     this.at(this.now + CFG.CHECKPOINT_BOOT_MS, beat);
   };
 
+  // Checkpoint model: the distance the sensor sees while nobody crosses (mm). Reported at the next heartbeat.
+  Sim.prototype.setIdleMm = function (i, mm) { this.cps[i].idleMm = mm; };
+
+  // Plug / unplug the distance sensor. The checkpoint firmware notices after SENSOR_FAULT_MS and
+  // finds a plugged-in sensor again at its next retry (SENSOR_RETRY_MS) plus its start-up (about 1 s).
+  Sim.prototype.setSensor = function (i, ok) {
+    var cp = this.cps[i], self = this;
+    if (cp.sensorWanted === ok) return;
+    cp.sensorWanted = ok;
+    var tok = ++cp.sensorTok;
+    this.log('cp' + cp.name, ok ? 'sensor plugged in' : 'sensor unplugged');
+    this.at(this.now + (ok ? CFG.SENSOR_RETRY_MS + CFG.CHECKPOINT_BOOT_MS : CFG.SENSOR_FAULT_MS), function () {
+      if (cp.sensorTok !== tok) return;
+      cp.sensorOk = ok;
+      if (cp.on) self.log('cp' + cp.name, ok ? 'Sensor OK' : 'Sensor lost');
+    });
+  };
+
   Sim.prototype.cross = function (i) {
     var cp = this.cps[i], self = this;
     if (!cp.on) return false;
+    if (!cp.sensorWanted || !cp.sensorOk) return false;     // no sensor, nothing is detected
     if (this.now - cp.lastTrig < CFG.REARM_MS) return false;
     cp.lastTrig = this.now;
     var seq = ++cp.seq;
-    var dist = 250 + Math.floor(Math.random() * 200);
-    this.log('cp' + cp.name, 'TRIGGER seq=' + seq + ' distance=' + dist + ' baseline=900');
+    var dist = Math.max(100, cp.idleMm - 500 - Math.floor(Math.random() * 200));
+    this.log('cp' + cp.name, 'TRIGGER seq=' + seq + ' distance=' + dist + ' baseline=' + cp.idleMm);
     for (var k = 0; k < CFG.SEND_REPEATS; k++) {
-      this.at(this.now + 3 * k, function () { self._deliver(cp, PKT_TRIGGER, seq); });
+      this.at(this.now + 3 * k, function () { self._deliver(cp, PKT_TRIGGER, seq, dist); });
     }
     return true;
   };
@@ -454,6 +551,7 @@
 
   return {
     Sim: Sim, CFG: CFG, FONT: FONT, SEG: SEG, HW_BIT: HW_BIT,
+    SS_OFFLINE: SS_OFFLINE, SS_FAULT: SS_FAULT, SS_RANGE: SS_RANGE, SS_READY: SS_READY,
     MODE_NAMES: MODE_NAMES, STATE_NAMES: STATE_NAMES,
     MODE_STOPWATCH: MODE_STOPWATCH, MODE_COUNTDOWN: MODE_COUNTDOWN, MODE_TEST: MODE_TEST,
     ST_READY: ST_READY, ST_RUNNING: ST_RUNNING, ST_STOPPED: ST_STOPPED,
