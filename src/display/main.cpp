@@ -1,0 +1,419 @@
+#include <Arduino.h>
+#include <WiFi.h>
+#include <esp_now.h>
+#include <esp_wifi.h>
+#include "protocol.h"
+#include "battery.h"
+
+// Race timer display: ESP32-C3 + large 4-digit 7-segment (74HC595 driver board), laid out M M : S S
+//
+// Two unlabeled checkpoints send ESP-NOW triggers. The FIRST checkpoint triggered starts the timer,
+// the OTHER checkpoint stops it (so you can swap them around freely).
+//
+// Button (GPIO BUTTON_PIN to GND):  short press = reset      long press (1.5 s) = next mode
+// Modes (shown briefly as "P1", "P2", "P3" after a long press):
+//   1 STOPWATCH : counts up, SS.hh below 100 s, then MM:SS
+//   2 COUNTDOWN : counts down from COUNTDOWN_SECONDS (MM:SS), blinks 00:00 at zero
+//   3 TEST      : all digits cycle 0-9 (checks the display)
+//
+// Before a race (state READY) the display cycles through status screens:
+//   "1o2o"  link:    checkpoint 1 and 2; o = connected, - = no signal for LINK_TIMEOUT_MS
+//   "b0:85" battery: b + device (0 = this display, 1 / 2 = checkpoints) + percent, "FU" = 100 %
+//   "00.00" ready:   only shown when BOTH checkpoints are connected (the timer start value)
+// Checkpoints are numbered 1 and 2 in the order they were first heard.
+//
+// Serial (115200): r = reset, m = next mode, a / b = simulate checkpoint A / B (test without hardware)
+
+#define NUM_DIGITS 4
+
+// ---------- Pins ----------
+#define PIN_DATA   4
+#define PIN_CLK    5
+#define PIN_LATCH  6
+#define BUTTON_PIN 3          // button between this pin and GND (internal pull-up used)
+
+// ---------- Display settings ----------
+#define SEG_ACTIVE_HIGH     true
+#define MSB_FIRST           true
+#define REVERSE_DIGITS      true   // digit 1 is leftmost
+#define ROTATED_DIGITS_MASK 0x04   // digit 3 (index 2) is mounted upside down
+
+// ---------- Timer settings ----------
+#define COUNTDOWN_SECONDS   300    // countdown mode start value (max 5999)
+#define MIN_RACE_MS         200    // ignore a "finish" trigger this soon after the start
+#define LONG_PRESS_MS       1500
+#define LINK_TIMEOUT_MS     3500   // checkpoint counts as disconnected after this long without a packet
+#define LOW_BATTERY_PCT     15     // battery page blinks below this
+
+// ---------- Battery of this display unit (see include/battery.h) ----------
+#define BATTERY_ADC_PIN        0      // ESP32-C3 ADC1 pin (GPIO 0-4)
+#define BATTERY_DIVIDER_RATIO  2.0f   // (R1 + R2) / R2, e.g. 100k + 100k
+
+// Logical segment bits used in the font: a=0 b=1 c=2 d=3 e=4 f=5 g=6 dp=7
+const uint8_t FONT[10] = {0x3F, 0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0x07, 0x7F, 0x6F};
+const uint8_t SEG_P = 0x73;
+const uint8_t SEG_DP = 0x80;
+const uint8_t SEG_B = 0x7C;      // lowercase b
+const uint8_t SEG_O = 0x5C;      // lowercase o
+const uint8_t SEG_F = 0x71;
+const uint8_t SEG_U = 0x3E;
+const uint8_t SEG_MINUS = 0x40;
+
+// Measured with the bit test: hardware bit 0..7 lights C, D, E, G, F, DP, A, B.
+// Hardware bit for each logical segment (a b c d e f g dp):
+const uint8_t HW_BIT[8] = {6, 7, 0, 1, 2, 4, 3, 5};
+
+uint8_t frame[NUM_DIGITS];  // logical segments, frame[0] = leftmost digit
+uint8_t shown[NUM_DIGITS];  // what is currently on the display
+
+// ======================= Display driver =======================
+uint8_t rotate180(uint8_t v) {  // a<->d, b<->e, c<->f; g and dp stay
+  return (v & 0xC0) | ((v & 0x07) << 3) | ((v >> 3) & 0x07);
+}
+
+uint8_t toHardware(int idx, uint8_t v) {
+  if (ROTATED_DIGITS_MASK & (1 << idx)) v = rotate180(v);
+  uint8_t out = 0;
+  for (uint8_t s = 0; s < 8; s++)
+    if (v & (1 << s)) out |= 1 << HW_BIT[s];
+  return out;
+}
+
+void shiftByte(uint8_t v) {
+  if (!SEG_ACTIVE_HIGH) v = ~v;
+  for (uint8_t i = 0; i < 8; i++) {
+    digitalWrite(PIN_DATA, MSB_FIRST ? (v & 0x80) : (v & 0x01));
+    digitalWrite(PIN_CLK, HIGH);
+    digitalWrite(PIN_CLK, LOW);
+    if (MSB_FIRST) v <<= 1; else v >>= 1;
+  }
+}
+
+void refresh() {
+  digitalWrite(PIN_LATCH, LOW);
+  for (int i = 0; i < NUM_DIGITS; i++) {
+    int idx = REVERSE_DIGITS ? i : (NUM_DIGITS - 1 - i);
+    shiftByte(toHardware(idx, frame[idx]));
+  }
+  digitalWrite(PIN_LATCH, HIGH);
+  digitalWrite(PIN_LATCH, LOW);
+  memcpy(shown, frame, NUM_DIGITS);
+}
+
+void clearFrame() { memset(frame, 0, NUM_DIGITS); }
+
+// ======================= ESP-NOW events =======================
+#define EV_SIZE 16
+struct Event { uint8_t mac[6]; uint8_t type; uint16_t seq; uint32_t t; uint16_t mv; uint8_t pct; };
+Event events[EV_SIZE];
+volatile uint8_t evHead = 0, evTail = 0;
+
+void pushEvent(const uint8_t *mac, uint8_t type, uint16_t seq, uint16_t mv, uint8_t pct) {
+  uint8_t next = (evHead + 1) % EV_SIZE;
+  if (next == evTail) return;  // full, drop
+  memcpy(events[evHead].mac, mac, 6);
+  events[evHead].type = type;
+  events[evHead].seq = seq;
+  events[evHead].t = millis();  // timestamp as early as possible
+  events[evHead].mv = mv;
+  events[evHead].pct = pct;
+  evHead = next;
+}
+
+void onRecv(const esp_now_recv_info_t *info, const uint8_t *data, int len) {
+  if (len != sizeof(CheckpointPacket)) return;
+  CheckpointPacket p;
+  memcpy(&p, data, sizeof(p));
+  if (p.magic != PACKET_MAGIC || (p.type != PKT_TRIGGER && p.type != PKT_STATUS)) return;
+  pushEvent(info->src_addr, p.type, p.seq, p.batteryMv, p.batteryPct);
+}
+
+// ======================= Timer state =======================
+enum Mode { MODE_STOPWATCH, MODE_COUNTDOWN, MODE_TEST, MODE_COUNT };
+enum State { ST_READY, ST_RUNNING, ST_STOPPED };
+
+Mode mode = MODE_STOPWATCH;
+State state = ST_READY;
+uint32_t startMs = 0, stopMs = 0;
+int startSlot = -1;
+bool timeUp = false;
+uint32_t bannerUntil = 0;
+
+// Every checkpoint heard so far. Slot 0 / 1 = "checkpoint 1" / "checkpoint 2" on the status screens.
+struct Source {
+  uint8_t mac[6];
+  uint16_t lastSeq;
+  bool used;
+  uint32_t lastSeen;   // millis() of the last packet of any type
+  uint16_t mv;
+  uint8_t pct;
+} sources[4];
+
+uint16_t ownMv = 0;      // this display's own battery
+uint8_t ownPct = 0;
+
+int sourceSlot(const uint8_t *mac) {
+  for (int i = 0; i < 4; i++)
+    if (sources[i].used && memcmp(sources[i].mac, mac, 6) == 0) return i;
+  for (int i = 0; i < 4; i++)
+    if (!sources[i].used) {
+      sources[i].used = true;
+      memcpy(sources[i].mac, mac, 6);
+      sources[i].lastSeq = 0xFFFF;
+      sources[i].lastSeen = 0;
+      Serial.printf("new checkpoint %d: %02X:%02X:%02X:%02X:%02X:%02X\n", i + 1,
+                    mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
+      return i;
+    }
+  return -1;
+}
+
+bool connected(int slot, uint32_t now) {
+  return sources[slot].used && now - sources[slot].lastSeen < LINK_TIMEOUT_MS;
+}
+
+void updateOwnBattery() {
+  ownMv = readBatteryMv(BATTERY_ADC_PIN, BATTERY_DIVIDER_RATIO);
+  ownPct = batteryPercentFromMv(ownMv);
+}
+
+void resetTimer() {
+  state = ST_READY;
+  timeUp = false;
+  startSlot = -1;
+  for (int i = 0; i < 4; i++) sources[i].lastSeq = 0xFFFF;
+  Serial.println("reset -> ready");
+}
+
+void nextMode() {
+  mode = (Mode)((mode + 1) % MODE_COUNT);
+  resetTimer();
+  bannerUntil = millis() + 1200;
+  Serial.printf("mode %d\n", mode + 1);
+}
+
+void handleEvent(const Event &e) {
+  int s = sourceSlot(e.mac);
+  if (s < 0) return;
+
+  // Any packet proves the checkpoint is alive and carries its battery level.
+  sources[s].lastSeen = e.t;
+  sources[s].mv = e.mv;
+  sources[s].pct = e.pct;
+  if (e.type != PKT_TRIGGER) return;
+
+  if (sources[s].lastSeq == e.seq) return;  // repeat of an already handled trigger
+  sources[s].lastSeq = e.seq;
+
+  if (mode == MODE_TEST) return;
+  if (state == ST_READY) {
+    startSlot = s;
+    startMs = e.t;
+    state = ST_RUNNING;
+    Serial.printf("START by checkpoint %02X:%02X\n", e.mac[4], e.mac[5]);
+  } else if (state == ST_RUNNING && s != startSlot && e.t - startMs > MIN_RACE_MS) {
+    stopMs = e.t;
+    state = ST_STOPPED;
+    Serial.printf("FINISH by checkpoint %02X:%02X  time = %lu ms\n", e.mac[4], e.mac[5], (unsigned long)(stopMs - startMs));
+  }
+}
+
+// ======================= Rendering =======================
+// ms < 100 s -> SS.hh,  otherwise MM:SS.  roundUp: for countdowns (show 05:00 for the first second).
+void renderMs(uint32_t ms, bool roundUp) {
+  if (ms < 100000UL) {
+    uint32_t s = ms / 1000, hh = (ms % 1000) / 10;
+    frame[0] = FONT[s / 10];
+    frame[1] = FONT[s % 10] | SEG_DP;
+    frame[2] = FONT[hh / 10];
+    frame[3] = FONT[hh % 10];
+  } else {
+    uint32_t total = roundUp ? (ms + 999) / 1000 : ms / 1000;
+    if (total > 5999) total = 5999;
+    uint32_t m = total / 60, s = total % 60;
+    frame[0] = FONT[m / 10];
+    frame[1] = FONT[m % 10] | SEG_DP;  // dp of digit 2 + dp of digit 3 = colon
+    frame[2] = FONT[s / 10] | SEG_DP;
+    frame[3] = FONT[s % 10];
+  }
+}
+
+// Start value shown when ready.
+void renderReadyTime() {
+  if (mode == MODE_COUNTDOWN) renderMs(COUNTDOWN_SECONDS * 1000UL, true);
+  else renderMs(0, false);
+}
+
+// "1o2o": checkpoint 1 and 2 link status
+void renderLink(uint32_t now) {
+  frame[0] = FONT[1];
+  frame[1] = connected(0, now) ? SEG_O : SEG_MINUS;
+  frame[2] = FONT[2];
+  frame[3] = connected(1, now) ? SEG_O : SEG_MINUS;
+}
+
+// "b1:85": battery of device `id` (0 = this display, 1 / 2 = checkpoints). 100 % shows "FU" (full).
+void renderBattery(int id, uint8_t pct, uint32_t now) {
+  if (pct < LOW_BATTERY_PCT && (now / 400) % 2 == 1) return;  // blink when low
+  frame[0] = SEG_B;
+  frame[1] = FONT[id] | SEG_DP;  // dp of digit 2 + dp of digit 3 = colon
+  if (pct >= 100) {
+    frame[2] = SEG_F | SEG_DP;
+    frame[3] = SEG_U;
+  } else {
+    frame[2] = FONT[pct / 10] | SEG_DP;
+    frame[3] = FONT[pct % 10];
+  }
+}
+
+// Shown while READY: link status, each battery, then the start time (only if both checkpoints are up).
+void renderStatus(uint32_t now) {
+  enum { PG_LINK, PG_BAT_OWN, PG_BAT_CP1, PG_BAT_CP2, PG_READY };
+  uint8_t pages[5];
+  uint16_t dur[5];
+  int n = 0;
+  auto add = [&](uint8_t pg, uint16_t ms) { pages[n] = pg; dur[n] = ms; n++; };
+
+  bool c1 = connected(0, now), c2 = connected(1, now);
+  add(PG_LINK, 2000);
+  add(PG_BAT_OWN, 1500);
+  if (c1) add(PG_BAT_CP1, 1500);
+  if (c2) add(PG_BAT_CP2, 1500);
+  if (c1 && c2) add(PG_READY, 3000);
+
+  uint32_t total = 0;
+  for (int i = 0; i < n; i++) total += dur[i];
+  uint32_t t = now % total;
+  int i = 0;
+  while (t >= dur[i]) { t -= dur[i]; i++; }
+
+  switch (pages[i]) {
+    case PG_LINK:    renderLink(now); break;
+    case PG_BAT_OWN: renderBattery(0, ownPct, now); break;
+    case PG_BAT_CP1: renderBattery(1, sources[0].pct, now); break;
+    case PG_BAT_CP2: renderBattery(2, sources[1].pct, now); break;
+    default:         renderReadyTime(); break;
+  }
+}
+
+void render(uint32_t now) {
+  clearFrame();
+
+  if (now < bannerUntil) {  // "P1" / "P2" / "P3" after a mode change
+    frame[2] = SEG_P;
+    frame[3] = FONT[mode + 1];
+    return;
+  }
+
+  if (mode == MODE_TEST) {
+    uint8_t n = (now / 1000) % 10;
+    for (int d = 0; d < NUM_DIGITS; d++) frame[d] = FONT[n];
+    return;
+  }
+
+  if (state == ST_READY) {
+    renderStatus(now);
+    return;
+  }
+
+  uint32_t elapsed = 0;
+  if (state == ST_RUNNING) elapsed = now - startMs;
+  else if (state == ST_STOPPED) elapsed = stopMs - startMs;
+
+  if (mode == MODE_STOPWATCH) {
+    renderMs(elapsed, false);
+  } else {  // countdown
+    const uint32_t total = COUNTDOWN_SECONDS * 1000UL;
+    if (state == ST_RUNNING && elapsed >= total) {  // time is up
+      stopMs = startMs + total;
+      state = ST_STOPPED;
+      timeUp = true;
+      elapsed = total;
+    }
+    uint32_t remaining = elapsed >= total ? 0 : total - elapsed;
+    if (timeUp && (now / 500) % 2 == 1) return;  // blink 00.00
+    renderMs(remaining, true);
+  }
+}
+
+// ======================= Button =======================
+void handleButton(uint32_t now) {
+  static bool down = false, longFired = false;
+  static uint32_t downAt = 0, lastChange = 0;
+  bool pressed = digitalRead(BUTTON_PIN) == LOW;
+
+  if (pressed != down && now - lastChange > 30) {  // debounce
+    lastChange = now;
+    down = pressed;
+    if (down) {
+      downAt = now;
+      longFired = false;
+    } else if (!longFired) {
+      resetTimer();  // short press
+    }
+  }
+  if (down && !longFired && now - downAt >= LONG_PRESS_MS) {
+    longFired = true;
+    nextMode();
+  }
+}
+
+void handleSerial() {
+  while (Serial.available()) {
+    char c = Serial.read();
+    static uint16_t fakeSeq = 0;
+    if (c == 'r') resetTimer();
+    else if (c == 'm') nextMode();
+    else if (c == 'a' || c == 'b') {
+      uint8_t mac[6] = {0, 0, 0, 0, 0, (uint8_t)(c == 'a' ? 0xA : 0xB)};
+      pushEvent(mac, PKT_TRIGGER, ++fakeSeq, 3900, 63);
+    }
+  }
+}
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(PIN_DATA, OUTPUT);
+  pinMode(PIN_CLK, OUTPUT);
+  pinMode(PIN_LATCH, OUTPUT);
+  pinMode(BUTTON_PIN, INPUT_PULLUP);
+  updateOwnBattery();
+
+  // Lamp test: everything on for 1.5 s
+  memset(frame, 0xFF, NUM_DIGITS);
+  refresh();
+  delay(1500);
+
+  WiFi.mode(WIFI_STA);
+  esp_wifi_set_channel(ESPNOW_CHANNEL, WIFI_SECOND_CHAN_NONE);
+  if (esp_now_init() == ESP_OK) {
+    esp_now_register_recv_cb(onRecv);
+    Serial.println("ESP-NOW ready");
+  } else {
+    Serial.println("ESP-NOW init failed");
+  }
+  Serial.print("Display MAC: ");
+  Serial.println(WiFi.macAddress());
+  resetTimer();
+}
+
+void loop() {
+  uint32_t now = millis();
+  handleButton(now);
+  handleSerial();
+
+  while (evTail != evHead) {
+    Event e = events[evTail];
+    evTail = (evTail + 1) % EV_SIZE;
+    handleEvent(e);
+  }
+
+  static uint32_t lastBatteryMs = 0;
+  if (now - lastBatteryMs >= 2000) {
+    lastBatteryMs = now;
+    updateOwnBattery();
+  }
+
+  render(now);
+  if (memcmp(frame, shown, NUM_DIGITS) != 0) refresh();
+}
