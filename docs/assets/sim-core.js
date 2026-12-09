@@ -20,6 +20,9 @@
     LONG_PRESS_MS: 1500,
     LINK_TIMEOUT_MS: 3500,
     LOW_BATTERY_PCT: 15,
+    LOW_BATTERY_CLEAR_PCT: 18,
+    LOW_BATTERY_DOTS: true,
+    DOT_BLINK_MS: 400,
     REVERSE_DIGITS: true,
     ROTATED_DIGITS_MASK: 0x04,
     STATUS_INTERVAL_MS: 1000,   // protocol.h
@@ -120,6 +123,8 @@
       this.sources.push({ used: false, mac: null, label: '', lastSeq: 0xFFFF, lastSeen: 0, mv: 0, pct: 0 });
     }
     this.ownPct = 0;
+    this.lowOwn = false;
+    this.lowCp = [false, false];
     this._updateOwnBattery();
     this.lastBattery = this.now;
     this.btn = { down: false, longFired: false, downAt: 0, lastChange: -1e9 };
@@ -287,7 +292,35 @@
     }
   };
 
+  // ---------- low-battery dots ----------
+  // dot 1 = checkpoint 1, dot 2 = checkpoint 2, dot 4 = this display. Dot 3 is never used.
+  function lowFlag(flag, valid, pct) {
+    if (!valid) return false;
+    if (pct < CFG.LOW_BATTERY_PCT) return true;
+    if (pct >= CFG.LOW_BATTERY_CLEAR_PCT) return false;
+    return flag;
+  }
+
+  Sim.prototype._updateLowFlags = function () {
+    this.lowOwn = lowFlag(this.lowOwn, true, this.ownPct);
+    for (var i = 0; i < 2; i++) this.lowCp[i] = lowFlag(this.lowCp[i], this.connected(i), this.sources[i].pct);
+  };
+
+  Sim.prototype._applyLowDots = function () {
+    if (!CFG.LOW_BATTERY_DOTS) return;
+    var on = Math.floor(this.now / CFG.DOT_BLINK_MS) % 2 === 0, f = this.frame;
+    function setDot(d, v) { if (v) f[d] |= SEG.DP; else f[d] &= ~SEG.DP; }
+    if (this.lowCp[0]) setDot(0, on);
+    if (this.lowCp[1]) setDot(1, on);
+    if (this.lowOwn) setDot(3, on);
+  };
+
   Sim.prototype._render = function () {
+    this._renderBody();
+    if (this.page !== 'lamp') this._applyLowDots();   // the lamp test is drawn by setup(), not render()
+  };
+
+  Sim.prototype._renderBody = function () {
     var now = this.now, f = [0, 0, 0, 0], d;
     this.page = '';
     if (now < this.bootEnd) { this.frame = [0xFF, 0xFF, 0xFF, 0xFF]; this.page = 'lamp'; return; }
@@ -334,6 +367,7 @@
       this.lastBattery = this.now;
       this._updateOwnBattery();
     }
+    this._updateLowFlags();
     this._render();
   };
 

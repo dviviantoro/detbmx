@@ -125,7 +125,7 @@
       <tr><td>Digit 3 mounted upside down; 0 to 9 glyph shapes</td><td><span class="tag untested">built from the measurements, not yet confirmed on the display</span></td></tr>
       <tr><td>Button, modes, stopwatch, countdown, status screens</td><td><span class="tag untested">compiles, not yet run on hardware</span></td></tr>
       <tr><td>Checkpoints, ESP-NOW link, battery monitors</td><td><span class="tag untested">compiles, not yet run on hardware</span></td></tr>
-      <tr><td>In-browser simulator on this page</td><td><span class="tag tested">50 automated checks against the firmware logic</span></td></tr>
+      <tr><td>In-browser simulator on this page</td><td><span class="tag tested">77 automated checks against the firmware logic</span></td></tr>
     </tbody>
   </table></div>
   <p>Treat the untested parts as a first draft to verify as you build. The checklists in each step tell you what to look for.</p>
@@ -431,6 +431,26 @@ const uint8_t HW_BIT[8] = {   6, 7, 0, 1, 2, 4, 3, 5 };</code></pre>
     <li><strong>No battery attached means about 0 %.</strong> Until the divider is wired, expect the battery pages to read 0 %.</li>
   </ul>
 
+  <h3 id="low-dots">Low-battery dots</h3>
+  <p>When a battery runs low, its device's <strong>decimal point</strong> blinks on the big display. This works on every screen, including while the timer runs and on the frozen result.</p>
+  <div class="tbl reveal"><table>
+    <thead><tr><th>Dot</th><th>Where</th><th>Blinks when</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>Lower right of the first digit</td><td>Checkpoint 1 is low</td></tr>
+      <tr><td>2</td><td>Lower right of the second digit</td><td>Checkpoint 2 is low</td></tr>
+      <tr><td>3</td><td>Top left of the third digit</td><td>Never used for this</td></tr>
+      <tr><td>4</td><td>Lower right of the last digit</td><td>This display unit is low</td></tr>
+    </tbody>
+  </table></div>
+  <ul>
+    <li><strong>Low means below 15 %.</strong> The dot stops again at 18 %, so it does not flicker while the voltage hovers near the limit.</li>
+    <li><strong>"Checkpoint 1" and "2" follow the order the display first heard them</strong>, not a start or finish role. To learn which physical checkpoint is "1", compare the display's serial line <code>new checkpoint 1: &lt;MAC&gt;</code> with the <code>MAC:</code> line each checkpoint prints at boot.</li>
+    <li><strong>A checkpoint that is not connected shows no dot,</strong> because there is no fresh reading. Its <code>-</code> on the link screen tells you it is gone.</li>
+  </ul>
+  <div class="callout warn reveal"><span class="k">Dot 2 does double duty</span>
+    <p>The second dot is also the lower half of the colon, and the decimal point in <code>SS.hh</code>. While checkpoint 2 is low, that dot blinks with the time on screen, so the colon appears to flicker. That is the indicator working, not a fault.</p></div>
+  <p>A display unit with no battery divider yet reads an unreliable value, usually low, so its last dot may blink. Set <code>LOW_BATTERY_DOTS</code> to <code>false</code> in <code>src/display/main.cpp</code> while you work without a battery.</p>
+
   <h3>Calibrating</h3>
   <p>The checkpoint prints its reading each second, and the display shows the percentage. Measure the cell with a multimeter and compare:</p>
 <pre class="code"><code>status battery=3987 mV (78%)      <span class="c"># what the checkpoint thinks</span>
@@ -442,6 +462,7 @@ const uint8_t HW_BIT[8] = {   6, 7, 0, 1, 2, 4, 3, 5 };</code></pre>
     <label class="chk"><input type="checkbox" data-key="b-volt"><span>Voltage at the ADC pin is about half the cell voltage<small>Measure with the divider connected, before powering the ESP32 from it.</small></span></label>
     <label class="chk"><input type="checkbox" data-key="b-cal"><span>The printed millivolts match the multimeter within about 50 mV</span></label>
     <label class="chk"><input type="checkbox" data-key="b-page"><span>Each battery page on the display looks plausible<small><code>b0</code> is the display unit, <code>b1</code> and <code>b2</code> the checkpoints.</small></span></label>
+    <label class="chk"><input type="checkbox" data-key="b-dot"><span>A battery below 15 % makes the right dot blink<small>First dot for checkpoint 1, second for checkpoint 2, last dot for the display unit. Try it with a bench supply or by running a cell down.</small></span></label>
   </div>
 </section>
 
@@ -698,7 +719,7 @@ status battery=4012 mV (81%)</code></pre>
     <li>Power <strong>checkpoint two</strong>. It changes to <code>1o2o</code>, and the ready time (<code>00.00</code>) joins the cycle.</li>
   </ol>
   <div class="callout note reveal"><span class="k">Which is "1" and which is "2"?</span>
-    <p>Checkpoint numbers on the display are only a label for <em>the order the display first heard them</em>. They have nothing to do with start and finish. If you reboot the display, the numbering can swap.</p></div>
+    <p>Checkpoint numbers on the display are only a label for <em>the order the display first heard them</em>. They have nothing to do with start and finish. If you reboot the display, the numbering can swap. The same numbers decide which dot blinks for a low battery: dot 1 is checkpoint 1, dot 2 is checkpoint 2.</p></div>
   <div class="callout warn reveal"><span class="k">Things that break the link</span>
     <p>All three devices must use the same Wi-Fi channel (<code>ESPNOW_CHANNEL</code> in <code>include/protocol.h</code>, default 1). The link also needs a clear radio path. A checkpoint counts as disconnected after 3.5 s of silence. Packets are not encrypted: any ESP-NOW device on channel 1 with the right packet layout could trigger the display.</p></div>
 
@@ -713,7 +734,7 @@ status battery=4012 mV (81%)</code></pre>
 <!-- ================= 09 simulate ================= -->
 <section class="step" id="simulate" data-nav>
   <div class="step-head reveal"><div class="num">09</div><div><h2>Simulate</h2><p>Try the whole system before you wire anything</p></div></div>
-  <div class="tags"><span class="tag tested">logic checked by 50 automated tests</span></div>
+  <div class="tags"><span class="tag tested">logic checked by 77 automated tests</span></div>
 
   <p>This is the real display firmware's state machine, ported to JavaScript and driven by a virtual clock. It shows the same screens, applies the same rules, and sends the same bytes to the shift registers as the board would.</p>
 
@@ -764,7 +785,7 @@ status battery=4012 mV (81%)</code></pre>
   <ul>
     <li><strong>Watch the status cycle.</strong> With both checkpoints on, it cycles link, display battery, checkpoint batteries and the ready time. Switch B off: after 3.5 s its <code>o</code> becomes <code>-</code> and the ready time disappears.</li>
     <li><strong>Start a race</strong> by crossing A, then cross A again: nothing happens, because the start gate cannot stop its own race. Cross B and it stops.</li>
-    <li><strong>Drag a battery below 15 %</strong> and wait for its page. It blinks.</li>
+    <li><strong>Drag a battery below 15 %.</strong> Its page blinks, and so does its dot: the first dot for checkpoint 1 (A, if it was switched on first), the second for checkpoint 2, the last dot for the display unit. Drag it back above 18 % to stop it. Watch the second dot while a race runs: it is also the colon.</li>
     <li><strong>Raise packet loss to 60 %.</strong> Heartbeats go missing and links flap, but a trigger still usually gets through, because it is sent three times.</li>
     <li><strong>Change the mode</strong> with <em>Hold 1.5 s</em>. Mode P2 is a 5 minute countdown. Set the speed to ×20 to see it finish and blink.</li>
     <li><strong>Reboot the display</strong> after switching the checkpoints on in the other order. The numbering <code>1</code> and <code>2</code> follows the order they are heard.</li>
@@ -853,7 +874,10 @@ status battery=4012 mV (81%)</code></pre>
       <tr><td><code>MIN_RACE_MS</code></td><td>display</td><td>200</td><td>Ignore a finish this soon after the start</td></tr>
       <tr><td><code>LONG_PRESS_MS</code></td><td>display</td><td>1500</td><td>Hold time for changing mode</td></tr>
       <tr><td><code>LINK_TIMEOUT_MS</code></td><td>display</td><td>3500</td><td>Checkpoint disconnected after this long without a packet</td></tr>
-      <tr><td><code>LOW_BATTERY_PCT</code></td><td>display</td><td>15</td><td>Battery page blinks below this</td></tr>
+      <tr><td><code>LOW_BATTERY_PCT</code></td><td>display</td><td>15</td><td>Battery page and the device's dot blink below this</td></tr>
+      <tr><td><code>LOW_BATTERY_CLEAR_PCT</code></td><td>display</td><td>18</td><td>The dot stops blinking again at or above this</td></tr>
+      <tr><td><code>LOW_BATTERY_DOTS</code></td><td>display</td><td>true</td><td><code>false</code> switches the dot indicators off</td></tr>
+      <tr><td><code>DOT_BLINK_MS</code></td><td>display</td><td>400</td><td>Time the dot stays on, and then off</td></tr>
       <tr><td><code>BATTERY_ADC_PIN</code></td><td>display / checkpoint</td><td>0 / 34</td><td>Divider input</td></tr>
       <tr><td><code>BATTERY_DIVIDER_RATIO</code></td><td>both</td><td>2.0</td><td>(R1 + R2) / R2</td></tr>
       <tr><td><code>SDA_PIN / SCL_PIN</code></td><td>checkpoint</td><td>21 / 22</td><td>I²C to the sensor</td></tr>
@@ -887,6 +911,7 @@ status battery=4012 mV (81%)</code></pre>
       <tr><td><code>00.00</code></td><td>The ready time, only while <em>both</em> checkpoints are connected</td><td>3 s</td></tr>
     </tbody>
   </table></div>
+  <p>Low batteries are also shown on the decimal points of every screen. See <a href="#low-dots">Low-battery dots</a>.</p>
 </section>
 
 <footer>

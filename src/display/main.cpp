@@ -22,6 +22,11 @@
 //   "00.00" ready:   only shown when BOTH checkpoints are connected (the timer start value)
 // Checkpoints are numbered 1 and 2 in the order they were first heard.
 //
+// Low battery (below LOW_BATTERY_PCT) is also shown on the decimal points, on every screen:
+//   dot 1 (first digit)  blinks = checkpoint 1 low      dot 4 (last digit) blinks = this display low
+//   dot 2 (second digit) blinks = checkpoint 2 low      dot 3 is not used for this
+// Dot 2 is also the lower half of the colon / the decimal point, so a low checkpoint 2 makes those blink.
+//
 // Serial (115200): r = reset, m = next mode, a / b = simulate checkpoint A / B (test without hardware)
 
 #define NUM_DIGITS 4
@@ -43,7 +48,10 @@
 #define MIN_RACE_MS         200    // ignore a "finish" trigger this soon after the start
 #define LONG_PRESS_MS       1500
 #define LINK_TIMEOUT_MS     3500   // checkpoint counts as disconnected after this long without a packet
-#define LOW_BATTERY_PCT     15     // battery page blinks below this
+#define LOW_BATTERY_PCT     15     // below this the battery page and the device's dot blink
+#define LOW_BATTERY_CLEAR_PCT 18   // the dot only stops again at or above this (no flicker near the limit)
+#define LOW_BATTERY_DOTS    true   // false switches the dot indicators off
+#define DOT_BLINK_MS        400    // dot is on for this long, then off for this long
 
 // ---------- Battery of this display unit (see include/battery.h) ----------
 #define BATTERY_ADC_PIN        0      // ESP32-C3 ADC1 pin (GPIO 0-4)
@@ -296,7 +304,7 @@ void renderStatus(uint32_t now) {
   }
 }
 
-void render(uint32_t now) {
+void renderBody(uint32_t now) {
   clearFrame();
 
   if (now < bannerUntil) {  // "P1" / "P2" / "P3" after a mode change
@@ -334,6 +342,42 @@ void render(uint32_t now) {
     if (timeUp && (now / 500) % 2 == 1) return;  // blink 00.00
     renderMs(remaining, true);
   }
+}
+
+// ======================= Low-battery dots =======================
+bool lowOwn = false;          // this display
+bool lowCp[2] = {false, false};  // checkpoint 1 and 2
+
+// Set when the charge drops below LOW_BATTERY_PCT, cleared at LOW_BATTERY_CLEAR_PCT.
+// A checkpoint that is not connected has no fresh reading, so it shows no dot.
+void updateLowFlag(bool &flag, bool valid, uint8_t pct) {
+  if (!valid) flag = false;
+  else if (pct < LOW_BATTERY_PCT) flag = true;
+  else if (pct >= LOW_BATTERY_CLEAR_PCT) flag = false;
+}
+
+void updateLowBatteryFlags(uint32_t now) {
+  updateLowFlag(lowOwn, true, ownPct);
+  for (int i = 0; i < 2; i++) updateLowFlag(lowCp[i], connected(i, now), sources[i].pct);
+}
+
+void setDot(int digit, bool on) {
+  if (on) frame[digit] |= SEG_DP;
+  else frame[digit] &= ~SEG_DP;
+}
+
+// Drawn over whatever screen is showing: dot 1 = checkpoint 1, dot 2 = checkpoint 2, dot 4 = this display.
+void applyLowBatteryDots(uint32_t now) {
+  if (!LOW_BATTERY_DOTS) return;
+  bool on = (now / DOT_BLINK_MS) % 2 == 0;
+  if (lowCp[0]) setDot(0, on);
+  if (lowCp[1]) setDot(1, on);
+  if (lowOwn)   setDot(3, on);
+}
+
+void render(uint32_t now) {
+  renderBody(now);
+  applyLowBatteryDots(now);
 }
 
 // ======================= Button =======================
@@ -414,6 +458,7 @@ void loop() {
     updateOwnBattery();
   }
 
+  updateLowBatteryFlags(now);
   render(now);
   if (memcmp(frame, shown, NUM_DIGITS) != 0) refresh();
 }

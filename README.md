@@ -98,6 +98,23 @@ While the timer is ready (not started), the display cycles through status screen
 
 So if you never see the ready time, one of the checkpoints is not connected. A battery page blinks when its charge is below 15 %. The cycle stops as soon as the race starts. Status screens are not shown in test mode.
 
+### Low-battery dots
+
+A low battery is also shown on the **decimal points**, on every screen (status screens, running, and the frozen result):
+
+| Dot | Digit | Blinks when |
+|---|---|---|
+| 1 | first digit | checkpoint 1 is low |
+| 2 | second digit | checkpoint 2 is low |
+| 3 | third digit | never used |
+| 4 | last digit | this display unit is low |
+
+- "Low" means below `LOW_BATTERY_PCT` (15 %). The dot stops again at `LOW_BATTERY_CLEAR_PCT` (18 %), so it does not flicker around the limit.
+- "Checkpoint 1" and "2" are the numbers from the link screen: the order the display first heard them, not a start or finish role. To see which physical checkpoint is which, compare the display's serial line `new checkpoint 1: <MAC>` with the `MAC:` line each checkpoint prints at boot.
+- A checkpoint that is not connected has no fresh reading, so it shows no dot. Its `-` on the link screen tells you it is gone.
+- **Side effect:** dot 2 is also the lower half of the colon and the decimal point of `SS.hh`. While checkpoint 2 is low, that dot blinks with the time shown.
+- A display unit with no battery divider connected reads an unreliable value, usually low, so its last dot may blink. Set `LOW_BATTERY_DOTS` to `false` while developing without a battery.
+
 ### Modes
 
 After a long press the display shows `P1`, `P2` or `P3` for about a second.
@@ -231,7 +248,10 @@ The port on macOS looks like `/dev/cu.usbmodemXXXX`. Do not use `/dev/cu.Bluetoo
 | `TIMING_BUDGET_US` | checkpoint | 20000 | Sensor measurement time (lower is faster but noisier) |
 | `REARM_MS` | checkpoint | 500 | Minimum time between triggers |
 | `LINK_TIMEOUT_MS` | display | 3500 | Checkpoint is "disconnected" after this long without a packet |
-| `LOW_BATTERY_PCT` | display | 15 | Battery page blinks below this |
+| `LOW_BATTERY_PCT` | display | 15 | Battery page and the device's dot blink below this |
+| `LOW_BATTERY_CLEAR_PCT` | display | 18 | The dot stops blinking again at or above this |
+| `LOW_BATTERY_DOTS` | display | true | `false` switches the dot indicators off |
+| `DOT_BLINK_MS` | display | 400 | Time the dot stays on, and then off |
 | `BATTERY_ADC_PIN` | display | 0 | ADC pin for the divider |
 | `BATTERY_ADC_PIN` | checkpoint | 34 | ADC pin for the divider (ADC1 only) |
 | `BATTERY_DIVIDER_RATIO` | both | 2.0 | (R1 + R2) / R2 |
