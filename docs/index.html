@@ -686,6 +686,7 @@
             <button type="button" class="btn primary" id="gsim-pedal0" data-t="g_pedal1"></button>
             <button type="button" class="btn primary" id="gsim-pedal1" data-t="g_pedal2"></button>
             <button type="button" class="btn ghost" id="gsim-reset" data-t="g_reset"></button>
+            <button type="button" class="btn ghost" id="gsim-check" data-t="g_showBat"></button>
             <button type="button" class="btn ghost" id="gsim-sound" aria-pressed="false"></button>
           </div>
           <h4 data-t="tryTitle"></h4>
@@ -695,6 +696,7 @@
             <li data-t="g_try3"></li>
             <li data-t="g_try4"></li>
             <li data-t="g_try5"></li>
+            <li data-t="g_try6"></li>
           </ul>
         </aside>
       </div>
@@ -710,6 +712,8 @@
             <label class="pwr"><input class="sw" type="checkbox" checked data-role="files"><span data-t="g_files"></span></label>
             <div class="line"><label><span data-t="batt"></span> <b data-role="voltslabel"></b></label>
               <input type="range" data-role="volts" min="0" max="13" step="0.1" value="12.3" data-t-aria="batt"></div>
+            <div class="line"><label><span data-t="g_lightBatt"></span> <b data-role="lvoltslabel"></b></label>
+              <input type="range" data-role="lvolts" min="0" max="13" step="0.1" value="12.2" data-t-aria="g_lightBatt"></div>
             <div class="line"><label><span data-t="g_pairing"></span>
               <select data-role="pair"><option value="own" data-t="g_pOwn"></option><option value="other" data-t="g_pOther"></option><option value="none" data-t="g_pNone"></option><option value="wrong" data-t="g_pWrong"></option></select></label></div>
           </fieldset>
@@ -720,6 +724,8 @@
             <label class="pwr"><input class="sw" type="checkbox" checked data-role="files"><span data-t="g_files"></span></label>
             <div class="line"><label><span data-t="batt"></span> <b data-role="voltslabel"></b></label>
               <input type="range" data-role="volts" min="0" max="13" step="0.1" value="12.0" data-t-aria="batt"></div>
+            <div class="line"><label><span data-t="g_lightBatt"></span> <b data-role="lvoltslabel"></b></label>
+              <input type="range" data-role="lvolts" min="0" max="13" step="0.1" value="11.9" data-t-aria="g_lightBatt"></div>
             <div class="line"><label><span data-t="g_pairing"></span>
               <select data-role="pair"><option value="own" data-t="g_pOwn"></option><option value="other" data-t="g_pOther"></option><option value="none" data-t="g_pNone"></option><option value="wrong" data-t="g_pWrong"></option></select></label></div>
           </fieldset>
@@ -1201,6 +1207,32 @@
         <div class="tip"><p data-t="g_vol3"></p></div>
       </div>
 
+      <h3 class="mid" data-t="g_blTitle"></h3>
+      <div class="two blbox">
+        <div>
+          <p data-t="g_blIntro"></p>
+          <h4 data-t="g_blWhenTitle"></h4>
+          <ul class="blwhen">
+            <li data-t="g_blW1"></li>
+            <li data-t="g_blW2"></li>
+            <li data-t="g_blW3"></li>
+            <li data-t="g_blW4"></li>
+          </ul>
+        </div>
+        <div>
+          <h4 data-t="g_blRead"></h4>
+          <ul class="blread">
+            <li><svg class="gauge" viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="22" fill="none" stroke="#1d212a" stroke-width="9"/><circle cx="28.0" cy="6.0" r="3.1" fill="#2ee59d" class="on"/><circle cx="39.0" cy="8.9" r="3.1" fill="#2ee59d" class="on"/><circle cx="47.1" cy="17.0" r="3.1" fill="#2ee59d" class="on"/><circle cx="50.0" cy="28.0" r="3.1" fill="#2ee59d" class="on"/><circle cx="47.1" cy="39.0" r="3.1" fill="#2ee59d" class="on"/><circle cx="39.0" cy="47.1" r="3.1" fill="#2ee59d" class="on"/><circle cx="28.0" cy="50.0" r="3.1" fill="#2ee59d" class="on"/><circle cx="17.0" cy="47.1" r="3.1" fill="#2ee59d" class="on"/><circle cx="8.9" cy="39.0" r="3.1" fill="#2ee59d" class="on"/><circle cx="6.0" cy="28.0" r="3.1" fill="#2ee59d" class="on"/><circle cx="8.9" cy="17.0" r="3.1" fill="#2ee59d" class="on"/><circle cx="17.0" cy="8.9" r="3.1" fill="#2ee59d" class="on"/></svg><span data-t="g_blFull"></span></li>
+            <li><svg class="gauge" viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="22" fill="none" stroke="#1d212a" stroke-width="9"/><circle cx="28.0" cy="6.0" r="3.1" fill="#2ee59d" class="on"/><circle cx="39.0" cy="8.9" r="3.1" fill="#2ee59d" class="on"/><circle cx="47.1" cy="17.0" r="3.1" fill="#2ee59d" class="on"/><circle cx="50.0" cy="28.0" r="3.1" fill="#2ee59d" class="on"/><circle cx="47.1" cy="39.0" r="3.1" fill="#2ee59d" class="on"/><circle cx="39.0" cy="47.1" r="3.1" fill="#2ee59d" class="on"/><circle cx="28.0" cy="50.0" r="3.1" fill="#2ee59d" class="on"/><circle cx="17.0" cy="47.1" r="3.1" fill="#2ee59d" class="on"/><circle cx="8.9" cy="39.0" r="3.1" fill="#2ee59d" class="on"/><circle cx="6.0" cy="28.0" r="3.1" fill="#343944"/><circle cx="8.9" cy="17.0" r="3.1" fill="#343944"/><circle cx="17.0" cy="8.9" r="3.1" fill="#343944"/></svg><span data-t="g_blGood"></span></li>
+            <li><svg class="gauge" viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="22" fill="none" stroke="#1d212a" stroke-width="9"/><circle cx="28.0" cy="6.0" r="3.1" fill="#ffc414" class="on"/><circle cx="39.0" cy="8.9" r="3.1" fill="#ffc414" class="on"/><circle cx="47.1" cy="17.0" r="3.1" fill="#ffc414" class="on"/><circle cx="50.0" cy="28.0" r="3.1" fill="#ffc414" class="on"/><circle cx="47.1" cy="39.0" r="3.1" fill="#ffc414" class="on"/><circle cx="39.0" cy="47.1" r="3.1" fill="#343944"/><circle cx="28.0" cy="50.0" r="3.1" fill="#343944"/><circle cx="17.0" cy="47.1" r="3.1" fill="#343944"/><circle cx="8.9" cy="39.0" r="3.1" fill="#343944"/><circle cx="6.0" cy="28.0" r="3.1" fill="#343944"/><circle cx="8.9" cy="17.0" r="3.1" fill="#343944"/><circle cx="17.0" cy="8.9" r="3.1" fill="#343944"/></svg><span data-t="g_blMed"></span></li>
+            <li><svg class="gauge" viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="22" fill="none" stroke="#1d212a" stroke-width="9"/><circle cx="28.0" cy="6.0" r="3.1" fill="#ff3b30" class="on"/><circle cx="39.0" cy="8.9" r="3.1" fill="#ff3b30" class="on"/><circle cx="47.1" cy="17.0" r="3.1" fill="#343944"/><circle cx="50.0" cy="28.0" r="3.1" fill="#343944"/><circle cx="47.1" cy="39.0" r="3.1" fill="#343944"/><circle cx="39.0" cy="47.1" r="3.1" fill="#343944"/><circle cx="28.0" cy="50.0" r="3.1" fill="#343944"/><circle cx="17.0" cy="47.1" r="3.1" fill="#343944"/><circle cx="8.9" cy="39.0" r="3.1" fill="#343944"/><circle cx="6.0" cy="28.0" r="3.1" fill="#343944"/><circle cx="8.9" cy="17.0" r="3.1" fill="#343944"/><circle cx="17.0" cy="8.9" r="3.1" fill="#343944"/></svg><span data-t="g_blLow"></span></li>
+            <li><svg class="gauge blink" viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="22" fill="none" stroke="#1d212a" stroke-width="9"/><circle cx="28.0" cy="6.0" r="3.1" fill="#ff3b30" class="on"/><circle cx="39.0" cy="8.9" r="3.1" fill="#343944"/><circle cx="47.1" cy="17.0" r="3.1" fill="#343944"/><circle cx="50.0" cy="28.0" r="3.1" fill="#343944"/><circle cx="47.1" cy="39.0" r="3.1" fill="#343944"/><circle cx="39.0" cy="47.1" r="3.1" fill="#343944"/><circle cx="28.0" cy="50.0" r="3.1" fill="#343944"/><circle cx="17.0" cy="47.1" r="3.1" fill="#343944"/><circle cx="8.9" cy="39.0" r="3.1" fill="#343944"/><circle cx="6.0" cy="28.0" r="3.1" fill="#343944"/><circle cx="8.9" cy="17.0" r="3.1" fill="#343944"/><circle cx="17.0" cy="8.9" r="3.1" fill="#343944"/></svg><span data-t="g_blCrit"></span></li>
+            <li><svg class="gauge" viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="22" fill="none" stroke="#1d212a" stroke-width="9"/><circle cx="28.0" cy="6.0" r="3.1" fill="#b57bff" class="on"/><circle cx="39.0" cy="8.9" r="3.1" fill="#b57bff" class="on"/><circle cx="47.1" cy="17.0" r="3.1" fill="#b57bff" class="on"/><circle cx="50.0" cy="28.0" r="3.1" fill="#343944"/><circle cx="47.1" cy="39.0" r="3.1" fill="#343944"/><circle cx="39.0" cy="47.1" r="3.1" fill="#343944"/><circle cx="28.0" cy="50.0" r="3.1" fill="#343944"/><circle cx="17.0" cy="47.1" r="3.1" fill="#343944"/><circle cx="8.9" cy="39.0" r="3.1" fill="#343944"/><circle cx="6.0" cy="28.0" r="3.1" fill="#343944"/><circle cx="8.9" cy="17.0" r="3.1" fill="#343944"/><circle cx="17.0" cy="8.9" r="3.1" fill="#343944"/></svg><span data-t="g_blNone"></span></li>
+          </ul>
+        </div>
+      </div>
+      <p class="small" data-t="g_blNote"></p>
+
       <div class="care">
         <h3 data-t="g_batTitle"></h3>
         <ul>
@@ -1247,6 +1279,8 @@
         <tr><td data-t="g_hp10"></td><td data-t="g_hs10"></td></tr>
         <tr><td data-t="g_hp11"></td><td data-t="g_hs11"></td></tr>
         <tr><td data-t="g_hp12"></td><td data-t="g_hs12"></td></tr>
+        <tr><td data-t="g_hp13"></td><td data-t="g_hs13"></td></tr>
+        <tr><td data-t="g_hp14"></td><td data-t="g_hs14"></td></tr>
       </table>
     </details>
   </div>

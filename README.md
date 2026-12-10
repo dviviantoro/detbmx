@@ -26,7 +26,7 @@ Two products that work on their own and fit together on a BMX start hill:
 |---|---|
 | `src/gate_controller/`, `src/light_indicator/` | Gate firmware: controller and light indicator |
 | `src/display/`, `src/checkpoint/`, `src/bittest/` | Timer set firmware: display unit, checkpoint and a segment-bit wiring check |
-| `lib/gate_protocol/`, `lib/device_status/`, `lib/wav_file/` | Gate code shared by the controller and the host tests: messages, who starts the run, battery levels, LEDs, pairing |
+| `lib/gate_protocol/`, `lib/device_status/`, `lib/wav_file/` | Gate code shared by the controller, the light indicator and the host tests: messages, who starts the run, battery levels, the battery gauges, LEDs, pairing |
 | `include/` | Timer set protocol and battery code |
 | `data/` | Voice clips of the gate controller (flashed to its LittleFS) |
 | `docs/` | The website: `index.html`, `assets/` (simulators, installer, translations), `firmware/` (ready-made images), `audio/`, `img/` |
@@ -101,6 +101,30 @@ flowchart LR
 
 At power-up the three lights show red, then green, then blue. The battery limits suit a 3S lithium-ion pack (12.6 V full); change `BAT_*` in [src/gate_controller/config.h](src/gate_controller/config.h) for another type. The light indicator runs its own test at power-up: ring 1 red, ring 2 yellow, ring 3 yellow, ring 4 green, then all off.
 
+### The batteries on the light indicators
+
+The two bottom rings of every light indicator are battery gauges, so you can read both batteries from the light:
+
+- **Ring 4 (the bottom one)** is the battery of its **gate controller**. The controller already sends its light a link check every second; that message now carries the battery (`bmx_light,0,<decivolts>,<level>,`).
+- **Ring 3** is the battery of **the light indicator itself**, measured through the ESP8266's ADC.
+- Rings 1 and 2 stay dark. The more of the 12 LEDs are lit, the fuller the battery: one LED at 10.2 V, all twelve at 12.6 V. Green, yellow and red use the same limits as the controller's first status light (11.4 V and 10.8 V).
+
+The gauges show:
+
+| When | What |
+|---|---|
+| For 5 s after the light is switched on (after its ring test) | both gauges |
+| After you hold **both volume buttons** of a controller for 1 s (the volume does not change) | both gauges of its light, for 5 s |
+| By itself, battery low | a short red flash every 2 s on that ring |
+| By itself, battery nearly empty | that ring blinks red |
+| During a start | nothing: the start sequence always wins |
+
+If a battery cannot be read, its ring shows **3 purple LEDs** during a check (and nothing otherwise). The light drops the controller's ring when it has not heard the controller for 3.5 s, so an old reading never lingers.
+
+The ESP-01 has no battery input by itself. To read its own battery, solder a wire from a **150 kΩ + 10 kΩ divider** (100 nF across the 10 kΩ) to the **TOUT** pad of the ESP8266 chip (the ADC input, 0 to 1 V; the divider gives 0.79 V at 12.6 V). Without it the light shows "no reading" for itself and everything else keeps working; set `BAT_SENSE` to 0 in [src/light_indicator/config.h](src/light_indicator/config.h) if you never build it. After building it, compare the `[BATTERY]` line in the light's serial log with a multimeter once and adjust `BAT_CALIBRATION`.
+
+The code for this lives in [lib/gate_protocol/light_view.h](lib/gate_protocol/light_view.h), shared by the light's firmware, the host tests and the website's simulator (which are checked against each other by `node tools/gate-test.js`).
+
 ### Wiring
 
 Signals marked (LS) go through the 4-channel logic level converter (the board is 3.3 V, the LEDs and the RS-485 module are 5 V). The website has the wiring diagrams, a tick list per build stage and a check to measure after each one.
@@ -128,6 +152,7 @@ Signals marked (LS) go through the 4-channel logic level converter (the board is
 | EN, RST, GPIO0 | each 10 kΩ to 3.3 V. GPIO0 to GND (jumper) = flash mode |
 | 3.3 V | regulator (500 mA or more) from the 5 V supply |
 | Rings | 4 × 12 LED WS2818 in a chain, red, yellow, yellow, green, 1000 µF across the 5 V close to ring 1 |
+| TOUT (the ADC pad of the ESP8266 chip) | battery voltage through a divider (150 kΩ + 10 kΩ, 100 nF across the 10 kΩ), a soldered wire. Optional: see [the batteries on the light indicators](#the-batteries-on-the-light-indicators) |
 
 The data line of the converter's fast channel is marginal for WS2818 LEDs. The 2.2 kΩ pull-up helps; if the rings still flicker or show wrong colours, a 74AHCT125 buffer on 5 V is the usual fix. Neither has been tried on this hardware.
 
@@ -179,7 +204,10 @@ Set in [src/gate_controller/config.h](src/gate_controller/config.h), [src/light_
 | `STATUS_LED_ORDER`, `LED_ORDER` | `NEO_GRB` | Change to `NEO_RGB` if red and green look swapped |
 | `STATUS_LED_BRIGHTNESS`, `LED_BRIGHTNESS` | 40, 100 | 0 to 255 |
 | `BAT_DIVIDER_RATIO`, `BAT_CALIBRATION` | 6.0, 1.0 | Divider and a correction from a multimeter reading |
-| `BAT_GOOD_V`, `BAT_MEDIUM_V`, `BAT_LOW_V` | 11.4, 10.8, 10.2 | Battery light thresholds (3S lithium-ion) |
+| `BAT_GOOD_V`, `BAT_MEDIUM_V`, `BAT_LOW_V` | 11.4, 10.8, 10.2 | Battery light thresholds (3S lithium-ion), in both config files |
+| `BATTERY_CHECK_HOLD_MS` | 1000 | Both volume buttons held this long: the light shows the batteries |
+| `BAT_EMPTY_MV`, `BAT_FULL_MV` | 10200, 12600 | Light indicator: the voltages for one LED and for all twelve |
+| `BAT_SENSE`, `BAT_DIVIDER_RATIO`, `BAT_CALIBRATION` | 1, 16.0, 1.0 | Light indicator: is the divider on TOUT built, its ratio, and a multimeter correction |
 | `LIGHT_STEP_MS`, `LIGHT_HOLD_MS` | 100, 5000 | Time between rings, and how long all rings stay on |
 | `ESPNOW_CHANNEL`, `RS485_BAUD` | 1, 115200 | Radio channel and cable speed |
 

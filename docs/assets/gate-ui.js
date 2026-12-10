@@ -108,7 +108,8 @@
   [0, 1].forEach(function (i) {
     var root = document.querySelector('[data-g="' + i + '"]');
     var q = function (r) { return root.querySelector('[data-role=' + r + ']'); };
-    var c = { power: q('power'), volts: q('volts'), voltsLabel: q('voltslabel'), files: q('files'), pair: q('pair'), lpower: q('lpower') };
+    var c = { power: q('power'), volts: q('volts'), voltsLabel: q('voltslabel'), lvolts: q('lvolts'), lvoltsLabel: q('lvoltslabel'),
+              files: q('files'), pair: q('pair'), lpower: q('lpower') };
     box[i] = c;
     c.showVolts = function () {
       var v = +c.volts.value;
@@ -117,6 +118,13 @@
     };
     c.volts.addEventListener('input', c.showVolts);
     c.showVolts();
+    c.showLVolts = function () {                                     // 0 V = no battery wire on the light (it cannot measure)
+      var v = +c.lvolts.value;
+      c.lvoltsLabel.textContent = v < 0.05 ? t('g_noWire') : num(v, 1) + ' V';
+      sim.setLightBattery(i, v);
+    };
+    c.lvolts.addEventListener('input', c.showLVolts);
+    c.showLVolts();
     c.power.addEventListener('change', function () { if (scene) scene.setGatePower(i, c.power.checked, true); else sim.setGatePower(i, c.power.checked); });
     c.lpower.addEventListener('change', function () { if (scene) scene.setLightPower(i, c.lpower.checked, true); else sim.setLightPower(i, c.lpower.checked); });
     c.files.addEventListener('change', function () {
@@ -137,6 +145,12 @@
   $('gsim-noise').addEventListener('input', function (e) { sim.setBusLoss(+e.target.value); $('gsim-noise-l').textContent = e.target.value + ' %'; });
   $('gsim-radio').addEventListener('input', function (e) { sim.setRadioLoss(+e.target.value); $('gsim-radio-l').textContent = e.target.value + ' %'; });
   $('gsim-speed').addEventListener('change', function (e) { speed = +e.target.value; });
+  // "show the batteries": hold both volume buttons on every controller that is on, like a finger would
+  $('gsim-check').addEventListener('click', function () {
+    var any = false;
+    sim.gates.forEach(function (g) { if (g.on) { any = true; g.holdBothVolume(CFG.CHECK_HOLD_MS + 300); } });
+    flash(t(any ? 'g_sayShowBat' : 'g_saySkipBat'));
+  });
 
   // the 3D model tells us when the user clicked something in the scene
   function onSceneEvent(e) {
@@ -181,6 +195,7 @@
     box.forEach(function (c, i) {
       var g = sim.gates[i], fixAudio = !g.audioFiles;
       c.volts.value = i ? 12.0 : 12.3; c.showVolts();
+      c.lvolts.value = i ? 11.9 : 12.2; c.showLVolts();
       c.power.checked = true; c.lpower.checked = true; c.files.checked = true; c.pair.value = 'own';
       g.setAudioFiles(true);
       g.setPairing(i);

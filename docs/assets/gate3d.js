@@ -40,6 +40,7 @@
     var RING_Y = [1.78, 1.46, 1.14, 0.82];         // red on top, green at the bottom, like a traffic light
     var COLORS = { off: 0x17191f, red: 0xff3b30, green: 0x2ee59d, blue: 0x3ea6ff, yellow: 0xffc414, purple: 0xb06aff, white: 0xffffff };
     var RING_HEX = [0xff3b30, 0xffc414, 0xffc414, 0x2ee59d];
+    var TINT_HEX = { green: 0x2ee59d, yellow: 0xffc414, red: 0xff3b30, purple: 0xb57bff };   // the battery gauges
 
     // ---------------------------------------------------------------- renderer, camera, light
     var renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, powerPreference: 'high-performance' });
@@ -391,7 +392,7 @@
         g.add(cyl(new V3(0.15, y, 0), new V3(0.27, y, 0), 0.014, darkgrey, 6));
         var bulbs = [];
         for (var b = 0; b < 12; b++) {
-          var a = b / 12 * Math.PI * 2;
+          var a = Math.PI / 2 - b / 12 * Math.PI * 2;      // the first LED is at the top, then clockwise
           var bm = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 6), new THREE.MeshBasicMaterial({ color: 0x3a3d45, toneMapped: false }));
           bm.position.set(Math.cos(a) * 0.12, y + Math.sin(a) * 0.12, -0.03);
           g.add(bm);
@@ -978,9 +979,16 @@
         w.lamp.material.color.setHex(l.on ? 0x2ee59d : 0x2a2a2a);
         w.rings.forEach(function (r, k) {
           var on = l.on && l.rings[k];
+          var gg = !on && l.on && l.gauge ? l.gauge[k] : null;          // a battery gauge: some of the 12 LEDs, in a colour
+          var gt = gg && gg.leds > 0 ? TINT_HEX[gg.tint] : 0;
           r.m.color.setHex(on ? RING_HEX[k] : 0x2a2d35);
-          r.bulbs.forEach(function (b) { b.material.color.setHex(on ? 0xffffff : 0x3a3d45); });
-          r.glow.material.opacity = lerp(r.glow.material.opacity, on ? 0.85 : 0, ease(0.4, dtMs));
+          r.glow.material.color.setHex(gt || RING_HEX[k]);
+          r.bulbs.forEach(function (b, n) {
+            var lit = on || (gt && n < gg.leds);
+            b.material.color.setHex(on ? 0xffffff : lit ? gt : 0x3a3d45);
+            b.scale.setScalar(lit && !on ? 2 : 1);
+          });
+          r.glow.material.opacity = lerp(r.glow.material.opacity, on ? 0.85 : gt ? 0.4 * gg.leds / 12 + 0.12 : 0, ease(0.4, dtMs));
         });
       });
       // the RS-485 cable
