@@ -66,8 +66,15 @@
     try { if (mac) localStorage.setItem(KEY_MAC + n, mac); else localStorage.removeItem(KEY_MAC + n); } catch (e) {}
   }
 
+  // the ticks of the step cards belong to one gate: they follow the pick. n is the gate the action was started for.
+  function step(letter, on, n) {
+    if (!App.Steps || (n && n !== gate)) return;
+    App.Steps.mark('gate', letter, on);
+  }
+
   function pick(n) {
     gate = n === 2 ? 2 : 1;
+    if (App.Steps) App.Steps.scope('gate', 'gate' + gate);
     try { localStorage.setItem(KEY_PICK, String(gate)); } catch (e) {}
     pDone = false; pMsg = { key: '', vars: null, kind: '' };
     aMsg = macs[gate] ? { key: 'g_aSaved', vars: { n: gate, mac: macs[gate] }, kind: 'good' } : { key: '', vars: null, kind: '' };
@@ -104,7 +111,7 @@
       setA('g_aReading', '');
       return c.H.readLightMac(c.transport, { timeoutMs: 30000 });
     }).then(function (mac) {
-      if (mac) { saveMac(n, mac); setA('g_aGot', 'good', { mac: mac, n: n }); } else setA('g_aNone', 'bad');
+      if (mac) { saveMac(n, mac); setA('g_aGot', 'good', { mac: mac, n: n }); step('B', true, n); } else setA('g_aNone', 'bad');
     }).catch(function (e) {
       if (isCancel(e)) setA('g_aCancel', '');
       else if (link) setA('g_aNone', 'bad');
@@ -129,7 +136,7 @@
         onProgress: function (what) { if (what === 'waiting-for-light') setP('g_pWaitLight', ''); else setP('g_pSending', ''); }
       });
     }).then(function (r) {
-      if (r.status === 'connected') { pDone = true; setP('g_pConnected', 'good', { mac: mac }); }
+      if (r.status === 'connected') { pDone = true; setP('g_pConnected', 'good', { mac: mac }); step('D', true, n); }
       else if (r.status === 'saved') { pDone = true; setP('g_pSavedOnly', 'warn', { mac: mac }); }
       else if (r.status === 'rejected') setP('g_pRejected', 'bad');
       else setP('g_pNoAnswer', 'bad');
@@ -157,12 +164,15 @@
     if (mac && digits.length === 12) {
       saveMac(gate, mac); pDone = false; pMsg = { key: '', vars: null, kind: '' };
       setA('g_aSaved', 'good', { n: gate, mac: mac });
+      step('B', true, gate);
       render();
     } else if (digits.length >= 12) {
       saveMac(gate, null);
+      step('B', false, gate);
       setA('g_aBad', 'bad'); render();
     } else if (macs[gate]) {                  // started changing a saved address
       saveMac(gate, null); pDone = false;
+      step('B', false, gate);
       aMsg = { key: '', vars: null, kind: '' };
       render();
     } else {
@@ -178,6 +188,7 @@
   });
   try { gate = localStorage.getItem(KEY_PICK) === '2' ? 2 : 1; } catch (e) {}
   if (macs[gate]) aMsg = { key: 'g_aSaved', vars: { n: gate, mac: macs[gate] }, kind: 'good' };
+  if (App.Steps) App.Steps.scope('gate', 'gate' + gate);
   App.onLang(render);
   render();
 

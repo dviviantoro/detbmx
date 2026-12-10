@@ -10,9 +10,11 @@
   var KEY = 'detbmx-timer';
 
   var show = $('addr-show'), input = $('addr-input'), msgEl = $('addr-msg'), readBtn = $('addr-read');
-  var stageCp = $('stage-cp'), cpBtn = $('cp-btn'), cpAfter = $('cp-after'), cpInstall = $('cp-install');
+  var cpBtn = $('cp-btn'), cpAfter = $('cp-after'), cpInstall = $('cp-install');
   if (!show || !cpInstall) return;
   cpAfter.removeAttribute('data-t');        // this line is written here, in the right language
+
+  function step(letter, on) { if (App.Steps) App.Steps.mark('timer', letter, on); }
 
   var mac = null, manifestReady = false, urls = [], buildToken = 0;
   var msg = { key: '', vars: null, kind: '' };
@@ -29,7 +31,6 @@
     show.setAttribute('data-empty', mac ? '' : '1');
     if (mac && document.activeElement !== input) input.value = txt;
     var ready = !!mac && manifestReady;
-    stageCp.classList.toggle('locked', !ready);
     cpBtn.disabled = !ready;
     cpAfter.textContent = mac ? t('s3Ready', { mac: Peer.formatMac(mac) }) : t('s3Locked');
     cpAfter.className = 'after' + (ready ? ' ok' : '');
@@ -103,7 +104,7 @@
     }).then(function () {
       return port.close().catch(function () {});
     }).then(function () {
-      if (found) { setMsg('aGot', 'good', { mac: Peer.formatMac(found) }); return setMac(found); }
+      if (found) { setMsg('aGot', 'good', { mac: Peer.formatMac(found) }); step('B', true); return setMac(found); }
       setMsg('aNone', 'bad');
     }).catch(function (e) {
       if (port && !port.readable) { /* closed already */ }
@@ -122,11 +123,14 @@
     var bytes = Peer.parseMac(v);
     if (bytes) {
       setMsg('aSaved', 'good', { mac: Peer.formatMac(bytes) });
+      step('B', true);
       setMac(bytes);
     } else if (digits.length >= 12) {
       setMsg('aBad', 'bad');
+      step('B', false);
       mac = null; manifestReady = false; buildToken++; render();
     } else if (mac) {                       // started changing a saved address
+      step('B', false);
       mac = null; manifestReady = false; buildToken++;
       setMsg('', '');
       render();

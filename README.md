@@ -133,13 +133,14 @@ The data line of the converter's fast channel is marginal for WS2818 LEDs. The 2
 
 ### Build and flash the gates
 
-**Easiest:** the website, *Gate controller*, then *Load programs*. Choose gate 1 or 2, then:
+**Easiest:** the website, *Gate controller*, then *Load programs*. Choose gate 1 or 2. Each part is a card with a tick box: a card stays locked until the cards before it are ticked, and it ticks itself when its program has loaded, the address has been read or the pairing worked (the *Timer set* page works the same way). The ticks are kept in the browser, one set per gate.
 
 | Part | What | How |
 |---|---|---|
 | A | Light indicator | ESP-01 on a USB-to-serial adapter, GPIO0 to GND, press Install (one image at offset 0, flash mode DOUT) |
 | B | Its address | The page reads the line `[BOOT] light indicator, MAC …` that the light prints at power-up, or you type the address. Stored in the browser, one per gate |
-| C | Gate controller | Installs the program and the voice clips (bootloader at 0x0, partitions at 0x8000, boot_app0 at 0xE000, firmware at 0x10000, LittleFS at 0x290000), then the **Pair** button |
+| C | Gate controller | Installs the program and the voice clips (bootloader at 0x0, partitions at 0x8000, boot_app0 at 0xE000, firmware at 0x10000, LittleFS at 0x290000) |
+| D | Pairing | The **Pair** button sends the light's address to the controller |
 
 Do it twice, once for each gate: the programs are identical, only the address differs. **Never connect USB-C while the board's 5 V pin is fed from the stepdown**, and keep the magnet unplugged until the last step.
 

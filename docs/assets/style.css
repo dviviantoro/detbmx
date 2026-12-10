@@ -295,7 +295,27 @@ ul.wires input { width: 22px; height: 22px; accent-color: var(--ok); flex: none;
 .flow { list-style: none; margin: 8px 0 22px; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 26px; }
 .stage { position: relative; display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line); border-radius: 8px 30px 8px 30px; padding: 24px 24px 22px; transition: opacity .2s, border-color .2s; }
 .stage:not(:last-child)::after { content: ''; position: absolute; top: 46px; right: -22px; width: 18px; height: 26px; background: var(--plate); clip-path: polygon(0 0, 100% 50%, 0 100%, 30% 50%); z-index: 2; }
-.stage.locked { opacity: .6; border-style: dashed; }
+.stage.locked { opacity: .5; border-style: dashed; filter: saturate(.55); pointer-events: none; user-select: none; }
+.stage.current { border-color: var(--plate); box-shadow: 0 0 0 1px var(--plate), 0 18px 44px rgba(255,214,10,.07); }
+.stage.done { border-color: rgba(46,229,157,.55); }
+.stage.done .s-head .plate { background-color: var(--ok); background-image: none; box-shadow: inset 0 0 0 3px #04140d, inset 0 0 0 5px var(--ok); }
+.stage .locknote { display: none; align-items: center; gap: 9px; margin: -4px 0 12px; color: var(--plate); font-weight: 800; font-size: 14px; }
+.stage.locked .locknote { display: flex; }
+.stage .locknote::before { content: ''; width: 15px; height: 17px; flex: none; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 15 17'%3E%3Crect x='1' y='7' width='13' height='9.5' rx='2' fill='%23ffd60a'/%3E%3Cpath d='M3.8 7V5a3.7 3.7 0 017.4 0v2' fill='none' stroke='%23ffd60a' stroke-width='2'/%3E%3C/svg%3E") center / contain no-repeat; }
+.stepbar { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; margin: 4px 0 -8px; }
+.steps-count { margin: 0; font-weight: 800; font-size: 15px; color: var(--mute); }
+.linkbtn { background: none; border: 0; padding: 6px 2px; color: var(--mute); font-family: inherit; font-weight: 700; font-size: 14px; line-height: 1; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.linkbtn:hover { color: #fff; }
+.stage .stepgap { flex: 1 0 18px; }
+.stepdone { position: relative; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 10px; background: #0f1218; border: 1px solid var(--line); cursor: pointer; font-weight: 800; font-size: 15px; }
+.stepdone input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.stepdone .cb { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 7px; border: 3px solid var(--line2); background: #0b0d11; flex: none; transition: background .15s, border-color .15s; }
+.stepdone input:focus-visible + .cb { outline: 3px solid var(--plate); outline-offset: 2px; }
+.stepdone input:checked + .cb { background: var(--ok); border-color: var(--ok); }
+.stepdone input:checked + .cb::after { content: ''; width: 12px; height: 6px; border-left: 3px solid #04140d; border-bottom: 3px solid #04140d; transform: rotate(-45deg) translate(1px, -1px); }
+.stage.done .stepdone { background: rgba(46,229,157,.08); border-color: rgba(46,229,157,.45); color: var(--ok); }
+.stepdone .sn { margin-left: auto; font-weight: 700; font-size: 13px; color: var(--mute); }
+.stepdone .sn:empty { display: none; }
 .s-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
 .s-head svg.icon { width: 46px; height: 46px; opacity: .8; }
 .stage h3 { font: 900 italic 26px/1.05 var(--f-head); font-stretch: 116%; text-transform: uppercase; }
@@ -429,7 +449,7 @@ figure.paper figcaption { padding: 8px 6px 2px; font-size: 13px; line-height: 1.
 .flow.four .stage::after { display: none; }
 .stage .row { display: flex; gap: 10px; margin: 0 0 4px; }
 .stage .row .btn { flex: 1; }
-.pairbox { margin-top: 18px; padding-top: 16px; border-top: 2px dashed var(--line2); }
+.pairbox { margin-top: 14px; }
 .pairbox .msg { margin-top: 12px; }
 .pairbox .small.warn { color: #ffb09f; }
 
