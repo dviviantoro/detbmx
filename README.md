@@ -24,7 +24,7 @@ Two products that work on their own and fit together on a BMX start hill:
 
 | Path | What is in it |
 |---|---|
-| `src/gate_controller/`, `src/light_indicator/`, `src/gate_controller_test/` | Gate firmware: controller, light indicator and the speaker bench test |
+| `src/gate_controller/`, `src/light_indicator/` | Gate firmware: controller and light indicator |
 | `src/display/`, `src/checkpoint/`, `src/bittest/` | Timer set firmware: display unit, checkpoint and a segment-bit wiring check |
 | `lib/gate_protocol/`, `lib/device_status/`, `lib/wav_file/` | Gate code shared by the controller and the host tests: messages, who starts the run, battery levels, LEDs, pairing |
 | `include/` | Timer set protocol and battery code |
@@ -48,7 +48,7 @@ node tools/sim-test.js                     # the in-browser display simulator: 1
 node tools/peer-test.js                    # address image, partition table and install manifest against protocol.h
 
 # Firmware images for the website (commit docs/firmware/ afterwards)
-./tools/build-gate-firmware.sh             # light indicator, gate controller, speaker test
+./tools/build-gate-firmware.sh             # light indicator and gate controller
 ./tools/build-firmware.sh                  # display unit and checkpoint
 ```
 
@@ -139,8 +139,7 @@ The data line of the converter's fast channel is marginal for WS2818 LEDs. The 2
 |---|---|---|
 | A | Light indicator | ESP-01 on a USB-to-serial adapter, GPIO0 to GND, press Install (one image at offset 0, flash mode DOUT) |
 | B | Its address | The page reads the line `[BOOT] light indicator, MAC …` that the light prints at power-up, or you type the address. Stored in the browser, one per gate |
-| C | Speaker test (optional) | The controller on USB-C; plays every clip at every volume; leaves the magnet released |
-| D | Gate controller | Installs the program and the voice clips (bootloader at 0x0, partitions at 0x8000, boot_app0 at 0xE000, firmware at 0x10000, LittleFS at 0x290000), then the **Pair** button |
+| C | Gate controller | Installs the program and the voice clips (bootloader at 0x0, partitions at 0x8000, boot_app0 at 0xE000, firmware at 0x10000, LittleFS at 0x290000), then the **Pair** button |
 
 Do it twice, once for each gate: the programs are identical, only the address differs. **Never connect USB-C while the board's 5 V pin is fed from the stepdown**, and keep the magnet unplugged until the last step.
 
@@ -150,7 +149,6 @@ Do it twice, once for each gate: the programs are identical, only the address di
 pio run -e light_indicator -t upload                 # each light indicator (ESP-01)
 pio run -e gate_controller -t uploadfs               # voice clips, once per controller
 pio run -e gate_controller -t upload                 # each controller
-pio run -e gate_controller_test -t upload            # optional speaker test (replaces the controller program)
 pio device monitor -b 115200 --port <port>
 ```
 

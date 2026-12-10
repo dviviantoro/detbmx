@@ -253,7 +253,7 @@
     g_hp10: ["The two gates drop at different times", "Kedua gerbang jatuh pada waktu berbeda"],
     g_hs10: ["With the RS-485 cable missing, each pedal starts only its own gate. If both pedals were pressed in the very same millisecond the gates can end up seconds apart: a known limit.", "Tanpa kabel RS-485, tiap pedal hanya memulai gerbangnya sendiri. Kalau kedua pedal ditekan pada milidetik yang persis sama, gerbang bisa berselisih beberapa detik: batas yang diketahui."],
     g_hp11: ["No sound, or crackling", "Tidak ada suara, atau berderak"],
-    g_hs11: ["Check the volume, the amplifier's power and ground, and the three data wires (GPIO5, GPIO6, GPIO10). Run the speaker test. Crackling or restarts at high volume mean the 5 V supply is too weak.", "Periksa volume, daya dan ground penguat, dan tiga kabel data (GPIO5, GPIO6, GPIO10). Jalankan uji speaker. Berderak atau restart pada volume tinggi berarti catu 5 V terlalu lemah."],
+    g_hs11: ["Check the volume, the amplifier's power and ground, and the three data wires (GPIO5, GPIO6, GPIO10). Crackling or restarts at high volume mean the 5 V supply is too weak.", "Periksa volume, daya dan ground penguat, dan tiga kabel data (GPIO5, GPIO6, GPIO10). Berderak atau restart pada volume tinggi berarti catu 5 V terlalu lemah."],
     g_hp12: ["The controller restarts when the magnet switches", "Pengendali restart saat magnet berpindah"],
     g_hs12: ["The 5 V rail dips. Use a stronger stepdown, shorter and thicker power wires, and the flyback diode across the coil.", "Jalur 5 V turun. Pakai stepdown yang lebih kuat, kabel daya yang lebih pendek dan tebal, dan dioda flyback di kumparan."]
   };

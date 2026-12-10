@@ -912,7 +912,7 @@
       </div>
       <p class="small gp-hint" data-t="g_pickHint"></p>
 
-      <ol class="flow four">
+      <ol class="flow">
         <li class="stage" id="gstage-light">
           <div class="s-head"><span class="plate">A</span><svg class="icon"><use href="#i-light"/></svg></div>
           <h3 data-t="g_s1Title"></h3>
@@ -945,25 +945,8 @@
           <p class="small" data-t="g_s2Help"></p>
         </li>
 
-        <li class="stage" id="gstage-test">
-          <div class="s-head"><span class="plate">C</span><svg class="icon"><use href="#i-speaker"/></svg></div>
-          <h3 data-t="g_s3Title"></h3>
-          <p data-t="g_s3Text"></p>
-          <ol class="todo small">
-            <li data-t="g_s3a"></li>
-            <li data-t="g_s3b"></li>
-            <li data-t="g_s3c"></li>
-          </ol>
-          <esp-web-install-button id="test-install" manifest="firmware/gate-controller-test.json">
-            <button slot="activate" type="button" class="btn ghost wide" data-t="g_installTest"></button>
-            <span slot="unsupported" class="msg bad" data-t="unsupported"></span>
-            <span slot="not-allowed" class="msg bad" data-t="needHttps"></span>
-          </esp-web-install-button>
-          <p class="after" data-t="g_s3After"></p>
-        </li>
-
         <li class="stage" id="gstage-ctrl">
-          <div class="s-head"><span class="plate">D</span><svg class="icon"><use href="#i-gate"/></svg></div>
+          <div class="s-head"><span class="plate">C</span><svg class="icon"><use href="#i-gate"/></svg></div>
           <h3 data-t="g_s4Title"></h3>
           <p data-t="g_s4Text"></p>
           <ol class="todo small">
