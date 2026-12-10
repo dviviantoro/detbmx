@@ -551,3 +551,82 @@ figure.paper figcaption { padding: 8px 6px 2px; font-size: 13px; line-height: 1.
 .blwhen { margin: 6px 0 0; padding-left: 22px; }
 .blwhen li { margin: 5px 0; }
 .blbox h4 { margin: 10px 0 4px; }
+
+/* ============ the gate build page: animated parts ============ */
+.meet { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin: 14px 0 26px; }
+.an { margin: 0; display: flex; flex-direction: column; gap: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px 20px 8px 20px; padding: 10px 10px 14px; }
+.an svg { display: block; width: 100%; height: auto; }
+.an figcaption b { display: block; font: 800 14px var(--f-head); color: var(--plate); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 3px; }
+.an figcaption span { display: block; font-size: 14px; line-height: 1.45; color: var(--mute); }
+.an .anbg { fill: #0f1218; stroke: #262b36; stroke-width: 1.5; }
+.an .antxt { font: 800 12px var(--f-head); fill: #f2efe6; }
+.an .antxt.sm { font-size: 10px; fill: #a9b2c0; }
+.an .wire { fill: none; stroke: #59627a; stroke-width: 3; stroke-linecap: round; }
+.an .arrow { fill: none; stroke: #ff4a1c; stroke-width: 2.5; stroke-linecap: round; }
+.an .coil { stroke: #ffd60a; stroke-width: 3; stroke-linecap: round; }
+/* pedal: foot goes down, the 0.5 s bar fills, GO lights */
+.pd-down { animation: pdDown 4.5s ease-in-out infinite; }
+@keyframes pdDown { 0%, 12% { transform: translateY(0); } 20%, 62% { transform: translateY(7px); } 70%, 100% { transform: translateY(0); } }
+.pd-bar { transform-box: fill-box; transform-origin: left center; animation: pdBar 4.5s linear infinite; }
+@keyframes pdBar { 0%, 20% { transform: scaleX(0); } 45%, 62% { transform: scaleX(1); } 70%, 100% { transform: scaleX(0); } }
+.pd-go { animation: pdGo 4.5s steps(1, end) infinite; }
+@keyframes pdGo { 0%, 44% { opacity: .15; } 45%, 62% { opacity: 1; } 63%, 100% { opacity: .15; } }
+/* brain: the little light on the chip */
+.br-led { animation: brLed 1.2s steps(1, end) infinite; }
+@keyframes brLed { 50% { opacity: .2; } }
+/* converter: the two signals flow, the right one is taller */
+.an .wave { fill: none; stroke-width: 4; stroke-linejoin: round; stroke-dasharray: 10 6; animation: anFlow 1s linear infinite; }
+.an .wave.low { stroke: #3ea6ff; }
+.an .wave.high { stroke: #ff4a1c; }
+@keyframes anFlow { to { stroke-dashoffset: -32; } }
+/* RS-485 twisted pair */
+.an .twist { fill: none; stroke-width: 3.5; stroke-linecap: round; stroke-dasharray: 9 5; animation: anFlow 1.4s linear infinite; }
+.an .twist.a { stroke: #3ea6ff; }
+.an .twist.b { stroke: #ffc414; animation-direction: reverse; }
+/* speaker waves */
+.an .sw { fill: none; stroke: #ffd60a; stroke-width: 4; stroke-linecap: round; opacity: 0; animation: anWave 1.8s ease-out infinite; }
+.an .sw.s2 { animation-delay: .3s; }
+.an .sw.s3 { animation-delay: .6s; }
+@keyframes anWave { 0% { opacity: 0; transform: translateX(-8px); } 30% { opacity: 1; } 100% { opacity: 0; transform: translateX(8px); } }
+/* magnet: held, power cut, the gate falls, back up */
+.mg-flap { transform-box: fill-box; transform-origin: left center; animation: mgFlap 6s ease-in infinite; }
+@keyframes mgFlap { 0%, 50% { transform: rotate(0); } 60%, 90% { transform: rotate(78deg); } 100% { transform: rotate(0); } }
+.mg-pwr { animation: mgPwr 6s steps(1, end) infinite; }
+@keyframes mgPwr { 0%, 49% { fill: #2ee59d; } 50%, 99% { fill: #3a3d45; } 100% { fill: #2ee59d; } }
+.an .field { fill: none; stroke: #ffd60a; stroke-width: 2; stroke-dasharray: 4 4; animation: mgField 6s steps(1, end) infinite; }
+@keyframes mgField { 0%, 49% { opacity: .9; } 50%, 99% { opacity: 0; } 100% { opacity: .9; } }
+.mg-txt-on { animation: mgOn 6s steps(1, end) infinite; }
+.mg-txt-off { animation: mgOff 6s steps(1, end) infinite; opacity: 0; }
+@keyframes mgOn { 0%, 49% { opacity: 1; } 50%, 99% { opacity: 0; } 100% { opacity: 1; } }
+@keyframes mgOff { 0%, 49% { opacity: 0; } 50%, 92% { opacity: 1; } 93%, 100% { opacity: 0; } }
+/* the four rings light one after another */
+.an .rg { opacity: 0; animation: anRing 5s steps(1, end) infinite; filter: drop-shadow(0 0 4px currentColor); }
+.an .rg2 { animation-delay: .6s; }
+.an .rg3 { animation-delay: 1.2s; }
+.an .rg4 { animation-delay: 1.8s; }
+@keyframes anRing { 0% { opacity: 0; } 4% { opacity: 1; } 84% { opacity: 1; } 88%, 100% { opacity: 0; } }
+/* the battery gauge fills one LED at a time */
+.an .gd { fill: #2a2d35; }
+.an .gd.lit { animation: anGd 6s steps(1, end) infinite; animation-delay: calc(var(--i) * .26s); }
+@keyframes anGd { 0% { fill: #2a2d35; } 3% { fill: #2ee59d; } 82% { fill: #2ee59d; } 85%, 100% { fill: #2a2d35; } }
+
+.devsub { margin: 0 0 8px; font-size: 15px; color: var(--mute); }
+.diagram .via { fill: #14161c; }
+.diagram .viatxt { fill: #fff; font: 800 14px var(--f-body); text-anchor: middle; dominant-baseline: central; }
+.ressym { width: 28px; height: 12px; flex: none; background: #14161c; border-radius: 3px; padding: 1px 0; }
+.wirebox .partnote { margin: 8px 0 0; font-size: 13px; color: var(--mute); }
+.wires .opt { color: var(--mute); font-style: normal; }
+@media (max-width: 1100px) { .meet { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 520px) { .meet { grid-template-columns: minmax(0, 1fr); } }
+
+/* when motion is switched off, show a picture that still explains the part */
+@media (prefers-reduced-motion: reduce) {
+  .an .rg { opacity: 1; }
+  .an .sw { opacity: .9; }
+  .an .gd.lit { fill: #2ee59d; }
+  .pd-bar { transform: scaleX(.6); }
+  .pd-go { opacity: 1; }
+  .an .field { opacity: .9; }
+  .mg-txt-on { opacity: 1; }
+  .mg-txt-off { opacity: 0; }
+}

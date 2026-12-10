@@ -76,12 +76,17 @@
       [[lx + 34, y(w.l)], [rx - 34, y(w.r)]].forEach(function (p) {
         s += '<circle class="badge" cx="' + p[0] + '" cy="' + p[1] + '" r="13"/><text class="badgetxt" x="' + p[0] + '" y="' + p[1] + '">' + w.n + '</text>';
       });
+      if (w.via) {                                                  // a part on the wire (a resistor): drawn in the middle
+        var vy = (y(w.l) + y(w.r)) / 2, vw = 14 + w.via.length * 8.4;
+        s += '<rect class="via" x="' + (W / 2 - vw / 2) + '" y="' + (vy - 13) + '" width="' + vw + '" height="26" rx="13"/><text class="viatxt" x="' + (W / 2) + '" y="' + vy + '">' + esc(w.via) + '</text>';
+      }
     });
     return s + '</svg>';
   }
 
   // Battery -> resistor -> middle point -> resistor -> GND, middle point to a pin.
-  function meterDiagram(boardName, pin, n0) {
+  function meterDiagram(boardName, pin, n0, r1, r2, pinText) {
+    r1 = r1 || '100 kΩ'; r2 = r2 || '100 kΩ';
     var s = '<svg viewBox="0 0 640 350" aria-hidden="true">';
     var line = function (x1, y1, x2, y2, c) { return '<path class="w" stroke="' + COL[c] + '" d="M' + x1 + ',' + y1 + ' L' + x2 + ',' + y2 + '"/>'; };
     s += line(150, 43, 150, 80, 'red') + line(150, 150, 150, 222, 'purple') + line(150, 296, 150, 318, 'ink') + line(150, 186, 400, 186, 'blue');
@@ -89,10 +94,10 @@
     s += '<circle cx="150" cy="34" r="10" fill="#dc2626" stroke="#14213d" stroke-width="3"/><circle cx="150" cy="326" r="10" fill="#14213d"/>';
     s += '<circle cx="150" cy="186" r="9" fill="#9333ea" stroke="#14213d" stroke-width="3"/>';
     s += '<text class="lbl" x="172" y="39">' + esc(t('mBat')) + '</text><text class="lbl" x="172" y="331">' + esc(t('mGnd')) + '</text>';
-    s += '<text class="lbl" x="184" y="120">' + esc(t('mRes1')) + ' · 100 kΩ</text><text class="lbl" x="184" y="262">' + esc(t('mRes2')) + ' · 100 kΩ</text>';
+    s += '<text class="lbl" x="184" y="120">' + esc(t('mRes1')) + ' · ' + esc(r1) + '</text><text class="lbl" x="184" y="262">' + esc(t('mRes2')) + ' · ' + esc(r2) + '</text>';
     s += '<text class="lbl m" x="275" y="174">' + esc(t('mMid')) + '</text>';
     s += '<rect class="box" x="400" y="148" width="200" height="76" rx="16"/><circle cx="400" cy="186" r="8" fill="#fff" stroke="#14213d" stroke-width="3"/>';
-    s += '<text class="nm" x="505" y="180">' + esc(boardName) + '</text><text class="pin" x="505" y="206" style="text-anchor:middle">' + esc(t('pinWord')) + ' ' + esc(pin) + '</text>';
+    s += '<text class="nm" x="505" y="180">' + esc(boardName) + '</text><text class="pin" x="505" y="206" style="text-anchor:middle">' + esc(pinText || (t('pinWord') + ' ' + pin)) + '</text>';
     [[150, 62], [150, 204], [150, 307], [275, 200]].forEach(function (p, i) {
       s += '<circle class="badge" cx="' + p[0] + '" cy="' + p[1] + '" r="13"/><text class="badgetxt" x="' + p[0] + '" y="' + p[1] + '">' + (n0 + i) + '</text>';
     });
@@ -128,6 +133,12 @@
            '<div class="diagram">' + meterDiagram(boardName, pin, n0) + '</div><ul class="wires">' + li + '</ul></section>';
   }
 
+  // what the gate build page uses (assets/gate-wiring.js): the same diagrams, a tick-list, and a way to count the ticks
+  App.wire = {
+    COL: COL, esc: esc, pinName: pinName, pinDiagram: pinDiagram, meterDiagram: meterDiagram, wireItem: wireItem,
+    ticked: function (id) { return !!store[id]; }, count: function () { count(); }
+  };
+
   function renderWiring() {
     var dispBox = t('wBox');
     $('wires-display').innerHTML =
@@ -141,14 +152,13 @@
         { n: 1, l: 0, r: 0, c: 'red' }, { n: 2, l: 1, r: 1, c: 'ink' }, { n: 3, l: 2, r: 2, c: 'blue' }, { n: 4, l: 3, r: 3, c: 'amber' }]) +
       meterBlock('c', 2, 'ESP32', '34', 5);
     renderGateLists();
+    if (App.gateWiring) App.gateWiring.render();
     count();
   }
 
   // the gate build and check lists: plain tick-boxes, written from the dictionary (g_w_<list>_<n>)
-  var GATE_LISTS = { l1: 2, l2: 7, l3: 6, l4: 4, c2: 5, c3: 7, c4: 8, c5: 5, c6: 4, c7: 4, c8: 3, t: 12 };
+  var GATE_LISTS = { t: 12 };
   var GATE_GROUPS = [
-    { el: 'count-glight', lists: ['l1', 'l2', 'l3', 'l4'], word: 'wiresLeft' },
-    { el: 'count-gctrl', lists: ['c2', 'c3', 'c4', 'c5', 'c6', 'c7', 'c8'], word: 'wiresLeft' },
     { el: 'count-gtest', lists: ['t'], word: 'g_checksLeft' }
   ];
   function gateItem(key, n) {
@@ -171,6 +181,13 @@
       var el = $(d[2]);
       el.textContent = (n === d[1] ? '★ ' : '') + t('wiresLeft', { n: n, total: d[1] });
       el.style.color = n === d[1] ? 'var(--green)' : '';
+    });
+    if (App.gateWiring) [['gl', 'count-glight'], ['gc', 'count-gctrl']].forEach(function (d) {
+      var total = App.gateWiring.total(d[0]), n = 0, el = $(d[1]);
+      for (var i = 1; i <= total; i++) if (store[d[0] + '-' + i]) n++;
+      if (!el) return;
+      el.textContent = (n === total && total ? '★ ' : '') + t('wiresLeft', { n: n, total: total });
+      el.style.color = n === total && total ? 'var(--green)' : '';
     });
     GATE_GROUPS.forEach(function (g) {
       var el = $(g.el), n = 0, total = 0;
@@ -262,6 +279,11 @@
         });
       });
     });
+  }
+
+  // the little SMIL animations of the build page are not covered by the CSS reduced-motion rule: stop them here
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    document.querySelectorAll('.an svg').forEach(function (v) { if (v.pauseAnimations) v.pauseAnimations(); });
   }
 
   App.onLang(renderWiring);

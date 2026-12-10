@@ -780,7 +780,6 @@
           <li data-t="g_care2"></li>
           <li data-t="g_care3"></li>
           <li data-t="g_care4"></li>
-          <li data-t="g_care5"></li>
         </ul>
       </div>
 
@@ -833,62 +832,69 @@
       <div class="tip"><p><b data-t="g_buyTitle"></b></p><ul class="plain"><li data-t="g_buy1"></li><li data-t="g_buy2"></li><li data-t="g_buy3"></li><li data-t="g_buy4"></li></ul></div>
       <figure class="photo"><img src="img/logic-level-converter.png" width="1024" height="1024" loading="lazy" alt="" data-t-alt="g_convAlt"><figcaption data-t="g_convCap"></figcaption></figure>
 
-      <!-- ---- light indicator ---- -->
-      <h3 class="mid" data-t="g_lightBuild"></h3>
-      <p data-t="g_lightBuildIntro"></p>
-      <div class="buildset">
-        <div>
-          <p class="msg" id="count-glight" aria-live="polite"></p>
-          <ol class="bstages">
-            <li class="bstage"><span class="plate sm">1</span><div><h4 data-t="g_l1t"></h4><p data-t="g_l1"></p><ul class="wires gw" data-gw="l1"></ul><p class="check" data-t="g_l1c"></p></div></li>
-            <li class="bstage"><span class="plate sm">2</span><div><h4 data-t="g_l2t"></h4><p data-t="g_l2"></p><ul class="wires gw" data-gw="l2"></ul><p class="check" data-t="g_l2c"></p></div></li>
-            <li class="bstage"><span class="plate sm">3</span><div><h4 data-t="g_l3t"></h4><p data-t="g_l3"></p><ul class="wires gw" data-gw="l3"></ul><p class="check" data-t="g_l3c"></p></div></li>
-            <li class="bstage"><span class="plate sm">4</span><div><h4 data-t="g_l4t"></h4><p data-t="g_l4"></p><ul class="wires gw" data-gw="l4"></ul><p class="check" data-t="g_l4c"></p></div></li>
-          </ol>
-        </div>
-        <div class="bside">
-          <figure class="paper"><a href="img/light-indicator-wiring.png" target="_blank" rel="noopener"><img src="img/light-indicator-wiring.png" width="1798" height="1530" loading="lazy" alt="" data-t-alt="g_lightImgAlt"></a><figcaption data-t="g_lightImgCap"></figcaption></figure>
-          <figure class="paper"><img src="img/esp01-pinout-mischianti.png" width="1651" height="486" loading="lazy" alt="" data-t-alt="g_pinoutAlt"><figcaption data-t="g_pinoutCap"></figcaption></figure>
-          <div class="tip"><p data-t="g_dataLine"></p></div>
-        </div>
+      <h3 class="mid" data-t="gb_meetTitle"></h3>
+      <p data-t="gb_meetIntro"></p>
+      <div class="meet">
+        <figure class="an an-pedal"><svg viewBox="0 0 200 140" aria-hidden="true"><rect class="anbg" width="200" height="140" rx="12"/><rect x="46" y="96" width="108" height="12" rx="3" fill="#20242c"/>
+<g class="pd-down"><path d="M64 22h56a10 10 0 0 1 10 10v22H54V32a10 10 0 0 1 10-10z" fill="#4a5468"/><rect x="54" y="52" width="76" height="6" rx="3" fill="#2d3442"/></g>
+<g class="pd-down"><rect x="52" y="76" width="96" height="16" rx="4" fill="#ff4a1c"/><path d="M72 79v10M92 79v10M112 79v10M132 79v10" stroke="#7a1f08" stroke-width="3" stroke-linecap="round"/></g>
+<rect x="54" y="118" width="92" height="9" rx="4.5" fill="#1d212a"/><rect class="pd-bar" x="54" y="118" width="92" height="9" rx="4.5" fill="#ffd60a"/>
+<text class="antxt" x="100" y="16" text-anchor="middle">0.5 s</text>
+<circle class="pd-go" cx="170" cy="44" r="8" fill="#2ee59d"/><text class="antxt sm" x="170" y="68" text-anchor="middle">GO</text></svg><figcaption><b data-t="gb_a_pedal"></b><span data-t="gb_a_pedal_d"></span></figcaption></figure>
+        <figure class="an an-brain"><svg viewBox="0 0 200 140" aria-hidden="true"><rect class="anbg" width="200" height="140" rx="12"/><path class="wire" d="M12 46H70M12 70H70M12 94H70" /><path class="wire" d="M130 46H188M130 70H188M130 94H188"/>
+<rect x="70" y="30" width="60" height="80" rx="8" fill="#20242c" stroke="#ffd60a" stroke-width="3"/>
+<g stroke="#8b94a5" stroke-width="3" stroke-linecap="round"><path d="M70 46h-6M70 70h-6M70 94h-6M130 46h6M130 70h6M130 94h6"/></g>
+<text class="antxt" x="100" y="64" text-anchor="middle">ESP32</text><text class="antxt sm" x="100" y="80" text-anchor="middle">C3</text>
+<circle class="br-led" cx="100" cy="98" r="4" fill="#3ea6ff"/>
+<circle r="4" fill="#ffd60a" opacity="0"><animateMotion path="M12 46H70" dur="2.4s" begin="0s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.12;.88;1" dur="2.4s" begin="0s" repeatCount="indefinite"/></circle><circle r="4" fill="#ffd60a" opacity="0"><animateMotion path="M12 94H70" dur="2.4s" begin="1.2s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.12;.88;1" dur="2.4s" begin="1.2s" repeatCount="indefinite"/></circle><circle r="4" fill="#2ee59d" opacity="0"><animateMotion path="M130 46H188" dur="2.4s" begin=".6s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.12;.88;1" dur="2.4s" begin=".6s" repeatCount="indefinite"/></circle><circle r="4" fill="#2ee59d" opacity="0"><animateMotion path="M130 70H188" dur="2.4s" begin="1.2s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.12;.88;1" dur="2.4s" begin="1.2s" repeatCount="indefinite"/></circle><circle r="4" fill="#2ee59d" opacity="0"><animateMotion path="M130 94H188" dur="2.4s" begin="1.8s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.12;.88;1" dur="2.4s" begin="1.8s" repeatCount="indefinite"/></circle>
+<text class="antxt sm" x="12" y="36">in</text><text class="antxt sm" x="188" y="36" text-anchor="end">out</text></svg><figcaption><b data-t="gb_a_brain"></b><span data-t="gb_a_brain_d"></span></figcaption></figure>
+        <figure class="an an-conv"><svg viewBox="0 0 200 140" aria-hidden="true"><rect class="anbg" width="200" height="140" rx="12"/><rect x="74" y="34" width="52" height="72" rx="8" fill="#20242c" stroke="#ffd60a" stroke-width="3"/>
+<text class="antxt sm" x="100" y="66" text-anchor="middle">LV</text><text class="antxt sm" x="100" y="86" text-anchor="middle">HV</text>
+<path class="wave low" d="M8 84h8v-14h14v14h14v-14h14v14h8"/>
+<path class="wave high" d="M126 84h8v-34h14v34h14v-34h14v34h8"/>
+<text class="antxt" x="40" y="116" text-anchor="middle" fill="#3ea6ff">3.3 V</text><text class="antxt" x="160" y="116" text-anchor="middle" fill="#ff4a1c">5 V</text></svg><figcaption><b data-t="gb_a_conv"></b><span data-t="gb_a_conv_d"></span></figcaption></figure>
+        <figure class="an an-rs"><svg viewBox="0 0 200 140" aria-hidden="true"><rect class="anbg" width="200" height="140" rx="12"/><rect x="8" y="42" width="38" height="56" rx="8" fill="#20242c" stroke="#ffd60a" stroke-width="3"/><text class="antxt" x="27" y="76" text-anchor="middle">1</text>
+<rect x="154" y="42" width="38" height="56" rx="8" fill="#20242c" stroke="#ffd60a" stroke-width="3"/><text class="antxt" x="173" y="76" text-anchor="middle">2</text>
+<path class="twist a" d="M46 62C62 50 70 74 86 62S110 50 126 62S142 74 154 62"/><path class="twist b" d="M46 78C62 90 70 66 86 78S110 90 126 78S142 66 154 78"/>
+<text class="antxt sm" x="100" y="40" text-anchor="middle">A</text><text class="antxt sm" x="100" y="118" text-anchor="middle">B</text>
+<circle r="5" fill="#2ee59d" opacity="0"><animateMotion path="M46 70H154" dur="3s" keyPoints="0;1;1" keyTimes="0;.5;1" calcMode="linear" repeatCount="indefinite"/><animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;.04;.46;.5;1" dur="3s" repeatCount="indefinite"/></circle><circle r="5" fill="#ff4a1c" opacity="0"><animateMotion path="M154 70H46" dur="3s" keyPoints="0;0;1" keyTimes="0;.5;1" calcMode="linear" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0;1;1;0" keyTimes="0;.5;.54;.96;1" dur="3s" repeatCount="indefinite"/></circle></svg><figcaption><b data-t="gb_a_rs"></b><span data-t="gb_a_rs_d"></span></figcaption></figure>
+        <figure class="an an-amp"><svg viewBox="0 0 200 140" aria-hidden="true"><rect class="anbg" width="200" height="140" rx="12"/><rect x="10" y="40" width="46" height="60" rx="8" fill="#20242c" stroke="#ffd60a" stroke-width="3"/><text class="antxt sm" x="33" y="74" text-anchor="middle">I2S</text>
+<path class="wire" d="M56 56h20M56 70h20M56 84h20"/>
+<path d="M76 58h12l22-18v60l-22-18H76z" fill="#4a5468" stroke="#8b94a5" stroke-width="2.5" stroke-linejoin="round"/>
+<path class="sw s1" d="M126 58c8 7 8 17 0 24"/><path class="sw s2" d="M138 48c14 12 14 32 0 44"/><path class="sw s3" d="M150 38c20 17 20 47 0 64"/>
+<text class="antxt" x="176" y="74" text-anchor="middle" fill="#ffd60a">Ready</text></svg><figcaption><b data-t="gb_a_amp"></b><span data-t="gb_a_amp_d"></span></figcaption></figure>
+        <figure class="an an-mag"><svg viewBox="0 0 200 140" aria-hidden="true"><rect class="anbg" width="200" height="140" rx="12"/><rect x="46" y="14" width="108" height="30" rx="6" fill="#4a5468" stroke="#8b94a5" stroke-width="2.5"/>
+<path class="coil" d="M58 24h10M58 30h10M58 36h10M132 24h10M132 30h10M132 36h10"/>
+<path class="field f1" d="M70 52c10 8 50 8 60 0"/><path class="field f2" d="M64 58c14 14 58 14 72 0"/>
+<g class="mg-flap"><rect x="42" y="64" width="116" height="10" rx="3" fill="#ffd60a"/><rect x="42" y="64" width="116" height="10" rx="3" fill="none" stroke="#0b0d11" stroke-width="2"/></g>
+<rect x="12" y="104" width="50" height="26" rx="6" fill="#20242c" stroke="#8b94a5" stroke-width="2"/><text class="antxt sm" x="37" y="121" text-anchor="middle">MOSFET</text>
+<circle class="mg-pwr" cx="84" cy="117" r="6" fill="#2ee59d"/><text class="antxt sm" x="96" y="121">12 V</text>
+<text class="antxt sm mg-txt-on" x="188" y="121" text-anchor="end">held</text><text class="antxt sm mg-txt-off" x="188" y="121" text-anchor="end" fill="#ff4a1c">drops!</text></svg><figcaption><b data-t="gb_a_mag"></b><span data-t="gb_a_mag_d"></span></figcaption></figure>
+        <figure class="an an-rings"><svg viewBox="0 0 200 140" aria-hidden="true"><rect class="anbg" width="200" height="140" rx="12"/><circle cx="100" cy="24" r="11" fill="none" stroke="#2a2d35" stroke-width="6"/><circle class="rg rg1" cx="100" cy="24" r="11" fill="none" stroke="#ff3b30" stroke-width="6"/><circle cx="100" cy="54" r="11" fill="none" stroke="#2a2d35" stroke-width="6"/><circle class="rg rg2" cx="100" cy="54" r="11" fill="none" stroke="#ffc414" stroke-width="6"/><circle cx="100" cy="84" r="11" fill="none" stroke="#2a2d35" stroke-width="6"/><circle class="rg rg3" cx="100" cy="84" r="11" fill="none" stroke="#ffc414" stroke-width="6"/><circle cx="100" cy="114" r="11" fill="none" stroke="#2a2d35" stroke-width="6"/><circle class="rg rg4" cx="100" cy="114" r="11" fill="none" stroke="#2ee59d" stroke-width="6"/><rect x="136" y="14" width="6" height="112" rx="3" fill="#20242c"/><path d="M124 24h12M124 54h12M124 84h12M124 114h12" stroke="#20242c" stroke-width="3"/><text class="antxt sm" x="40" y="28" text-anchor="middle" fill="#ff3b30">1</text><text class="antxt sm" x="40" y="58" text-anchor="middle" fill="#ffc414">2</text><text class="antxt sm" x="40" y="88" text-anchor="middle" fill="#ffc414">3</text><text class="antxt sm" x="40" y="118" text-anchor="middle" fill="#2ee59d">4</text><path class="wire" d="M52 24h26M52 54h26M52 84h26M52 114h26" stroke-dasharray="3 5"/></svg><figcaption><b data-t="gb_a_rings"></b><span data-t="gb_a_rings_d"></span></figcaption></figure>
+        <figure class="an an-bat"><svg viewBox="0 0 200 140" aria-hidden="true"><rect class="anbg" width="200" height="140" rx="12"/><rect x="10" y="30" width="30" height="44" rx="5" fill="#20242c" stroke="#ff4a1c" stroke-width="3"/><rect x="19" y="24" width="12" height="7" rx="2" fill="#ff4a1c"/><text class="antxt sm" x="25" y="57" text-anchor="middle">12 V</text>
+<path class="wire" d="M40 52h16"/><path d="M56 52l5-8 6 16 6-16 6 16 6-16 5 8" fill="none" stroke="#e8e4d6" stroke-width="2.5" stroke-linejoin="round"/><path class="wire" d="M85 52h12"/>
+<text class="antxt sm" x="70" y="84" text-anchor="middle">÷ 6</text><circle cx="148" cy="70" r="36" fill="none" stroke="#1d212a" stroke-width="12"/><circle class="gd lit" style="--i:0" cx="148.0" cy="34.0" r="5.2"/><circle class="gd lit" style="--i:1" cx="166.0" cy="38.8" r="5.2"/><circle class="gd lit" style="--i:2" cx="179.2" cy="52.0" r="5.2"/><circle class="gd lit" style="--i:3" cx="184.0" cy="70.0" r="5.2"/><circle class="gd lit" style="--i:4" cx="179.2" cy="88.0" r="5.2"/><circle class="gd lit" style="--i:5" cx="166.0" cy="101.2" r="5.2"/><circle class="gd lit" style="--i:6" cx="148.0" cy="106.0" r="5.2"/><circle class="gd lit" style="--i:7" cx="130.0" cy="101.2" r="5.2"/><circle class="gd lit" style="--i:8" cx="116.8" cy="88.0" r="5.2"/><circle class="gd" style="--i:9" cx="112.0" cy="70.0" r="5.2"/><circle class="gd" style="--i:10" cx="116.8" cy="52.0" r="5.2"/><circle class="gd" style="--i:11" cx="130.0" cy="38.8" r="5.2"/><path class="wire" d="M97 52h22v18h12"/><text class="antxt sm" x="148" y="74" text-anchor="middle">9 / 12</text></svg><figcaption><b data-t="gb_a_bat"></b><span data-t="gb_a_bat_d"></span></figcaption></figure>
       </div>
 
-      <!-- ---- gate controller ---- -->
-      <h3 class="mid" data-t="g_ctrlBuild"></h3>
-      <p data-t="g_ctrlBuildIntro"></p>
-      <div class="care slim"><h3 data-t="g_usbTitle"></h3><p data-t="g_usbRule"></p></div>
-      <div class="buildset">
-        <div>
+      <h3 class="mid" data-t="wiringTitle"></h3>
+      <p data-t="gb_wireHint"></p>
+      <div class="wiring-cols">
+        <section>
+          <h3 class="devname"><svg class="icon"><use href="#i-light"/></svg><span data-t="gb_devLight"></span></h3>
+          <p class="devsub" data-t="gb_lightSub"></p>
+          <p class="msg" id="count-glight" aria-live="polite"></p>
+          <div id="gwires-light"></div>
+        </section>
+        <section>
+          <h3 class="devname"><svg class="icon"><use href="#i-esp"/></svg><span data-t="gb_devCtrl"></span></h3>
+          <p class="devsub" data-t="gb_ctrlSub"></p>
           <p class="msg" id="count-gctrl" aria-live="polite"></p>
-          <ol class="bstages">
-            <li class="bstage"><span class="plate sm">1</span><div><h4 data-t="g_c1t"></h4><p data-t="g_c1"></p><p class="check" data-t="g_c1c"></p></div></li>
-            <li class="bstage"><span class="plate sm">2</span><div><h4 data-t="g_c2t"></h4><p data-t="g_c2"></p><ul class="wires gw" data-gw="c2"></ul><p class="check" data-t="g_c2c"></p></div></li>
-            <li class="bstage"><span class="plate sm">3</span><div><h4 data-t="g_c3t"></h4><p data-t="g_c3"></p><ul class="wires gw" data-gw="c3"></ul><p class="check" data-t="g_c3c"></p></div></li>
-            <li class="bstage"><span class="plate sm">4</span><div><h4 data-t="g_c4t"></h4><p data-t="g_c4"></p><ul class="wires gw" data-gw="c4"></ul><p class="check" data-t="g_c4c"></p></div></li>
-            <li class="bstage"><span class="plate sm">5</span><div><h4 data-t="g_c5t"></h4><p data-t="g_c5"></p><ul class="wires gw" data-gw="c5"></ul><p class="check" data-t="g_c5c"></p></div></li>
-            <li class="bstage"><span class="plate sm">6</span><div><h4 data-t="g_c6t"></h4><p data-t="g_c6"></p><ul class="wires gw" data-gw="c6"></ul><p class="check" data-t="g_c6c"></p></div></li>
-            <li class="bstage"><span class="plate sm">7</span><div><h4 data-t="g_c7t"></h4><p data-t="g_c7"></p><ul class="wires gw" data-gw="c7"></ul><p class="check" data-t="g_c7c"></p></div></li>
-            <li class="bstage"><span class="plate sm">8</span><div><h4 data-t="g_c8t"></h4><p data-t="g_c8"></p><ul class="wires gw" data-gw="c8"></ul><p class="check" data-t="g_c8c"></p></div></li>
-          </ol>
-        </div>
-        <div class="bside">
-          <figure class="paper"><a href="img/gate-controller-wiring.png" target="_blank" rel="noopener"><img src="img/gate-controller-wiring.png" width="1798" height="1482" loading="lazy" alt="" data-t-alt="g_ctrlImgAlt"></a><figcaption data-t="g_ctrlImgCap"></figcaption></figure>
-          <h4 data-t="g_pinsTitle"></h4>
-          <table class="pins">
-            <tr><td>GPIO0</td><td data-t="g_pin0"></td></tr>
-            <tr><td>GPIO1</td><td data-t="g_pin1"></td></tr>
-            <tr><td>GPIO2</td><td data-t="g_pin2"></td></tr>
-            <tr><td>GPIO3</td><td data-t="g_pin3"></td></tr>
-            <tr><td>GPIO4</td><td data-t="g_pin4"></td></tr>
-            <tr><td>GPIO5 · 6 · 10</td><td data-t="g_pin5"></td></tr>
-            <tr><td>GPIO7</td><td data-t="g_pin7"></td></tr>
-            <tr><td>GPIO8</td><td data-t="g_pin8"></td></tr>
-            <tr><td>GPIO20</td><td data-t="g_pin20"></td></tr>
-            <tr><td>GPIO21</td><td data-t="g_pin21"></td></tr>
-          </table>
-          <div class="tip"><p data-t="g_bootPins"></p></div>
-          <h4 data-t="g_powerTitle"></h4>
-          <div class="fig dark"><svg viewBox="0 0 840 250" role="img" data-t-aria="g_powerAlt">
+          <div id="gwires-ctrl"></div>
+        </section>
+      </div>
+
+      <h3 class="mid" data-t="gb_powerHead"></h3>
+      <div class="fig dark"><svg viewBox="0 0 840 250" role="img" data-t-aria="g_powerAlt">
             <defs><marker id="gar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#f4f1ea"/></marker></defs>
             <rect width="840" height="250" fill="#10131a"/>
             <g fill="#20242c" stroke="#ffd60a" stroke-width="3"><rect x="12" y="96" width="112" height="58" rx="8"/><rect x="164" y="96" width="104" height="58" rx="8"/><rect x="308" y="96" width="132" height="58" rx="8"/><rect x="488" y="30" width="132" height="58" rx="8"/><rect x="488" y="160" width="132" height="58" rx="8"/><rect x="664" y="30" width="164" height="58" rx="8"/><rect x="664" y="160" width="164" height="58" rx="8"/></g>
@@ -896,14 +902,31 @@
             <g text-anchor="middle" style="font-size:15px;fill:#fff"><text x="68" y="121" data-t="g_pwBat"></text><text x="216" y="121" data-t="g_pwSw"></text><text x="374" y="121" data-t="g_pwSw12"></text><text x="554" y="55" data-t="g_pwBuck"></text><text x="554" y="185" data-t="g_pwMos"></text><text x="746" y="55" data-t="g_pw5v"></text><text x="746" y="185" data-t="g_pwMag"></text></g>
             <g text-anchor="middle" style="font-size:12.5px;fill:#a9b2c0"><text x="68" y="141" data-t="g_pwBatS"></text><text x="216" y="141" data-t="g_pwSwS"></text><text x="374" y="141" data-t="g_pwSw12S"></text><text x="554" y="75" data-t="g_pwBuckS"></text><text x="554" y="205" data-t="g_pwMosS"></text><text x="746" y="75" data-t="g_pw5vS"></text><text x="746" y="205" data-t="g_pwMagS"></text></g>
           </svg></div>
-        </div>
-      </div>
+
+      <details>
+        <summary data-t="helper"></summary>
+        <h4 data-t="g_pinsTitle"></h4>
+        <table class="pins">
+          <tr><td>GPIO0</td><td data-t="g_pin0"></td></tr>
+          <tr><td>GPIO1</td><td data-t="g_pin1"></td></tr>
+          <tr><td>GPIO2</td><td data-t="g_pin2"></td></tr>
+          <tr><td>GPIO3</td><td data-t="g_pin3"></td></tr>
+          <tr><td>GPIO4</td><td data-t="g_pin4"></td></tr>
+          <tr><td>GPIO5 · 6 · 10</td><td data-t="g_pin5"></td></tr>
+          <tr><td>GPIO7</td><td data-t="g_pin7"></td></tr>
+          <tr><td>GPIO8</td><td data-t="g_pin8"></td></tr>
+          <tr><td>GPIO20</td><td data-t="g_pin20"></td></tr>
+          <tr><td>GPIO21</td><td data-t="g_pin21"></td></tr>
+        </table>
+        <div class="tip"><p data-t="g_bootPins"></p></div>
+        <div class="tip"><p data-t="g_dataLine"></p></div>
+        <figure class="paper"><img src="img/esp01-pinout-mischianti.png" width="1651" height="486" loading="lazy" alt="" data-t-alt="g_pinoutAlt"><figcaption data-t="g_pinoutCap"></figcaption></figure>
+      </details>
 
       <div class="pager"><a class="btn ghost" href="#gate" data-t="back"></a><a class="btn primary" href="#gate-install" data-t="next"></a></div>
     </div>
   </div>
 
-  <!-- ===================== GATE 2. LOAD PROGRAMS ===================== -->
   <div id="step-gate-install" class="page" hidden>
     <div class="wrap">
       <header class="pagehead">
@@ -959,29 +982,6 @@
             <li data-t="g_s4a"></li>
             <li data-t="g_s4b"></li>
           </ol>
-          <esp-web-install-button id="ctrl-install" manifest="firmware/gate-controller.json">
-            <button slot="activate" type="button" class="btn primary wide" data-t="g_installCtrl"></button>
-            <span slot="unsupported" class="msg bad" data-t="unsupported"></span>
-            <span slot="not-allowed" class="msg bad" data-t="needHttps"></span>
-          </esp-web-install-button>
-          <p class="after" data-t="g_s4After"></p>
-        </li>
-
-        <li class="stage" id="gstage-pair">
-          <div class="s-head"><span class="plate">D</span><svg class="icon"><use href="#i-light"/></svg></div>
-          <h3 data-t="g_s5Title"></h3>
-          <p data-t="g_s5Text"></p>
-          <ol class="todo small">
-            <li data-t="g_s5a"></li>
-            <li data-t="g_s5b"></li>
-          </ol>
-          <div class="pairbox locked" id="gpair-box">
-            <button type="button" class="btn primary wide" id="gpair-btn" disabled data-t="g_pairBtn"></button>
-            <p class="msg" id="gpair-msg" aria-live="polite"></p>
-            <p class="small" id="gpair-note"></p>
-          </div>
-        </li>
-      </ol>
           <esp-web-install-button id="ctrl-install" manifest="firmware/gate-controller.json">
             <button slot="activate" type="button" class="btn primary wide" data-t="g_installCtrl"></button>
             <span slot="unsupported" class="msg bad" data-t="unsupported"></span>
@@ -1327,6 +1327,7 @@
 <script src="assets/steps.js"></script>
 <script src="assets/pair.js"></script>
 <script src="assets/gate-install.js"></script>
+<script src="assets/gate-wiring.js"></script>
 <script src="assets/app.js"></script>
 <script type="module" src="vendor/esp-web-tools/install-button.js"></script>
 </body>
