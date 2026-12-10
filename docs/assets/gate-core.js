@@ -41,7 +41,12 @@
     // boot: three LED colours of 300 ms each, then the rest of setup()
     SELF_TEST_STEP_MS: 300, SETUP_REST_MS: 60,
     // light indicator
-    LIGHT_STEP_MS: 100, LIGHT_HOLD_MS: 5000, LIGHT_BOOT_MS: 400, RING_TEST_STEP_MS: 300
+    LIGHT_STEP_MS: 100, LIGHT_HOLD_MS: 5000, LIGHT_BOOT_MS: 400, RING_TEST_STEP_MS: 300,
+    // battery view on the rings (lib/gate_protocol/light_view.h, src/light_indicator/config.h)
+    RING_LEDS: 12, CONTROLLER_RING: 3, OWN_RING: 2,
+    CHECK_MS: 5000, CONTROLLER_STALE_MS: 3500, LOW_FLASH_PERIOD_MS: 2000, LOW_FLASH_ON_MS: 250, CRITICAL_BLINK_MS: 250, UNKNOWN_LEDS: 3,
+    BAT_EMPTY_MV: 10200, BAT_FULL_MV: 12600, LIGHT_BAT_SAMPLE_MS: 250,
+    CHECK_HOLD_MS: 1000        // both volume buttons held this long on a controller: the light shows the batteries
   };
 
   // ---- messages (lib/gate_protocol/gate_protocol.h) ----
@@ -49,6 +54,23 @@
   var Proto = {
     LIGHT_GO: 'bmx_light,1,',
     LIGHT_PING: 'bmx_light,0,',
+    LIGHT_CHECK: 'bmx_light,2,',
+    formatLightStatus: function (deciVolts, level) { return 'bmx_light,0,' + Math.min(999, deciVolts) + ',' + (level > 4 ? 0 : level) + ','; },
+    // a packet from the controller, as the light reads it: {kind:'Go'|'Ping'|'Check', deciVolts, level} or null
+    parseLight: function (text) {
+      text = String(text);
+      var nul = text.indexOf('\0');
+      if (nul >= 0) text = text.slice(0, nul);
+      if (text.length < 12 || text.slice(0, 10) !== 'bmx_light,' || text.charAt(11) !== ',') return null;
+      var rest = text.slice(12), k = text.charAt(10);
+      if (k === '1') return { kind: 'Go', deciVolts: 0, level: 0 };
+      if (k === '2') return { kind: 'Check', deciVolts: 0, level: 0 };
+      if (k !== '0') return null;
+      if (rest === '') return { kind: 'Ping', deciVolts: 0, level: 0 };
+      var m = /^(\d+),(\d+),$/.exec(rest);
+      if (!m || Number(m[1]) > 999 || Number(m[2]) > 4) return null;
+      return { kind: 'Ping', deciVolts: Number(m[1]), level: Number(m[2]) };
+    },
     isLightGo: function (text) { return String(text).slice(0, Proto.LIGHT_GO.length) === Proto.LIGHT_GO; },
     formatPresence: function (id) { return 'bmx,' + hex8(id) + ',P,'; },
     formatStart: function (id, delayMs, nonce) { return 'bmx,' + hex8(id) + ',S,' + delayMs + ',' + nonce + ','; },
@@ -165,6 +187,55 @@
     }
   }
 
+  // ---- what the rings show besides the start sequence: the batteries (lib/gate_protocol/light_view.h) ----
+  // whole numbers only, so this agrees with the C++ to the LED
+  function gaugeLeds(mv, emptyMv, fullMv) {
+    if (fullMv <= emptyMv) return 1;
+    var span = fullMv - emptyMv, above = Math.max(0, Math.min(span, mv - emptyMv));
+    return 1 + Math.floor((above * (CFG.RING_LEDS - 1) + Math.floor(span / 2)) / span);
+  }
+  function tintFor(level) {
+    switch (level) {
+      case BAT_GOOD: return 'green';
+      case BAT_MEDIUM: return 'yellow';
+      case BAT_LOW: case BAT_CRITICAL: return 'red';
+      default: return 'purple';
+    }
+  }
+  function LightView() {
+    this.emptyMv = 10200; this.fullMv = 12600;
+    this.checkUntil = 0; this.checking_ = false;
+    this.ownLevel = BAT_UNKNOWN; this.ownMv = 0;
+    this.heard = false; this.heardAt = 0; this.ctrlLevel = BAT_UNKNOWN; this.ctrlMv = 0;
+  }
+  LightView.prototype.begin = function (now, emptyMv, fullMv) { this.emptyMv = emptyMv; this.fullMv = fullMv; this.requestCheck(now); };
+  LightView.prototype.requestCheck = function (now) { this.checkUntil = (now + CFG.CHECK_MS) >>> 0; this.checking_ = true; };
+  LightView.prototype.setOwn = function (level, mv) { this.ownLevel = level; this.ownMv = mv; };
+  LightView.prototype.setController = function (now, deciVolts, level) {
+    this.heard = true; this.heardAt = now >>> 0;
+    this.ctrlMv = deciVolts * 100;
+    this.ctrlLevel = (deciVolts === 0 || level > 4) ? BAT_UNKNOWN : level;
+  };
+  LightView.prototype.checking = function (now) { return this.checking_ && ((this.checkUntil - now) | 0) > 0; };
+  LightView.prototype._gauge = function (now, check, level, mv) {
+    var r = { tint: 'off', leds: 0 };
+    if (level === BAT_UNKNOWN) { if (check) { r.tint = 'purple'; r.leds = CFG.UNKNOWN_LEDS; } return r; }
+    var show = check;
+    if (level === BAT_CRITICAL) show = Math.floor(now / CFG.CRITICAL_BLINK_MS) % 2 === 0;
+    else if (!check && level === BAT_LOW) show = (now % CFG.LOW_FLASH_PERIOD_MS) < CFG.LOW_FLASH_ON_MS;
+    if (!show) return r;
+    r.tint = tintFor(level); r.leds = gaugeLeds(mv, this.emptyMv, this.fullMv);
+    return r;
+  };
+  // four rings, top first: [{tint, leds}, ...]
+  LightView.prototype.frame = function (now) {
+    var v = [{ tint: 'off', leds: 0 }, { tint: 'off', leds: 0 }, { tint: 'off', leds: 0 }, { tint: 'off', leds: 0 }];
+    var check = this.checking(now), known = this.heard && ((now - this.heardAt) >>> 0) < CFG.CONTROLLER_STALE_MS;
+    v[CFG.CONTROLLER_RING] = this._gauge(now, check, known ? this.ctrlLevel : BAT_UNKNOWN, this.ctrlMv);
+    v[CFG.OWN_RING] = this._gauge(now, check, this.ownLevel, this.ownMv);
+    return v;
+  };
+
   var PH_IDLE = 'idle', PH_READY = 'ready', PH_WAIT = 'wait', PH_GO = 'go';
   var RING_COLORS = ['red', 'yellow', 'yellow', 'green'];
 
@@ -251,12 +322,16 @@
     var acked = !(this.rng() * 100 < this.radioLoss) && !!light && light.on && light.radioUp();
     this.onWire({ kind: 'radio', from: gate.index, to: typeof target === 'number' ? target : -1, text: text, lost: !acked });
     this.at(this.now + CFG.RADIO_MS, function () {
-      if (acked && light.on && Proto.isLightGo(text) && light.listening()) light._rxGo();
+      var msg = acked && light.on ? Proto.parseLight(text) : null;
+      if (msg && msg.kind === 'Go' && light.listening()) light._rxGo();
+      else if (msg && msg.kind === 'Ping') light._rxPing(msg.deciVolts, msg.level);
+      else if (msg && msg.kind === 'Check') light._rxCheck();
       gate._sendResult(acked && light.on);
     });
   };
   Sim.prototype.setGatePower = function (i, on) { this.gates[i].setPower(on); };
   Sim.prototype.setLightPower = function (i, on) { this.lights[i].setPower(on); };
+  Sim.prototype.setLightBattery = function (i, v) { this.lights[i].setBattery(v); };
   // how far apart the last two drops were (ms), or null if the gates did not both drop in the last run
   Sim.prototype.dropSkew = function () {
     var a = this.gates[0].lastDropAt, b = this.gates[1].lastDropAt;
@@ -273,16 +348,34 @@
   function Light(sim, index) {
     this.sim = sim; this.index = index; this.mac = LIGHT_MACS[index];
     this.on = false; this.bootAt = 0; this.lit = 0; this.lastChange = 0; this.testUntil = 0; this.goPending = false;
-    this.rings = [false, false, false, false];
+    this.rings = [false, false, false, false];       // the start sequence and the power-up ring test
     this.goCount = 0;
+    this.volts = index === 0 ? 12.2 : 11.9;          // the true battery voltage (set by the page)
+    this._resetView();
   }
+  Light.prototype._resetView = function () {
+    this.view = new LightView(); this.viewBegun = false;
+    this.pingPending = false; this.pingDV = 0; this.pingLevel = 0; this.checkPending = false;
+    this.volts_ = 0; this.level = BAT_UNKNOWN; this.lastSample = 0; this.lastBatLog = 0;
+    this.gauge = [{ tint: 'off', leds: 0 }, { tint: 'off', leds: 0 }, { tint: 'off', leds: 0 }, { tint: 'off', leds: 0 }];   // the battery gauges
+  };
+  Light.prototype.ms = function () { return this.sim.now - this.bootAt; };      // millis()
+  Light.prototype.setBattery = function (v) { this.volts = v; };
+  // the divider and the ESP8266's analog input: 0 or a saturated reading means "no battery here"
+  Light.prototype._readVolts = function () { return this.volts > 0.02 && this.volts < 15.97 ? this.volts : null; };
   Light.prototype.setPower = function (on) {
     on = !!on;
     if (on === this.on) return;
     this.on = on;
     this.rings = [false, false, false, false];
     this.lit = 0; this.goPending = false;
-    if (on) { this.bootAt = this.sim.now; this.testUntil = this.sim.now + CFG.LIGHT_BOOT_MS + 4 * CFG.RING_TEST_STEP_MS; }
+    this._resetView();
+    if (on) {
+      this.bootAt = this.sim.now; this.testUntil = this.sim.now + CFG.LIGHT_BOOT_MS + 4 * CFG.RING_TEST_STEP_MS;
+      var v = this._readVolts();                                    // batteryBegin()
+      this.volts_ = v === null ? 0 : v;
+      this.level = nextBatteryLevel(BAT_UNKNOWN, this.volts_);
+    }
   };
   // ESP-NOW is up (and confirms packets) from early in setup(); the ring test then runs inside setup(), so a "go" that
   // arrives during it is confirmed but ignored
@@ -290,6 +383,8 @@
   Light.prototype.listening = function () { return this.on && this.sim.now >= this.bootAt + CFG.LIGHT_BOOT_MS + 4 * CFG.RING_TEST_STEP_MS; };
   Light.prototype.testing = function () { return this.on && this.sim.now < this.testUntil; };
   Light.prototype._rxGo = function () { this.goPending = true; };
+  Light.prototype._rxPing = function (deciVolts, level) { this.pingPending = true; this.pingDV = deciVolts; this.pingLevel = level; };
+  Light.prototype._rxCheck = function () { this.checkPending = true; };
   Light.prototype._loop = function () {
     if (!this.on) return;
     var now = this.sim.now, since = now - this.bootAt;
@@ -299,20 +394,40 @@
       return;
     }
     if (this.testUntil && now >= this.testUntil && this.lit === 0 && !this.goPending) { for (var j = 0; j < 4; j++) this.rings[j] = false; }
+    var ms = this.ms();
+    if (!this.viewBegun) { this.viewBegun = true; this.view.begin(ms, CFG.BAT_EMPTY_MV, CFG.BAT_FULL_MV); }
+    if (this.pingPending) { this.pingPending = false; this.view.setController(ms, this.pingDV, this.pingLevel); }
+    if (this.checkPending) { this.checkPending = false; this.sim.onLog(-1 - this.index, '[LIGHT] battery check', now); this.view.requestCheck(ms); }
+    if (now - this.lastSample >= CFG.LIGHT_BAT_SAMPLE_MS) {        // batteryUpdate()
+      this.lastSample = now;
+      var v = this._readVolts();
+      if (v === null) { this.volts_ = 0; this.level = BAT_UNKNOWN; }
+      else {
+        this.volts_ = this.volts_ < CFG.BAT_PRESENT_V ? v : this.volts_ + 0.1 * (v - this.volts_);
+        this.level = nextBatteryLevel(this.level, this.volts_);
+      }
+    }
+    this.view.setOwn(this.level, Math.floor(this.volts_ * 1000 + 0.5));
+    if (now - this.lastBatLog >= 30000) {
+      this.lastBatLog = now;
+      this.sim.onLog(-1 - this.index, this.level === BAT_UNKNOWN ? '[BATTERY] no reading' : '[BATTERY] ' + this.volts_.toFixed(2) + ' V', now);
+    }
     if (this.goPending) {                                           // lightBarStart: all off, ring 1 on
       this.goPending = false;
       this.lit = 1; this.lastChange = now; this.goCount++;
       this.rings = [true, false, false, false];
       this.sim.onEvent({ type: 'lightGo', i: this.index });
       this.sim.onLog(-1 - this.index, '[LIGHT] go', now);
-      return;
+    } else if (this.lit > 0) {                                      // lightBarUpdate
+      if (this.lit < 4) {
+        if (now - this.lastChange >= CFG.LIGHT_STEP_MS) { this.rings[this.lit] = true; this.lit++; this.lastChange = now; }
+      } else if (now - this.lastChange >= CFG.LIGHT_HOLD_MS) {
+        this.rings = [false, false, false, false]; this.lit = 0;
+      }
     }
-    if (this.lit === 0) return;
-    if (this.lit < 4) {
-      if (now - this.lastChange >= CFG.LIGHT_STEP_MS) { this.rings[this.lit] = true; this.lit++; this.lastChange = now; }
-    } else if (now - this.lastChange >= CFG.LIGHT_HOLD_MS) {
-      this.rings = [false, false, false, false]; this.lit = 0;
-    }
+    // the gauges are drawn whenever the start sequence is not
+    this.gauge = this.lit === 0 ? this.view.frame(ms)
+      : [{ tint: 'off', leds: 0 }, { tint: 'off', leds: 0 }, { tint: 'off', leds: 0 }, { tint: 'off', leds: 0 }];
   };
 
   // ======================================================================== a gate controller (ESP32-C3)
@@ -344,6 +459,7 @@
     this.audioBusyUntil = 0; this.clip = null;
     this.bootAt = 0; this.loopAt = 0;
     this.lastLight = LINK_UNKNOWN; this.lastPeerPresent = false; this.lastBatLog = 0;
+    this.volUpDown = false; this.volDownDown = false; this.bothSince = 0; this.bothSent = false;
     this.dropAt = -1; this.lastDropAt = -1; this.lastHeldAt = -1;
     this.runCount = 0;
     this.log_ = [];
@@ -450,7 +566,18 @@
     if (now - this.lastPingMs < CFG.LIGHT_PING_MS) return;
     if (this.phase === PH_WAIT && now - this.phaseStart + CFG.PING_GUARD_MS >= this.randomDelay) return;   // keep the radio free before "go"
     this.lastPingMs = now;
-    this._sendToLight(Proto.LIGHT_PING);
+    var known = this.level !== BAT_UNKNOWN;                           // the link check carries this controller's battery
+    this._sendToLight(Proto.formatLightStatus(known ? Math.floor(this.volts_ * 10 + 0.5) : 0, this.level));
+  };
+  Gate.prototype._sendLightCheck = function () {
+    this.log(this._sendToLight(Proto.LIGHT_CHECK) ? '[LIGHT] battery check requested' : '[LIGHT] battery check: no light indicator paired');
+  };
+  // both volume buttons held down for `ms` (the page's "show the batteries" button)
+  Gate.prototype.holdBothVolume = function (ms) {
+    if (!this.on) return;
+    var g = this;
+    this.volUpDown = true; this.volDownDown = true;
+    this.sim.at(this.sim.now + (ms || CFG.CHECK_HOLD_MS + 200), function () { g.volUpDown = false; g.volDownDown = false; });
   };
 
   // ---- RS-485 ----
@@ -615,11 +742,15 @@
     this._updateRun(now);
     this._pingLight(now);
     this._updateStatus(now);
+    if (this.volUpDown && this.volDownDown) {                           // both volume buttons together: show the batteries
+      if (this.bothSince === 0) this.bothSince = now;
+      if (!this.bothSent && now - this.bothSince >= CFG.CHECK_HOLD_MS) { this.bothSent = true; this._sendLightCheck(); }
+    } else { this.bothSince = 0; this.bothSent = false; }
   };
 
   return {
     CFG: CFG, Proto: Proto, StartCoordinator: StartCoordinator, Sim: Sim, Gate: Gate, Light: Light,
-    classifyBattery: classifyBattery, nextBatteryLevel: nextBatteryLevel, mulberry32: mulberry32,
+    classifyBattery: classifyBattery, nextBatteryLevel: nextBatteryLevel, mulberry32: mulberry32, gaugeLeds: gaugeLeds, LightView: LightView,
     ROLE_NONE: ROLE_NONE, ROLE_MASTER: ROLE_MASTER, ROLE_SLAVE: ROLE_SLAVE,
     BAT_UNKNOWN: BAT_UNKNOWN, BAT_CRITICAL: BAT_CRITICAL, BAT_LOW: BAT_LOW, BAT_MEDIUM: BAT_MEDIUM, BAT_GOOD: BAT_GOOD,
     LINK_UNKNOWN: LINK_UNKNOWN, LINK_CONNECTED: LINK_CONNECTED, LINK_LOST: LINK_LOST,

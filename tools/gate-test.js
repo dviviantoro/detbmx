@@ -19,7 +19,7 @@ const near = (a, b, tol) => Math.abs(a - b) <= tol;
 
 // ------------------------------------------------------------------ 1. the script, against the C++ headers
 function runScript(text) {
-  const out = [], co = {};
+  const out = [], co = {}, views = {};
   for (let line of text.split('\n')) {
     line = line.replace(/\r$/, '');
     if (line === '' || line[0] === '#') { out.push(line); continue; }
@@ -42,6 +42,22 @@ function runScript(text) {
       else if (w[1] === 'start') out.push('fmt ' + Proto.formatStart(hex(w[2]), +w[3], +w[4]));
       else out.push('fmt ' + Proto.formatAck(hex(w[2]), +w[3]));
     } else if (op === 'lightgo') out.push('lightgo ' + +Proto.isLightGo(line.length > 8 ? line.slice(8) : ''));
+    else if (op === 'lightstatus') out.push('lightstatus ' + Proto.formatLightStatus(+w[1], +w[2]));
+    else if (op === 'lightcheck') out.push('lightcheck ' + Proto.LIGHT_CHECK);
+    else if (op === 'lightparse') {
+      const m = Proto.parseLight(line.length > 11 ? line.slice(11) : '');
+      out.push(m ? `lightparse ${m.kind} dv=${m.deciVolts} level=${m.level}` : 'lightparse invalid');
+    } else if (op === 'gauge') out.push('gauge ' + G.gaugeLeds(+w[1], +w[2], +w[3]));
+    else if (op === 'view') {
+      const sub = w[1], name = w[2];
+      if (sub === 'new') views[name] = new G.LightView();
+      else if (sub === 'begin') views[name].begin(+w[3], +w[4], +w[5]);
+      else if (sub === 'own') views[name].setOwn(+w[3], +w[4]);
+      else if (sub === 'ctrl') views[name].setController(+w[3], +w[4], +w[5]);
+      else if (sub === 'check') views[name].requestCheck(+w[3]);
+      else if (sub === 'checking') out.push(`checking ${name} ${w[3]} ${+views[name].checking(+w[3])}`);
+      else if (sub === 'frame') out.push(`frame ${name} ${w[3]} ` + views[name].frame(+w[3]).map((r) => `${r.tint}:${r.leds}`).join(' '));
+    }
     else throw new Error('unknown op ' + op);
   }
   return out;
@@ -224,6 +240,83 @@ const drops = (w) => w.events.filter((e) => e.type === 'dropped' && e.why === 'g
   w.sim.setLightPower(0, true); w.sim.advanceBy(4000);
   ok(w.g[0].leds[1] === 'green', 'light back on: LED 2 green again', w.g[0].leds);
 }
+// --- the batteries shown on the light's rings
+{ // after power-up the lights show both batteries for a moment, then go dark
+  const w = world({ settle: 0 });
+  w.sim.advanceTo(2500);
+  const g = w.l[0].gauge;
+  ok(g[3].tint === 'green' && g[3].leds >= 8, 'at power-up ring 4 shows the controller battery (12.3 V green)', g[3]);
+  ok(g[2].tint === 'green' && g[2].leds >= 8, 'at power-up ring 3 shows the light battery (12.2 V green)', g[2]);
+  ok(g[0].leds === 0 && g[1].leds === 0, 'rings 1 and 2 stay dark');
+  w.sim.advanceTo(9000);
+  ok(w.l[0].gauge.every((r) => r.leds === 0), 'after the check the rings go dark again', w.l[0].gauge);
+}
+{ // ring 4 is the CONTROLLER's battery, ring 3 the light's own
+  const w = world({ settle: 3000 });
+  w.g[0].setBattery(11.0); w.l[0].setBattery(12.5);
+  w.sim.advanceBy(15000);
+  w.g[0].holdBothVolume(1300);
+  w.sim.advanceBy(2500);
+  const g = w.l[0].gauge;
+  ok(g[3].tint === 'yellow' && g[3].leds === 5, 'controller 11.0 V: ring 4 yellow, 5 LEDs', g[3]);
+  ok(g[2].tint === 'green' && g[2].leds === 12, 'light 12.5 V: ring 3 green, 12 LEDs', g[2]);
+  ok(w.log.some((r) => /battery check requested/.test(r[1])), 'the controller logs the check request');
+  ok(w.l[1].gauge.every((r) => r.leds === 0), 'the other light does not show anything');
+  w.sim.advanceBy(CFG.CHECK_MS + 500);
+  ok(w.l[0].gauge.every((r) => r.leds === 0), 'the check ends by itself', w.l[0].gauge);
+}
+{ // one volume button alone changes the volume and shows nothing; the volume stays put while both are held
+  const w = world({ settle: 3000 });
+  const v0 = w.g[0].volume;
+  w.g[0].holdBothVolume(1300);
+  w.sim.advanceBy(2500);
+  ok(w.g[0].volume === v0, 'both volume buttons together do not change the volume', [v0, w.g[0].volume]);
+  ok(w.l[0].gauge[3].leds > 0, 'but the light shows the batteries');
+}
+{ // trouble shows without asking: low flashes now and then, critical blinks
+  const w = world({ settle: 12000 });
+  w.l[0].setBattery(10.5); w.sim.advanceBy(20000);
+  let lit = 0, seen = 0;
+  for (let k = 0; k < 40; k++) { w.sim.advanceBy(100); seen++; if (w.l[0].gauge[2].leds > 0) lit++; }
+  ok(w.l[0].gauge[2].tint === 'red' || lit > 0, 'a low light battery shows red on ring 3 now and then');
+  ok(lit > 0 && lit < seen / 4, 'low: only a short flash every 2 s', [lit, seen]);
+  w.l[0].setBattery(9.8); w.sim.advanceBy(20000);
+  let on = 0, off = 0;
+  for (let k = 0; k < 40; k++) { w.sim.advanceBy(100); if (w.l[0].gauge[2].leds > 0) on++; else off++; }
+  ok(on > 5 && off > 5, 'critical: ring 3 blinks', [on, off]);
+  w.l[0].setBattery(12.4); w.sim.advanceBy(20000);
+  let any = 0;
+  for (let k = 0; k < 40; k++) { w.sim.advanceBy(100); if (w.l[0].gauge[2].leds > 0) any++; }
+  ok(any === 0, 'a good battery shows nothing outside a check', any);
+}
+{ // the controller's trouble shows on ring 4 of ITS light, and goes away when the controller is off
+  const w = world({ settle: 12000 });
+  w.g[0].setBattery(10.5); w.sim.advanceBy(25000);
+  let lit = 0;
+  for (let k = 0; k < 30; k++) { w.sim.advanceBy(100); if (w.l[0].gauge[3].leds > 0) lit++; }
+  ok(lit > 0, 'a low controller battery flashes on ring 4 of its own light', lit);
+  ok(w.l[1].gauge.every((r) => r.leds === 0), 'the other light stays dark');
+  w.sim.setGatePower(0, false); w.sim.advanceBy(CFG.CONTROLLER_STALE_MS + 1500);
+  lit = 0;
+  for (let k = 0; k < 30; k++) { w.sim.advanceBy(100); if (w.l[0].gauge[3].leds > 0) lit++; }
+  ok(lit === 0, 'controller off: its ring is dropped instead of showing an old reading', lit);
+}
+{ // no battery wire on the light: purple during a check, silent otherwise
+  const w = world({ settle: 3000 });
+  w.l[0].setBattery(0); w.sim.advanceBy(3000);
+  w.g[0].holdBothVolume(1300); w.sim.advanceBy(2000);
+  ok(w.l[0].gauge[2].tint === 'purple' && w.l[0].gauge[2].leds === 3, 'no light battery reading: 3 purple LEDs on ring 3', w.l[0].gauge[2]);
+  w.sim.advanceBy(CFG.CHECK_MS + 500);
+  ok(w.l[0].gauge.every((r) => r.leds === 0), 'and nothing when not asked');
+}
+{ // a start has priority over the batteries
+  const w = world({ seed: 4, settle: 3000 });
+  w.g[0].holdBothVolume(1300); w.sim.advanceBy(1500);
+  hold(w.sim, 0, 600);
+  until(w.sim, () => w.l[0].lit > 0, 20000);
+  ok(w.l[0].lit > 0 && w.l[0].gauge.every((r) => r.leds === 0), 'during a start the gauge is dropped for the sequence', w.l[0].gauge);
+}
+
 { // not paired: the gate still drops, the light stays dark
   const w = world({ seed: 11 });
   w.g[0].setPairing(null); w.sim.advanceBy(1500);

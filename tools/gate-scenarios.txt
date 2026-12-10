@@ -145,3 +145,91 @@ master A 40 3000 0
 ack A 1a2b3c4d 40
 ack A 5e6f7a8b 41
 ack A 5e6f7a8b 40
+
+# --- the battery in the controller's link check, and the check on request
+lightstatus 117 4
+lightstatus 0 0
+lightstatus 5000 9
+lightstatus 99 3
+lightcheck
+lightparse bmx_light,0,117,4,
+lightparse bmx_light,0,
+lightparse bmx_light,0,999,0,
+lightparse bmx_light,1,
+lightparse bmx_light,2,
+lightparse bmx_light,0,1000,4,
+lightparse bmx_light,0,117,5,
+lightparse bmx_light,0,117,
+lightparse bmx_light,0,117,4,x
+lightparse bmx_light,0,-1,4,
+lightparse bmx_light,0,,4,
+lightparse bmx_light,3,
+lightparse bmx_light,
+lightparse bmx_cp,12345678,0,
+lightparse xbmx_light,1,
+lightparse
+lightgo bmx_light,1,
+lightgo bmx_light,0,117,4,
+
+# --- how many of the ring's 12 LEDs a battery fills (10.2 V = 1, 12.6 V = 12)
+gauge 12600 10200 12600
+gauge 13000 10200 12600
+gauge 10200 10200 12600
+gauge 9000 10200 12600
+gauge 11400 10200 12600
+gauge 11000 10200 12600
+gauge 12000 10200 12600
+gauge 10300 10200 12600
+gauge 12500 10200 12600
+gauge 11000 11000 11000
+gauge 11999 10200 12600
+gauge 11000 3000 4200
+
+# --- the rings at power-up: the controller is not known yet, then it answers
+view new A
+view begin A 1000 10200 12600
+view own A 4 12000
+view frame A 1010
+view checking A 1010
+view ctrl A 1600 110 3
+view frame A 1700
+view frame A 3000
+view checking A 5999
+view checking A 6000
+view ctrl A 6000 110 3
+view frame A 6100
+# a low battery flashes for a moment every two seconds, a nearly empty one blinks
+view own A 2 10500
+view frame A 8000
+view frame A 8100
+view frame A 8250
+view frame A 9000
+view frame A 10010
+view own A 1 9800
+view frame A 8000
+view frame A 8125
+view frame A 8250
+view frame A 8400
+# the controller goes quiet: its ring is dropped after 3.5 s
+view ctrl A 8000 90 1
+view frame A 8100
+view frame A 11499
+view frame A 11500
+# a check on request, with this light's own battery unknown, and with a medium one
+view own A 0 0
+view check A 20000
+view frame A 20010
+view own A 3 11000
+view frame A 20020
+view frame A 25000
+# the clock wraps
+view new B
+view begin B 4294967280 10200 12600
+view own B 4 12600
+view frame B 4294967290
+view checking B 4294967290
+view checking B 100
+view ctrl B 4294967295 126 4
+view frame B 50
+view checking B 4999
+view checking B 5000

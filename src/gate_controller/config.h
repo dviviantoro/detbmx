@@ -37,6 +37,7 @@
 #define GATE_DROP_MS        4000   // how long the magnet stays released after "go"
 #define FOOT_HOLD_MS        500    // pedal must stay down this long to start a run
 #define BUTTON_DEBOUNCE_MS  30
+#define BATTERY_CHECK_HOLD_MS 1000 // both volume buttons held this long: the light shows the batteries
 
 // Between the two controllers (RS-485)
 #define PRESENCE_MS         1000   // each controller says "I am here" this often

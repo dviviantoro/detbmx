@@ -4,7 +4,10 @@
 //
 // ESP-NOW, controller -> its paired light indicator:
 //   "bmx_light,1,"                    go: run the ring sequence
-//   "bmx_light,0,"                    link check, no action
+//   "bmx_light,0,<dV>,<level>,"       link check, about once a second. It carries the controller's battery: <dV> is the
+//                                     voltage in tenths of a volt (0 = no reading), <level> is 0 unknown, 1 critical,
+//                                     2 low, 3 medium, 4 good. The shorter "bmx_light,0," is a plain link check.
+//   "bmx_light,2,"                    show the batteries on the rings now (both volume buttons held on the controller)
 //
 // RS-485, between the two gate controllers. <id> is the sender, 8 hex digits:
 //   "bmx,<id>,P,"                     presence, about once a second
@@ -26,6 +29,18 @@ constexpr size_t   MAX_MESSAGE    = 48;       // including the terminating NUL
 constexpr uint32_t RANDOM_DELAY_MIN_MS = 2000;
 constexpr uint32_t RANDOM_DELAY_MAX_MS = 6000;
 
+namespace detail {
+// Reads digits followed by a comma. Rejects signs, overflow and missing commas.
+inline bool takeNumber(const char *&p, unsigned long maxValue, unsigned long &value) {
+    if (*p < '0' || *p > '9') return false;
+    char *end = nullptr;
+    value = strtoul(p, &end, 10);
+    if (*end != ',' || value > maxValue) return false;
+    p = end + 1;
+    return true;
+}
+}  // namespace detail
+
 // --- controller -> light -------------------------------------------------------
 
 inline int formatLightGo(char *out, size_t cap)   { return snprintf(out, cap, "bmx_light,1,"); }
@@ -36,6 +51,47 @@ inline bool isLightGo(const uint8_t *data, size_t len) {
     char expected[MAX_MESSAGE];
     int n = formatLightGo(expected, sizeof(expected));
     return len >= (size_t)n && memcmp(data, expected, n) == 0;
+}
+
+// What the light indicator makes of a packet from its controller. `data` need not be NUL-terminated.
+enum class LightKind : uint8_t { Invalid, Go, Ping, Check };
+
+struct LightMessage {
+    LightKind kind = LightKind::Invalid;
+    uint16_t  deciVolts = 0;     // Ping only: the controller's battery in 0.1 V, 0 = no reading
+    uint8_t   level = 0;         // Ping only: 0 unknown .. 4 good, the controller's own verdict
+};
+
+inline int formatLightStatus(char *out, size_t cap, unsigned deciVolts, unsigned level) {
+    return snprintf(out, cap, "bmx_light,0,%u,%u,", deciVolts > 999 ? 999u : deciVolts, level > 4 ? 0u : level);
+}
+inline int formatLightCheck(char *out, size_t cap) { return snprintf(out, cap, "bmx_light,2,"); }
+
+inline bool parseLight(const uint8_t *data, size_t len, LightMessage &out) {
+    char text[MAX_MESSAGE] = {};
+    if (len == 0 || len >= sizeof(text)) return false;
+    memcpy(text, data, len);
+    text[len] = '\0';                       // a packet may carry its own NUL: stop at the first one
+    if (strncmp(text, "bmx_light,", 10) != 0 || text[10] == '\0' || text[11] != ',') return false;
+    const char *p = text + 12;
+    LightMessage m;
+    switch (text[10]) {
+        case '1': m.kind = LightKind::Go; break;
+        case '2': m.kind = LightKind::Check; break;
+        case '0': {
+            m.kind = LightKind::Ping;
+            if (*p != '\0') {                // the battery fields, when there are any
+                unsigned long v = 0, l = 0;
+                if (!detail::takeNumber(p, 999, v) || !detail::takeNumber(p, 4, l) || *p != '\0') return false;
+                m.deciVolts = (uint16_t)v;
+                m.level = (uint8_t)l;
+            }
+            break;
+        }
+        default: return false;
+    }
+    out = m;
+    return true;
 }
 
 // --- controller <-> controller -------------------------------------------------
@@ -61,17 +117,6 @@ inline int formatAck(char *out, size_t cap, uint32_t id, uint16_t nonce) {
     return snprintf(out, cap, "bmx,%08lx,A,%u,", (unsigned long)id, (unsigned)nonce);
 }
 
-namespace detail {
-// Reads digits followed by a comma. Rejects signs, overflow and missing commas.
-inline bool takeNumber(const char *&p, unsigned long maxValue, unsigned long &value) {
-    if (*p < '0' || *p > '9') return false;
-    char *end = nullptr;
-    value = strtoul(p, &end, 10);
-    if (*end != ',' || value > maxValue) return false;
-    p = end + 1;
-    return true;
-}
-}  // namespace detail
 
 // Parses one RS-485 line (without the line ending). Echoes of our own messages
 // are valid; the caller compares `from` with its own id.

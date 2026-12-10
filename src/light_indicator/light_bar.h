@@ -1,5 +1,6 @@
 #pragma once
 #include <Arduino.h>
+#include <light_view.h>
 
 // The four-ring start light. Call lightBarUpdate() from loop(); nothing here
 // blocks except lightBarSelfTest().
@@ -13,3 +14,9 @@ void lightBarSelfTest();
 void lightBarStart(uint32_t now);
 
 void lightBarUpdate(uint32_t now);
+
+// True while the start sequence owns the rings (it runs, then holds LIGHT_HOLD_MS after green).
+bool lightBarBusy();
+
+// Draws the battery gauges. Only touches the LEDs when the picture changes.
+void lightBarShow(const gate::View &view);

@@ -21,6 +21,8 @@
 //   RS-485 <---------->|    --> ESP-NOW --> its light indicator
 //   battery (ADC) ---->+    --> 3 x WS2818 status LEDs
 //
+// The battery goes to the light too, with every link check, and the light shows it on its rings.
+//
 // Two controllers share an RS-485 bus. Whichever pedal is held for FOOT_HOLD_MS
 // first makes its controller the master of that run. It picks the random delay and
 // sends a START, repeating it until the other controller acknowledges. Both gates
@@ -139,9 +141,19 @@ static void pingLight(uint32_t now) {
     if (phase == Phase::Wait && now - phaseStartMs + PING_GUARD_MS >= randomDelayMs) return;
     lastPingMs = now;
 
+    // The link check carries this controller's battery, which the light shows on its rings.
+    bool known = battery.level() != BatteryLevel::Unknown;
     char msg[gate::MAX_MESSAGE];
-    int len = gate::formatLightPing(msg, sizeof(msg));
+    int len = gate::formatLightStatus(msg, sizeof(msg), known ? (unsigned)(battery.volts() * 10.0f + 0.5f) : 0u,
+                                      (unsigned)battery.level());
     sendToLight(msg, len);
+}
+
+// Both volume buttons held: ask the light to show the batteries now.
+static void sendLightCheck() {
+    char msg[gate::MAX_MESSAGE];
+    int len = gate::formatLightCheck(msg, sizeof(msg));
+    Serial.println(sendToLight(msg, len) ? "[LIGHT] battery check requested" : "[LIGHT] battery check: no light indicator paired");
 }
 
 static LinkState lightLink() {
@@ -509,8 +521,18 @@ void loop() {
     pingLight(now);
     updateStatus(now);
 
-    if (volUp.pressed(now))   changeVolume(+1);
-    if (volDown.pressed(now)) changeVolume(-1);
+    // A volume button counts as a volume press only while the other one is up: both together mean "show the batteries".
+    if (volUp.pressed(now) && !volDown.down())   changeVolume(+1);
+    if (volDown.pressed(now) && !volUp.down())   changeVolume(-1);
+    static uint32_t bothSince = 0;
+    static bool     bothSent = false;
+    if (volUp.down() && volDown.down()) {
+        if (bothSince == 0) bothSince = now;
+        if (!bothSent && now - bothSince >= BATTERY_CHECK_HOLD_MS) { bothSent = true; sendLightCheck(); }
+    } else {
+        bothSince = 0;
+        bothSent = false;
+    }
 
     delay(1);
 }

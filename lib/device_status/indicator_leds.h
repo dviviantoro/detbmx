@@ -1,6 +1,6 @@
 #pragma once
 #include <Arduino.h>
-#include "battery_level.h"
+#include <battery_level.h>
 
 // A short chain of WS2818 LEDs (up to 8) for status indication, plus the colors
 // shared by every device.

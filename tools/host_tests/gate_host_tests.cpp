@@ -7,6 +7,7 @@
 #include <initializer_list>
 
 #include <gate_protocol.h>
+#include <light_view.h>
 #include <start_coordinator.h>
 #include <battery_level.h>
 #include <mac_address.h>
@@ -187,6 +188,93 @@ static void battery() {
     l = nextBatteryLevel(l, 12.0f, th); assert(l == BatteryLevel::Good);
 }
 
+// ---------------------------------------------------------------------------------
+// The light indicator's battery view
+// ---------------------------------------------------------------------------------
+
+static void lightMessages() {
+    using namespace gate;
+    char m[MAX_MESSAGE]; LightMessage out;
+    const uint8_t *u = reinterpret_cast<const uint8_t *>(m);
+
+    int n = formatLightGo(m, sizeof m);
+    assert(parseLight(u, n, out) && out.kind == LightKind::Go);
+    assert(parseLight(u, n + 1, out) && out.kind == LightKind::Go);              // the controller sends the NUL too
+    n = formatLightPing(m, sizeof m);
+    assert(parseLight(u, n, out) && out.kind == LightKind::Ping && out.deciVolts == 0 && out.level == 0);   // the old, plain ping
+    n = formatLightStatus(m, sizeof m, 117, 4);
+    assert(!strcmp(m, "bmx_light,0,117,4,"));
+    assert(parseLight(u, n + 1, out) && out.kind == LightKind::Ping && out.deciVolts == 117 && out.level == 4);
+    n = formatLightStatus(m, sizeof m, 5000, 9);
+    assert(!strcmp(m, "bmx_light,0,999,0,"));                                      // out-of-range numbers are held in range
+    n = formatLightCheck(m, sizeof m);
+    assert(!strcmp(m, "bmx_light,2,") && parseLight(u, n, out) && out.kind == LightKind::Check);
+    assert(isLightGo(reinterpret_cast<const uint8_t *>("bmx_light,1,"), 12));
+    assert(!isLightGo(reinterpret_cast<const uint8_t *>("bmx_light,0,117,4,"), 18));
+
+    for (const char *b : {"", "bmx_light", "bmx_light,", "bmx_light,3,", "bmx_light,x,", "bmx_light,0,117,", "bmx_light,0,117,5,",
+                          "bmx_light,0,1000,4,", "bmx_light,0,117,4,x", "bmx_light,0,-1,4,", "bmx_light,0,,4,", "bmx_light,01,",
+                          "bmx_cp,12345678,0,", "xbmx_light,1,"})
+        assert(!parseLight(reinterpret_cast<const uint8_t *>(b), strlen(b), out));
+}
+
+static void lightView() {
+    using namespace gate;
+    // 12.6 V fills the ring, 10.2 V is the one LED that is always there, in between is in proportion
+    assert(gaugeLeds(12600, 10200, 12600) == 12 && gaugeLeds(13000, 10200, 12600) == 12);
+    assert(gaugeLeds(10200, 10200, 12600) == 1 && gaugeLeds(9000, 10200, 12600) == 1);
+    assert(gaugeLeds(11400, 10200, 12600) == 7);                                    // exactly half: rounds up
+    assert(gaugeLeds(11000, 10200, 12600) == 5 && gaugeLeds(12000, 10200, 12600) == 9);
+    for (int mv = 10200; mv < 12600; mv += 10) assert(gaugeLeds(mv, 10200, 12600) <= gaugeLeds(mv + 10, 10200, 12600));   // never goes down
+
+    const uint32_t T0 = 1000;
+    LightView v; v.begin(T0, 10200, 12600);
+    v.setOwn(BatteryLevel::Good, 12000);
+    // at power-up the controller is not known yet: three purple LEDs on its ring, the own gauge is there
+    View f = v.frame(T0 + 10);
+    assert(v.checking(T0 + 10));
+    assert(f.ring[0].leds == 0 && f.ring[1].leds == 0);
+    assert(f.ring[CONTROLLER_RING].tint == Tint::Purple && f.ring[CONTROLLER_RING].leds == UNKNOWN_LEDS);
+    assert(f.ring[OWN_RING].tint == Tint::Green && f.ring[OWN_RING].leds == 9);
+    // the controller answers with 11.0 V, medium
+    v.setController(T0 + 600, 110, 3);
+    f = v.frame(T0 + 700);
+    assert(f.ring[CONTROLLER_RING].tint == Tint::Yellow && f.ring[CONTROLLER_RING].leds == 5);
+    // the check ends after CHECK_MS: with two healthy batteries nothing is shown
+    assert(v.checking(T0 + CHECK_MS - 1) && !v.checking(T0 + CHECK_MS));
+    v.setController(T0 + CHECK_MS, 110, 3);
+    f = v.frame(T0 + CHECK_MS + 100);
+    for (auto &r : f.ring) assert(r.leds == 0 && r.tint == Tint::Off);
+    // a low battery flashes briefly every two seconds; a nearly empty one blinks
+    v.setOwn(BatteryLevel::Low, 10500);
+    uint32_t base = (T0 + CHECK_MS + 2000) / LOW_FLASH_PERIOD_MS * LOW_FLASH_PERIOD_MS;      // start of a period
+    v.setController(base, 110, 3);
+    assert(v.frame(base + 10).ring[OWN_RING].tint == Tint::Red && v.frame(base + 10).ring[OWN_RING].leds == 2);
+    assert(v.frame(base + LOW_FLASH_ON_MS).ring[OWN_RING].leds == 0);
+    assert(v.frame(base + 1000).ring[OWN_RING].leds == 0);
+    v.setOwn(BatteryLevel::Critical, 9800);
+    int on = 0, off = 0;
+    for (uint32_t t = base; t < base + 1000; t += 50) (v.frame(t).ring[OWN_RING].leds ? on : off)++;
+    assert(on > 0 && off > 0 && on == off);
+    assert(v.frame(base).ring[OWN_RING].tint == Tint::Red && v.frame(base).ring[OWN_RING].leds == 1);
+    // the controller goes quiet: its ring is not trusted any more, and shows nothing outside a check
+    v.setOwn(BatteryLevel::Good, 12000);
+    v.setController(base, 90, 1);
+    assert(v.frame(base + 100).ring[CONTROLLER_RING].leds > 0 || ((base + 100) / CRITICAL_BLINK_MS) % 2 == 1);
+    assert(v.frame(base + CONTROLLER_STALE_MS + 10).ring[CONTROLLER_RING].leds == 0);
+    // a check on request
+    v.requestCheck(base + 10000);
+    f = v.frame(base + 10010);
+    assert(f.ring[CONTROLLER_RING].tint == Tint::Purple && f.ring[OWN_RING].tint == Tint::Green);
+    // no reading from this light itself: purple in a check, nothing otherwise
+    v.setOwn(BatteryLevel::Unknown, 0);
+    assert(v.frame(base + 10020).ring[OWN_RING].tint == Tint::Purple && v.frame(base + 10020).ring[OWN_RING].leds == UNKNOWN_LEDS);
+    assert(v.frame(base + 10000 + CHECK_MS + 10).ring[OWN_RING].leds == 0);
+    // the clock wrapping round does not matter
+    LightView w; w.begin(0xFFFFFFF0u, 10200, 12600); w.setOwn(BatteryLevel::Good, 12600);
+    assert(w.checking(0xFFFFFFF5u) && w.checking(100) && !w.checking(0xFFFFFFF0u + CHECK_MS));
+}
+
 static void macAddress() {
     uint8_t m[6]; char text[18];
     assert(parseMac("AA:BB:CC:DD:EE:FF", m) && m[0] == 0xAA && m[5] == 0xFF);
@@ -202,6 +290,6 @@ static void macAddress() {
 }
 
 int main() {
-    gateProtocol(); startCoordinator(); battery(); macAddress();
+    gateProtocol(); startCoordinator(); battery(); lightMessages(); lightView(); macAddress();
     puts("all gate host checks passed");
 }
