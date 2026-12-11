@@ -22,7 +22,7 @@ namespace {
 
 // ---------------------------------------------------------------- pins (ESP32-C3)
 constexpr int PIN_FOOT     = 1;
-constexpr int PIN_VOL_DOWN = 2;   // strapping pin: do not hold it while powering up
+constexpr int PIN_VOL_DOWN = 2;   // boot (strapping) pin, see README
 constexpr int PIN_VOL_UP   = 3;
 constexpr int PIN_MAGNET   = 4;   // MOSFET
 constexpr int PIN_BCK      = 5;   // DAC bit clock
@@ -30,8 +30,7 @@ constexpr int PIN_DIN      = 6;   // DAC data
 constexpr int PIN_LCK      = 7;   // DAC word select
 
 // ---------------------------------------------------------------- how it is wired
-constexpr int FOOT_PRESSED = HIGH;   // pedal connects the pin to 3V3 (pull-down)
-constexpr int VOL_PRESSED  = LOW;    // volume buttons connect the pin to GND (pull-up)
+constexpr int BUTTON_PRESSED = HIGH;   // all three buttons are pull-down: pressing connects the pin to 3V3
 constexpr int MAGNET_HOLD  = HIGH;   // swap these two if the gate is released while idle
 constexpr int MAGNET_DROP  = LOW;
 
@@ -210,9 +209,9 @@ struct Button {
     }
 };
 
-Button foot(PIN_FOOT, FOOT_PRESSED);
-Button volUp(PIN_VOL_UP, VOL_PRESSED);
-Button volDown(PIN_VOL_DOWN, VOL_PRESSED);
+Button foot(PIN_FOOT, BUTTON_PRESSED);
+Button volUp(PIN_VOL_UP, BUTTON_PRESSED);
+Button volDown(PIN_VOL_DOWN, BUTTON_PRESSED);
 
 uint32_t footDownAt = 0;
 bool     footUsed = true;     // true = this press has already been handled
@@ -258,9 +257,9 @@ void setup() {
     foot.begin();
     volUp.begin();
     volDown.begin();
-    if (foot.down) Serial.println("[TEST] the pedal reads PRESSED: check its wiring, or set FOOT_PRESSED to LOW");
-    if (volUp.down) Serial.println("[TEST] volume up reads PRESSED: check its wiring, or VOL_PRESSED");
-    if (volDown.down) Serial.println("[TEST] volume down reads PRESSED: check its wiring, or VOL_PRESSED");
+    if (foot.down) Serial.println("[TEST] the pedal reads PRESSED: check its wiring and pull-down");
+    if (volUp.down) Serial.println("[TEST] volume up reads PRESSED: check its wiring and pull-down");
+    if (volDown.down) Serial.println("[TEST] volume down reads PRESSED: check its wiring and pull-down");
 
     i2s.setPins(PIN_BCK, PIN_LCK, PIN_DIN);    // order: bit clock, word select, data out
     i2sOk = i2s.begin(I2S_MODE_STD, SAMPLE_RATE, I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_STEREO);

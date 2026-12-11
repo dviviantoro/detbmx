@@ -199,11 +199,15 @@ pio device monitor -e gate_controller_test    # every press and magnet change is
 
 | ESP32-C3 pin | Connects to |
 |---|---|
-| GPIO1 | foot button to 3V3 (pressed = HIGH). Add a 10 kΩ pull-down if a long cable makes it start by itself |
-| GPIO2 | volume down button to GND. Do not hold it while powering up (boot pin) |
-| GPIO3 | volume up button to GND |
+| GPIO1 | foot button to 3V3. Add a 10 kΩ pull-down if a long cable makes it start by itself |
+| GPIO2 | volume down button to 3V3. This is a boot pin, see below |
+| GPIO3 | volume up button to 3V3 |
 | GPIO4 | MOSFET of the magnet (HIGH = held, LOW = released) |
 | GPIO5, 6, 7 | DAC BCK, DIN, LCK |
+
+All three buttons are pull-down: the pin is LOW at rest and HIGH when pressed.
+
+**GPIO2 is a boot pin.** The ESP32-C3 datasheet says it does not decide the boot mode, but recommends pulling it up because of glitches. A pull-down button holds it LOW. The board normally still starts; if it ever does not, move volume down to GPIO10 (`PIN_VOL_DOWN`).
 
 If the DAC board is a PCM5102A, connect its SCK pin to GND, and put an amplifier between it and the speaker. The magnet is powered as soon as the program starts: keep riders off the gate.
 
