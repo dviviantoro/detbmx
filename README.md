@@ -25,6 +25,7 @@ Two products that work on their own and fit together on a BMX start hill:
 | Path | What is in it |
 |---|---|
 | `src/gate_controller/`, `src/light_indicator/` | Gate firmware: controller and light indicator |
+| `src/gate_controller_test/` | Bench test of one controller on its own pinout: pedal, volume buttons, magnet, DAC |
 | `src/display/`, `src/checkpoint/`, `src/bittest/` | Timer set firmware: display unit, checkpoint and a segment-bit wiring check |
 | `lib/gate_protocol/`, `lib/device_status/`, `lib/wav_file/` | Gate code shared by the controller, the light indicator and the host tests: messages, who starts the run, battery levels, the battery gauges, LEDs, pairing |
 | `include/` | Timer set protocol and battery code |
@@ -38,7 +39,7 @@ Run from the repository root.
 
 ```bash
 # Gate controller set
-node tools/gate-test.js                    # the in-browser gate simulator against the real C++ headers (scenarios, a whole two-gate world, thousands of starts): 91 checks
+node tools/gate-test.js                    # the in-browser gate simulator against the real C++ headers (scenarios, a whole two-gate world, thousands of starts): 112 checks
 ./tools/run-gate-host-tests.sh             # message formats, who starts, lost messages, battery levels, MAC addresses (needs a C++17 compiler)
 node --test tools/web_tests/serial_helper.test.mjs   # the browser's Web Serial helper (MAC reading, pairing) against a fake serial port
 ./tools/run-gate-simulation.sh             # one start of the two controllers on the cable, on this computer (options: --pedal both --loss 30 --runs 1000 ...)
@@ -177,6 +178,34 @@ pio run -e gate_controller -t uploadfs               # voice clips, once per con
 pio run -e gate_controller -t upload                 # each controller
 pio device monitor -b 115200 --port <port>
 ```
+
+### Bench test of one controller (`gate_controller_test`)
+
+A single program to try the pedal, the volume buttons, the magnet and the sound. No light indicator, ESP-NOW, RS-485 or battery reading.
+
+```bash
+pio run -e gate_controller_test -t uploadfs   # voice clips, once
+pio run -e gate_controller_test -t upload
+pio device monitor -e gate_controller_test    # every press and magnet change is printed
+```
+
+| Do this | What happens |
+|---|---|
+| Hold the pedal 0.5 s | "Ready" voice, random wait of 2 to 6 s, three short beeps and one long tone. The magnet releases on the long tone and holds again 4 s later |
+| Press volume up | One step louder (up to 10), with a tone higher than the last |
+| Press volume down | One step quieter (down to 1), with a tone lower than the last |
+
+**Its pinout is not the one of the real controller program** (the table under Wiring above):
+
+| ESP32-C3 pin | Connects to |
+|---|---|
+| GPIO1 | foot button to 3V3 (pressed = HIGH). Add a 10 kΩ pull-down if a long cable makes it start by itself |
+| GPIO2 | volume down button to GND. Do not hold it while powering up (boot pin) |
+| GPIO3 | volume up button to GND |
+| GPIO4 | MOSFET of the magnet (HIGH = held, LOW = released) |
+| GPIO5, 6, 7 | DAC BCK, DIN, LCK |
+
+If the DAC board is a PCM5102A, connect its SCK pin to GND, and put an amplifier between it and the speaker. The magnet is powered as soon as the program starts: keep riders off the gate.
 
 ### Pairing a controller with its light
 
