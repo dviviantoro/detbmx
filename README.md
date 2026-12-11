@@ -181,7 +181,7 @@ pio device monitor -b 115200 --port <port>
 
 ### Bench test of one controller (`gate_controller_test`)
 
-A single program to try the pedal, the volume buttons, the magnet and the sound. No light indicator, ESP-NOW, RS-485 or battery reading.
+A single program to try the pedal, the volume buttons, the magnet, the sound and the battery reading. No light indicator, ESP-NOW or RS-485.
 
 ```bash
 pio run -e gate_controller_test -t uploadfs   # voice clips, once
@@ -194,6 +194,7 @@ pio device monitor -e gate_controller_test    # every press and magnet change is
 | Hold the pedal 0.5 s | "Ready" voice, random wait of 2 to 6 s, three short beeps and one long tone. The magnet releases on the long tone and holds again 4 s later |
 | Press volume up | One step louder (up to 10), with a tone higher than the last |
 | Press volume down | One step quieter (down to 1), with a tone lower than the last |
+| Do nothing | The serial monitor prints the battery voltage and its level (good, medium, low, critical) every 5 s, and at once when the level changes |
 
 The volume starts at 1, the quietest step, after every power-up or reset.
 
@@ -201,6 +202,7 @@ The volume starts at 1, the quietest step, after every power-up or reset.
 
 | ESP32-C3 pin | Connects to |
 |---|---|
+| GPIO0 | battery divider: battery + → 100 kΩ → this pin → 18 kΩ → GND, with 100 nF across the 18 kΩ. 12.6 V gives 1.92 V |
 | GPIO1 | foot button to 3V3. Add a 10 kΩ pull-down if a long cable makes it start by itself |
 | GPIO2 | volume down button to 3V3. This is a boot pin, see below |
 | GPIO3 | volume up button to 3V3 |
@@ -208,6 +210,8 @@ The volume starts at 1, the quietest step, after every power-up or reset.
 | GPIO5, 6, 7 | DAC BCK, DIN, LCK |
 
 All three buttons are pull-down: the pin is LOW at rest and HIGH when pressed.
+
+**Battery:** the test uses the controller's own battery code with the levels of a 3S pack. Compare the printed voltage with a multimeter and set `BAT_CALIBRATION` to multimeter volts divided by printed volts. The magnet is a load, so the voltage reads a little lower while it holds. Without a battery (USB only) the log says "no reading". The real controller program and the website assume 100 kΩ + 20 kΩ (`BAT_DIVIDER_RATIO` 6.0): with 18 kΩ a full 12.6 V pack would read 11.5 V there.
 
 **GPIO2 is a boot pin.** The ESP32-C3 datasheet says it does not decide the boot mode, but recommends pulling it up because of glitches. A pull-down button holds it LOW. The board normally still starts; if it ever does not, move volume down to GPIO10 (`PIN_VOL_DOWN`).
 

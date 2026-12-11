@@ -1,9 +1,10 @@
-// Bench test of one gate controller: pedal, two volume buttons, magnet MOSFET and I2S DAC.
-// No light indicator, no ESP-NOW, no RS-485, no battery reading.
+// Bench test of one gate controller: pedal, two volume buttons, magnet MOSFET, I2S DAC and battery.
+// No light indicator, no ESP-NOW, no RS-485.
 //
 //   Pedal held 0.5 s : "ready" voice, random wait, "go" tones. The magnet releases on the long
 //                      fourth tone and holds again 4 s later.
 //   Volume up / down : one step louder / quieter, with a short tone higher / lower than the last.
+//   Battery          : the voltage of a 3S pack on GPIO0 (through a divider) is printed every 5 s.
 //
 // The pins here are this test's own: they are NOT the ones in src/gate_controller/config.h.
 // The magnet is powered from the start, and releases during a run. Keep riders off the gate.
@@ -16,11 +17,13 @@
 #include <ESP_I2S.h>
 #include <LittleFS.h>
 #include <math.h>
+#include <battery_monitor.h>   // the controller's own battery code, from lib/device_status
 #include <wav_file.h>
 
 namespace {
 
 // ---------------------------------------------------------------- pins (ESP32-C3)
+constexpr int PIN_BATTERY  = 0;   // ADC1, the middle of the battery divider
 constexpr int PIN_FOOT     = 1;
 constexpr int PIN_VOL_DOWN = 2;   // boot (strapping) pin, see README
 constexpr int PIN_VOL_UP   = 3;
@@ -45,6 +48,21 @@ constexpr uint32_t DROP_MS      = 4000;   // how long the magnet stays off
 constexpr int VOLUME_MIN     = 1;         // never mute: every press should be heard
 constexpr int VOLUME_MAX     = 10;
 constexpr int VOLUME_DEFAULT = VOLUME_MIN;   // every power-up starts at the quietest step
+
+// ---------------------------------------------------------------- battery
+// 3S lithium-ion pack (12.6 V full):   battery + --- 100k ---+--- 18k --- GND      100 nF across the 18k
+//                                                            +--> GPIO0           (1.92 V at 12.6 V)
+// The levels are the real controller's (src/gate_controller/config.h).
+constexpr float BAT_R_TOP_K       = 100.0f;
+constexpr float BAT_R_BOTTOM_K    = 18.0f;
+constexpr float BAT_DIVIDER_RATIO = (BAT_R_TOP_K + BAT_R_BOTTOM_K) / BAT_R_BOTTOM_K;
+constexpr float BAT_CALIBRATION   = 1.000f;   // multimeter volts / volts shown in the log
+constexpr float BAT_GOOD_V        = 11.4f;    // good at or above
+constexpr float BAT_MEDIUM_V      = 10.8f;
+constexpr float BAT_LOW_V         = 10.2f;    // critical below
+constexpr float BAT_HYSTERESIS_V  = 0.15f;
+constexpr float BAT_PRESENT_V     = 5.0f;     // below this there is no battery reading
+constexpr uint32_t BATTERY_LOG_MS = 5000;
 
 constexpr uint32_t SAMPLE_RATE  = 16000;
 constexpr size_t   CHUNK        = 256;
@@ -243,6 +261,36 @@ void changeVolume(int step) {
                   (unsigned long)hz, atEnd ? " (already at the end)" : "");
 }
 
+// ---------------------------------------------------------------- battery
+BatteryMonitor battery;
+BatteryLevel   shownLevel = BatteryLevel::Unknown;
+uint32_t       shownAt = 0;
+bool           batteryShown = false;
+
+const char *levelName(BatteryLevel level) {
+    switch (level) {
+        case BatteryLevel::Good:     return "good";
+        case BatteryLevel::Medium:   return "medium";
+        case BatteryLevel::Low:      return "low";
+        case BatteryLevel::Critical: return "CRITICAL, charge it";
+        default:                     return "no reading";
+    }
+}
+
+// Prints the voltage every BATTERY_LOG_MS, and at once when the level changes.
+void reportBattery(uint32_t now) {
+    BatteryLevel level = battery.level();
+    if (batteryShown && level == shownLevel && now - shownAt < BATTERY_LOG_MS) return;
+    batteryShown = true;
+    shownLevel = level;
+    shownAt = now;
+    if (level == BatteryLevel::Unknown) {
+        Serial.println("[BATTERY] no reading (under 5 V): USB only, or the divider is not connected to GPIO0");
+    } else {
+        Serial.printf("[BATTERY] %.2f V, %s\n", battery.volts(), levelName(level));
+    }
+}
+
 }  // namespace
 
 void setup() {
@@ -252,7 +300,7 @@ void setup() {
     Serial.begin(115200);
     delay(1500);    // give the USB serial monitor time to connect
     Serial.println("\n[TEST] gate controller test: pedal GPIO1, volume down GPIO2, volume up GPIO3,");
-    Serial.println("[TEST] magnet GPIO4, DAC BCK GPIO5, DIN GPIO6, LCK GPIO7. The magnet is ON.");
+    Serial.println("[TEST] magnet GPIO4, DAC BCK GPIO5, DIN GPIO6, LCK GPIO7, battery GPIO0. The magnet is ON.");
 
     foot.begin();
     volUp.begin();
@@ -268,6 +316,11 @@ void setup() {
     clipsOk = LittleFS.begin(false) && openClip("/ready.wav") > 0 && openClip("/go.wav") > 0;
     if (!clipsOk) Serial.println("[TEST] no voice clips. Run: pio run -e gate_controller_test -t uploadfs");
 
+    battery.begin({PIN_BATTERY, BAT_DIVIDER_RATIO, BAT_CALIBRATION,
+                   {BAT_GOOD_V, BAT_MEDIUM_V, BAT_LOW_V, BAT_HYSTERESIS_V, BAT_PRESENT_V}});
+    Serial.printf("[BATTERY] divider %.0fk + %.0fk, ratio %.3f\n", BAT_R_TOP_K, BAT_R_BOTTOM_K, BAT_DIVIDER_RATIO);
+    reportBattery(millis());
+
     playTone(300 + 100 * volume);    // "I am alive"
     Serial.printf("[TEST] ready, volume %d/%d. Hold the pedal to start.\n", volume, VOLUME_MAX);
 }
@@ -278,6 +331,8 @@ void loop() {
     if (volUp.pressed(now)) changeVolume(+1);
     if (volDown.pressed(now)) changeVolume(-1);
     updateRace(now);
+    battery.update(now);
+    reportBattery(now);
 
     if (source != Source::None) pumpSound();    // waits for room in the DMA buffer, 16 ms at most
     else delay(2);
