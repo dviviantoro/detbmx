@@ -44,7 +44,7 @@ constexpr uint32_t DROP_MS      = 4000;   // how long the magnet stays off
 
 constexpr int VOLUME_MIN     = 1;         // never mute: every press should be heard
 constexpr int VOLUME_MAX     = 10;
-constexpr int VOLUME_DEFAULT = 7;
+constexpr int VOLUME_DEFAULT = VOLUME_MIN;   // every power-up starts at the quietest step
 
 constexpr uint32_t SAMPLE_RATE  = 16000;
 constexpr size_t   CHUNK        = 256;

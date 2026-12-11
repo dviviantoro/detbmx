@@ -195,6 +195,8 @@ pio device monitor -e gate_controller_test    # every press and magnet change is
 | Press volume up | One step louder (up to 10), with a tone higher than the last |
 | Press volume down | One step quieter (down to 1), with a tone lower than the last |
 
+The volume starts at 1, the quietest step, after every power-up or reset.
+
 **Its pinout is not the one of the real controller program** (the table under Wiring above):
 
 | ESP32-C3 pin | Connects to |
