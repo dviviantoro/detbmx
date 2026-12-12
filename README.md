@@ -28,6 +28,7 @@ Two products that work on their own and fit together on a BMX start hill:
 | `src/gate_controller_test/` | Bench test of one controller: pedal, volume buttons, magnet, DAC and battery |
 | `src/light_indicator_test/` | Bench test of the four LED rings (counted from the bottom) and the battery reading, on an ESP32-C3 |
 | `src/display/`, `src/checkpoint/`, `src/bittest/` | Timer set firmware: display unit, checkpoint and a segment-bit wiring check |
+| `src/checkpoint_test/` | Bench test of one checkpoint on an ESP32-C3: the VL53L0X distance and the battery, no ESP-NOW |
 | `lib/gate_protocol/`, `lib/device_status/`, `lib/wav_file/` | Gate code shared by the controller, the light indicator and the host tests: messages, who starts the run, battery levels, the battery gauges, LEDs, pairing |
 | `include/` | Timer set protocol and battery code |
 | `data/` | Voice clips of the gate controller (flashed to its LittleFS) |
@@ -522,6 +523,32 @@ The packet is 1 byte larger than before the ready check was added, so **flash th
 - The VL53L0X reads up to about 1.2 m in its standard mode. The checkpoint firmware switches it to the long-range profile, which can reach about 2 m **only with a light, flat target facing the sensor and not in direct sunlight**. If a checkpoint shows `r` although the target really is at 1.5 - 2 m, read `idle=... mm` on its serial port; a VL53L1X (up to about 4 m) is the usual upgrade, but it needs a different library and firmware.
 - **Battery monitor:** connect the battery through a voltage divider to GPIO 34 (see [Battery monitoring](#battery-monitoring)).
 - If your checkpoint board is not a plain ESP32, change `board` for `env:checkpoint` in [platformio.ini](platformio.ini) and adjust `SDA_PIN` / `SCL_PIN` in [src/checkpoint/main.cpp](src/checkpoint/main.cpp).
+
+#### Bench test of one checkpoint (`checkpoint_test`)
+
+Checks a distance sensor and a battery divider on their own, without a timer or ESP-NOW. It runs on an ESP32-C3 (`lolin_c3_mini`) and sets the VL53L0X up exactly like the real checkpoint (long-range profile, 33 ms per reading), so the distances are the ones the checkpoint would see.
+
+| ESP32-C3 pin | Connects to |
+|---|---|
+| 3V3, GND | VL53L0X VIN and GND |
+| GPIO8 (SDA) | VL53L0X SDA |
+| GPIO9 (SCL) | VL53L0X SCL |
+| GPIO0 | battery divider, the same as the display unit: battery + → 100 kΩ → this pin → 100 kΩ → GND (2.1 V at 4.2 V) |
+
+```bash
+pio run -e checkpoint_test -t upload --upload-port <port>
+pio device monitor -b 115200 --port <port>
+```
+
+| Serial line | Meaning |
+|---|---|
+| `[DIST] 1523 mm (smallest 1519, largest 1527, 8 readings)` | Every 250 ms: the average distance and the spread of the readings in that time. Wave a hand in front of the sensor and the number drops |
+| `[DIST] nothing in range` | The target is too far, too dark or not facing the sensor |
+| `[BATTERY] 3.97 V, 81 % (GPIO0 sees 1985 mV)` | Every 2 s: the cell voltage and percent from [include/battery.h](include/battery.h), and the millivolts at the pin. Compare the voltage with a multimeter; if it differs, change `BATTERY_DIVIDER_RATIO` in the test (and in [src/checkpoint/main.cpp](src/checkpoint/main.cpp)) |
+| `[BATTERY] no reading` | Under 2.5 V: USB only, or the divider is not connected to GPIO0 |
+| `[I2C] devices found: 0x29` | The sensor is on the bus. `none` means a wrong or loose SDA, SCL, 3.3 V or GND wire |
+
+If the sensor does not answer, the test scans the I2C bus once, retries every 2 s and keeps logging the battery.
 
 #### Battery monitoring
 
