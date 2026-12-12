@@ -21,6 +21,9 @@
 //   5  HIGH 2 s, LOW 2 s
 //   b  brightness 100, 30, 8
 //   ?  this list
+//
+// The BOOT button on the board does the multimeter keys, so they work on battery alone with no computer:
+// press for data pin HIGH, again for LOW, again for the moving rings. Press it only after the board has started.
 
 #include <Adafruit_NeoPixel.h>
 #include <Arduino.h>
@@ -30,6 +33,7 @@ namespace {
 
 constexpr uint8_t  PIN_LEDS = 4;
 constexpr uint8_t  PIN_BATTERY = 0;
+constexpr uint8_t  PIN_BOOT = 9;                         // the board's BOOT button, LOW when pressed
 constexpr uint8_t  RING_COUNT = 4;
 constexpr uint8_t  LEDS_PER_RING = 12;
 constexpr uint16_t LED_COUNT = RING_COUNT * LEDS_PER_RING;
@@ -193,6 +197,19 @@ void readKeys() {
     }
 }
 
+void readButton(uint32_t now) {
+    static bool wasDown = false;
+    static uint32_t changedAt = 0;
+    bool down = digitalRead(PIN_BOOT) == LOW;
+    if (down == wasDown || now - changedAt < 50) return;   // 50 ms against contact bounce
+    wasDown = down;
+    changedAt = now;
+    if (!down) return;
+    if (mode == Mode::High) setMode(Mode::Low);
+    else if (mode == Mode::Low) setMode(Mode::Moving);
+    else setMode(Mode::High);
+}
+
 // ---------------------------------------------------------------- battery pin and report
 void sampleBattery(uint32_t now) {
     uint32_t mv = analogReadMilliVolts(PIN_BATTERY);
@@ -237,6 +254,7 @@ void setup() {
     Serial.setTxTimeoutMs(0);   // never let logging stall the program when no PC is reading
 #endif
     strip.setBrightness(BRIGHTNESS[brightnessIndex]);
+    pinMode(PIN_BOOT, INPUT_PULLUP);
     delay(1500);                // give the USB serial monitor time to connect
     Serial.printf("\n[DEBUG] light indicator debug. Reset reason: %s. LEDs on GPIO%u, battery on GPIO%u\n", resetReason(),
                   PIN_LEDS, PIN_BATTERY);
@@ -248,6 +266,7 @@ void loop() {
     uint32_t now = millis();
 
     readKeys();
+    readButton(now);
 
     if (now - lastSample >= SAMPLE_MS) {
         lastSample = now;
