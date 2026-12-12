@@ -8,22 +8,24 @@
 // ---------------------------------------------------------------------------
 // Pins (ESP32-C3 Super Mini). Wiring notes are in README.md.
 // ---------------------------------------------------------------------------
-#define FOOT_PIN        3    // foot switch, external 10k pull-down, HIGH = pressed
+// The pedal and both volume buttons connect their pin to 3V3 when pressed and have a pull-down:
+// LOW at rest, HIGH = pressed. The same pins and levels as src/gate_controller_test.
+#define FOOT_PIN        1    // foot switch
 #define SWITCH_PIN      4    // MOSFET gate driving the magnetic switch
-#define VOL_UP_PIN      2    // button to GND, external 10k pull-up (strapping pin)
-#define VOL_DOWN_PIN    8    // button to GND, external 10k pull-up (strapping pin)
+#define VOL_UP_PIN      3    // button
+#define VOL_DOWN_PIN    2    // button (boot pin: Espressif recommends a pull-up, see README.md)
 
 // Signals marked (LS) pass through the 4-channel logic level converter.
 #define RX_485          20   // (LS) RS-485 module RO
-#define TX_485          1    // (LS) RS-485 module DI
+#define TX_485          10   // (LS) RS-485 module DI
 // #define DE_485       21   // (LS) only if the RS-485 module does not switch direction by itself
 
-#define STATUS_LED_PIN  7    // (LS) data in of the 3-LED WS2818 status indicator
+#define STATUS_LED_PIN  8    // (LS) data in of the 3-LED WS2818 status indicator (boot pin, held high by the converter)
 #define BAT_ADC_PIN     0    // battery voltage through a divider (must be an ADC1 pin)
 
-#define I2S_BCLK        5    // I2S DAC bit clock
-#define I2S_LRC         6    // I2S DAC word select
-#define I2S_DIN         10   // I2S DAC data
+#define I2S_BCLK        5    // I2S DAC bit clock (BCK)
+#define I2S_LRC         7    // I2S DAC word select (LCK)
+#define I2S_DIN         6    // I2S DAC data (DIN)
 
 // MOSFET is low-side and active HIGH: HIGH energizes the magnet (gate held),
 // LOW releases it (gate drops). Flip these two if your driver is inverted.
@@ -68,9 +70,9 @@
 
 // ---------------------------------------------------------------------------
 // Battery monitor
-// Divider: switched 12 V -- 100k --+-- 20k -- GND, with 100 nF across the 20k.
+// Divider: switched 12 V -- 100k --+-- 18k -- GND, with 100 nF across the 18k.
 // ---------------------------------------------------------------------------
-#define BAT_DIVIDER_RATIO   6.0f     // (100k + 20k) / 20k
+#define BAT_DIVIDER_RATIO   6.5556f  // (100k + 18k) / 18k
 #define BAT_CALIBRATION     1.000f   // multimeter volts / volts shown in the serial log
 
 // Thresholds for a 3S lithium-ion pack (12.6 V full). Change them for other types.

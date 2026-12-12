@@ -440,8 +440,8 @@ static void updateStatus(uint32_t now) {
 // Volume buttons
 // ---------------------------------------------------------------------------
 
-static DebouncedButton volUp(VOL_UP_PIN, BUTTON_DEBOUNCE_MS);
-static DebouncedButton volDown(VOL_DOWN_PIN, BUTTON_DEBOUNCE_MS);
+static DebouncedButton volUp(VOL_UP_PIN, BUTTON_DEBOUNCE_MS, true);      // to 3V3, HIGH = pressed
+static DebouncedButton volDown(VOL_DOWN_PIN, BUTTON_DEBOUNCE_MS, true);
 
 static void changeVolume(int step) {
     int next = constrain((int)volume + step, 0, VOLUME_MAX);
@@ -472,7 +472,7 @@ void setup() {
     };
     battery.begin(batteryConfig);
 
-    pinMode(FOOT_PIN, INPUT);
+    pinMode(FOOT_PIN, INPUT_PULLDOWN);    // to 3V3 when pressed; the external 10k pull-down is the main one
     volUp.begin();
     volDown.begin();
 

@@ -6,7 +6,7 @@
 //   Volume up / down : one step louder / quieter, with a short tone higher / lower than the last.
 //   Battery          : the voltage of a 3S pack on GPIO0 (through a divider) is printed every 5 s.
 //
-// The pins here are this test's own: they are NOT the ones in src/gate_controller/config.h.
+// The pins are the real controller's (src/gate_controller/config.h), without its status LEDs and RS-485.
 // The magnet is powered from the start, and releases during a run. Keep riders off the gate.
 //
 //   pio run -e gate_controller_test -t uploadfs    voice clips from data/ (once)

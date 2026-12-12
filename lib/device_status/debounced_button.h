@@ -1,21 +1,23 @@
 #pragma once
 #include <Arduino.h>
 
-// A push button between a pin and GND, using the internal pull-up. LOW = pressed.
+// A push button on a pin. Either between the pin and GND with the internal pull-up (LOW = pressed), or, with
+// `activeHigh`, between the pin and 3V3 with the internal pull-down (HIGH = pressed).
 
 class DebouncedButton {
 public:
-    explicit DebouncedButton(uint8_t pin, uint32_t debounceMs = 30) : pin_(pin), debounceMs_(debounceMs) {}
+    explicit DebouncedButton(uint8_t pin, uint32_t debounceMs = 30, bool activeHigh = false)
+        : pin_(pin), debounceMs_(debounceMs), activeHigh_(activeHigh) {}
 
     void begin() {
-        pinMode(pin_, INPUT_PULLUP);
-        raw_ = state_ = (digitalRead(pin_) == LOW);
+        pinMode(pin_, activeHigh_ ? INPUT_PULLDOWN : INPUT_PULLUP);
+        raw_ = state_ = isPressed();
     }
 
     // Call once per loop. True once per press, after the contact has been steady
     // for the debounce time.
     bool pressed(uint32_t now) {
-        bool reading = (digitalRead(pin_) == LOW);
+        bool reading = isPressed();
         if (reading != raw_) {
             raw_ = reading;
             changedAt_ = now;
@@ -41,8 +43,11 @@ public:
     }
 
 private:
+    bool isPressed() const { return digitalRead(pin_) == (activeHigh_ ? HIGH : LOW); }
+
     uint8_t  pin_;
     uint32_t debounceMs_;
+    bool     activeHigh_;
     uint32_t holdMs_ = 500;
     bool     raw_ = false;
     bool     state_ = false;

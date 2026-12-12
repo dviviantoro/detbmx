@@ -25,7 +25,7 @@ Two products that work on their own and fit together on a BMX start hill:
 | Path | What is in it |
 |---|---|
 | `src/gate_controller/`, `src/light_indicator/` | Gate firmware: controller and light indicator |
-| `src/gate_controller_test/` | Bench test of one controller on its own pinout: pedal, volume buttons, magnet, DAC |
+| `src/gate_controller_test/` | Bench test of one controller: pedal, volume buttons, magnet, DAC and battery |
 | `src/display/`, `src/checkpoint/`, `src/bittest/` | Timer set firmware: display unit, checkpoint and a segment-bit wiring check |
 | `lib/gate_protocol/`, `lib/device_status/`, `lib/wav_file/` | Gate code shared by the controller, the light indicator and the host tests: messages, who starts the run, battery levels, the battery gauges, LEDs, pairing |
 | `include/` | Timer set protocol and battery code |
@@ -134,16 +134,20 @@ Signals marked (LS) go through the 4-channel logic level converter (the board is
 
 | Pin | Use |
 |---|---|
-| GPIO0 | battery voltage, through a divider (100 kΩ + 20 kΩ, 100 nF across the 20 kΩ) |
-| GPIO1 | RS-485 DI (LS channel 2) |
-| GPIO2 | volume up, to GND, 10 kΩ pull-up (strapping pin: do not hold while powering up) |
-| GPIO3 | pedal, high when pressed, 10 kΩ pull-down |
+| GPIO0 | battery voltage, through a divider (100 kΩ + 18 kΩ, 100 nF across the 18 kΩ) |
+| GPIO1 | pedal, to 3V3 when pressed, 10 kΩ pull-down |
+| GPIO2 | volume down, to 3V3 when pressed, 10 kΩ pull-down (boot pin, see below) |
+| GPIO3 | volume up, to 3V3 when pressed, 10 kΩ pull-down |
 | GPIO4 | MOSFET gate, high holds the gate |
-| GPIO5, 6, 10 | I2S amplifier BCLK, LRC, DIN |
-| GPIO7 | 3 status LEDs data (LS channel 1, 2.2 kΩ pull-up from HV1 to 5 V) |
-| GPIO8 | volume down, to GND, 10 kΩ pull-up (strapping pin) |
+| GPIO5, 6, 7 | I2S amplifier BCLK, DIN, LRC |
+| GPIO8 | 3 status LEDs data (LS channel 1, 2.2 kΩ pull-up from HV1 to 5 V). A boot pin: the converter's pull-up keeps it high while the board starts |
+| GPIO10 | RS-485 DI (LS channel 2) |
 | GPIO20 | RS-485 RO (LS channel 3) |
 | GPIO21 | RS-485 DE and RE, only for a module that does not switch direction itself (LS channel 4) |
+
+The pedal and both volume buttons are pull-down: LOW at rest, HIGH when pressed. The pins for the pedal, volume buttons, magnet, amplifier and battery are the ones of [the bench test](#bench-test-of-one-controller-gate_controller_test), which has been tried on hardware. GPIO8 and GPIO10 are this program's own choice: the test has no status LEDs and no RS-485.
+
+**GPIO2 is a boot pin.** The ESP32-C3 datasheet says it does not decide the boot mode, but recommends pulling it up because of glitches. The volume down pull-down holds it LOW, and the board it was tried on starts normally. If a board does not start, disconnect the volume down wire and try again.
 
 **Light indicator (ESP-01)**
 
@@ -198,7 +202,7 @@ pio device monitor -e gate_controller_test    # every press and magnet change is
 
 The volume starts at 1, the quietest step, after every power-up or reset.
 
-**Its pinout is not the one of the real controller program** (the table under Wiring above):
+Its pins are the real controller's (the table under Wiring above), minus the status LEDs and RS-485:
 
 | ESP32-C3 pin | Connects to |
 |---|---|
@@ -211,9 +215,9 @@ The volume starts at 1, the quietest step, after every power-up or reset.
 
 All three buttons are pull-down: the pin is LOW at rest and HIGH when pressed.
 
-**Battery:** the test uses the controller's own battery code with the levels of a 3S pack. Compare the printed voltage with a multimeter and set `BAT_CALIBRATION` to multimeter volts divided by printed volts. The magnet is a load, so the voltage reads a little lower while it holds. Without a battery (USB only) the log says "no reading". The real controller program and the website assume 100 kΩ + 20 kΩ (`BAT_DIVIDER_RATIO` 6.0): with 18 kΩ a full 12.6 V pack would read 11.5 V there.
+**Battery:** the test uses the controller's own battery code with the levels of a 3S pack. Compare the printed voltage with a multimeter and set `BAT_CALIBRATION` to multimeter volts divided by printed volts. The magnet is a load, so the voltage reads a little lower while it holds. Without a battery (USB only) the log says "no reading".
 
-**GPIO2 is a boot pin.** The ESP32-C3 datasheet says it does not decide the boot mode, but recommends pulling it up because of glitches. A pull-down button holds it LOW. The board normally still starts; if it ever does not, move volume down to GPIO10 (`PIN_VOL_DOWN`).
+**GPIO2 is a boot pin**, see the note under Wiring above. The test board starts normally with the pull-down on it.
 
 If the DAC board is a PCM5102A, connect its SCK pin to GND, and put an amplifier between it and the speaker. The magnet is powered as soon as the program starts: keep riders off the gate.
 
@@ -242,7 +246,7 @@ Set in [src/gate_controller/config.h](src/gate_controller/config.h), [src/light_
 | `VOLUME_MAX`, `VOLUME_DEFAULT` | 10, 7 | Volume steps; the level is saved |
 | `STATUS_LED_ORDER`, `LED_ORDER` | `NEO_GRB` | Change to `NEO_RGB` if red and green look swapped |
 | `STATUS_LED_BRIGHTNESS`, `LED_BRIGHTNESS` | 40, 100 | 0 to 255 |
-| `BAT_DIVIDER_RATIO`, `BAT_CALIBRATION` | 6.0, 1.0 | Divider and a correction from a multimeter reading |
+| `BAT_DIVIDER_RATIO`, `BAT_CALIBRATION` | 6.556, 1.0 | Divider ((100 kΩ + 18 kΩ) / 18 kΩ) and a correction from a multimeter reading |
 | `BAT_GOOD_V`, `BAT_MEDIUM_V`, `BAT_LOW_V` | 11.4, 10.8, 10.2 | Battery light thresholds (3S lithium-ion), in both config files |
 | `BATTERY_CHECK_HOLD_MS` | 1000 | Both volume buttons held this long: the light shows the batteries |
 | `BAT_EMPTY_MV`, `BAT_FULL_MV` | 10200, 12600 | Light indicator: the voltages for one LED and for all twelve |
