@@ -26,6 +26,7 @@ Two products that work on their own and fit together on a BMX start hill:
 |---|---|
 | `src/gate_controller/`, `src/light_indicator/` | Gate firmware: controller and light indicator |
 | `src/gate_controller_test/` | Bench test of one controller: pedal, volume buttons, magnet, DAC and battery |
+| `src/light_indicator_test/` | Bench test of the four LED rings, counted from the bottom |
 | `src/display/`, `src/checkpoint/`, `src/bittest/` | Timer set firmware: display unit, checkpoint and a segment-bit wiring check |
 | `lib/gate_protocol/`, `lib/device_status/`, `lib/wav_file/` | Gate code shared by the controller, the light indicator and the host tests: messages, who starts the run, battery levels, the battery gauges, LEDs, pairing |
 | `include/` | Timer set protocol and battery code |
@@ -220,6 +221,26 @@ All three buttons are pull-down: the pin is LOW at rest and HIGH when pressed.
 **GPIO2 is a boot pin**, see the note under Wiring above. The test board starts normally with the pull-down on it.
 
 If the DAC board is a PCM5102A, connect its SCK pin to GND, and put an amplifier between it and the speaker. The magnet is powered as soon as the program starts: keep riders off the gate.
+
+### Bench test of the light indicator (`light_indicator_test`)
+
+Drives the four rings on their own: no ESP-NOW and no battery reading. The wiring is the light indicator's (LED data on GPIO2 through the converter).
+
+```bash
+pio run -e light_indicator_test -t upload    # GPIO0 to GND while it uploads, as for the light indicator
+pio device monitor -e light_indicator_test
+```
+
+The chain starts at the top ring and the lamp works from the bottom, so the test counts the rings from the bottom: the last ring of the chain is ring 1. Four patterns run in turn, again and again:
+
+| Pattern | What you see |
+|---|---|
+| 1 `rings` | One ring at a time, from the bottom up, then filling up from the bottom |
+| 2 `leds` | One LED at a time round every ring. LED 1 is the first LED of each ring in the chain |
+| 3 `colours` | Every ring red, then green, then blue. If red and green look swapped, set `LED_ORDER` to `NEO_RGB` |
+| 4 `start` | The start light from the bottom: red, yellow, yellow, green, 100 ms apart, held for 3 s |
+
+Type 1 to 4 in the serial monitor to repeat only that pattern, and `a` to run all of them again. If your chain starts at the bottom ring instead, set `CHAIN_STARTS_AT_TOP` to `false`.
 
 ### Pairing a controller with its light
 
