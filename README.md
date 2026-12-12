@@ -26,7 +26,7 @@ Two products that work on their own and fit together on a BMX start hill:
 |---|---|
 | `src/gate_controller/`, `src/light_indicator/` | Gate firmware: controller and light indicator |
 | `src/gate_controller_test/` | Bench test of one controller: pedal, volume buttons, magnet, DAC and battery |
-| `src/light_indicator_test/` | Bench test of the four LED rings, counted from the bottom |
+| `src/light_indicator_test/` | Bench test of the four LED rings (counted from the bottom) and the battery reading, on an ESP32-C3 |
 | `src/display/`, `src/checkpoint/`, `src/bittest/` | Timer set firmware: display unit, checkpoint and a segment-bit wiring check |
 | `lib/gate_protocol/`, `lib/device_status/`, `lib/wav_file/` | Gate code shared by the controller, the light indicator and the host tests: messages, who starts the run, battery levels, the battery gauges, LEDs, pairing |
 | `include/` | Timer set protocol and battery code |
@@ -224,14 +224,19 @@ If the DAC board is a PCM5102A, connect its SCK pin to GND, and put an amplifier
 
 ### Bench test of the light indicator (`light_indicator_test`)
 
-Drives the four rings on their own: no ESP-NOW and no battery reading. LED data is on **GPIO4** (through the level converter, if you use one). A bare ESP-01 does not bring GPIO4 out: use an ESP8266 board that does, and set `board` in the environment.
+Drives the four rings and reads the battery on an ESP32-C3, with no ESP-NOW. It is not the real light indicator, which is the ESP-01 program.
 
 ```bash
-pio run -e light_indicator_test -t upload    # a bare ESP-01 needs GPIO0 to GND while it uploads
+pio run -e light_indicator_test -t upload
 pio device monitor -e light_indicator_test
 ```
 
-The chain starts at the top ring and the lamp works from the bottom, so the test counts the rings from the bottom: the last ring of the chain is ring 1. Four patterns run in turn, again and again:
+| ESP32-C3 pin | Connects to |
+|---|---|
+| GPIO4 | LED data in (DIN of the first ring), through the level converter if you use one |
+| GPIO0 | battery divider, the same as the gate controller: battery + → 100 kΩ → this pin → 18 kΩ → GND, with 100 nF across the 18 kΩ |
+
+The chain starts at the top ring and the lamp works from the bottom, so the test counts the rings from the bottom: the last ring of the chain is ring 1. Five patterns run in turn, again and again:
 
 | Pattern | What you see |
 |---|---|
@@ -239,8 +244,9 @@ The chain starts at the top ring and the lamp works from the bottom, so the test
 | 2 `leds` | One LED at a time round every ring. LED 1 is the first LED of each ring in the chain |
 | 3 `colours` | Every ring red, then green, then blue. If red and green look swapped, set `LED_ORDER` to `NEO_RGB` |
 | 4 `start` | The start light from the bottom: red, yellow, yellow, green, 100 ms apart, held for 3 s |
+| 5 `battery` | A live gauge of the battery on ring 2 from the bottom, where the light indicator shows its own: 1 to 12 LEDs, green good, yellow medium, red low, blinking red nearly empty, three purple LEDs with no reading |
 
-Type 1 to 4 in the serial monitor to repeat only that pattern, and `a` to run all of them again. If your chain starts at the bottom ring instead, set `CHAIN_STARTS_AT_TOP` to `false`.
+The serial monitor also prints the battery voltage and its level every 5 s, the same way as in the gate controller test (see there for the calibration). Type 1 to 5 in the serial monitor to repeat only that pattern, and `a` to run all of them again. If your chain starts at the bottom ring instead, set `CHAIN_STARTS_AT_TOP` to `false`.
 
 ### Pairing a controller with its light
 
