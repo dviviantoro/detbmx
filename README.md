@@ -18,7 +18,7 @@ Two products that work on their own and fit together on a BMX start hill:
 >
 > The gate pages also **pair** each controller with its light indicator from the browser. The **Lights** page explains every light, ring, sound and screen of both products: what it means and what to do.
 
-> **Status:** both products build, and the logic of each is ported to the in-browser simulators and checked against the real C++ headers from the command line (see [Tests and tools](#tests-and-tools)). Single devices have been tried on hardware with the bench tests (`*_test`): the gate controller, and on their new pins the light rings, the battery readings and the checkpoint's distance sensor. **The real programs, the two products as a whole, the browser installers, the pairing and the radio range have not been tested on hardware yet.**
+> **Status:** both products build, and the logic of each is ported to the in-browser simulators and checked against the real C++ headers from the command line (see [Tests and tools](#tests-and-tools)). Single devices have been tried on hardware with the bench tests (`*_test`): the gate controller, and on their new pins the light rings, the battery readings and the checkpoint's distance sensor. Of the real programs, only the timer display and one checkpoint have been run together (radio link and crossing timing). **The gate programs, the second checkpoint, the browser installers, the pairing and the radio range have not been tested on hardware yet.**
 
 ## Repository layout
 
@@ -347,7 +347,7 @@ All three devices are battery powered and measure their own battery. The big dis
 
 The two checkpoints are **not labeled**. The first one triggered starts the timer, the other one stops it. You can swap them or run the course in the opposite direction without changing anything.
 
-> **Status:** the display driver and digit mapping were tested on the real display (segment order and digit order confirmed). The race logic, ESP-NOW link, battery monitoring, status screens, readiness indicator and checkpoint firmware build successfully, and their logic is ported to the in-browser simulator and checked there (`node tools/sim-test.js`), but the firmware itself has **not yet been tested on hardware**.
+> **Status:** the display driver and digit mapping were tested on the real display (segment order and digit order confirmed). On 2026-12-13 the display and one checkpoint were run together on a desk: the long range ESP-NOW link worked (500 of 500 packets each way) and the displayed times matched timed test runs, also with messages held back and after a checkpoint restart. In those runs the sensor reading and the finish were faked. **Not yet tested on hardware:** a real crossing, the second checkpoint, range on a track, and the display's status screens. The race logic is also checked in the in-browser simulator (`node tools/sim-test.js`) and with the real programs on a computer (`./tools/run-timer-host-tests.sh`).
 
 ---
 
