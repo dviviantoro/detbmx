@@ -31,7 +31,7 @@ Two products that work on their own and fit together on a BMX start hill:
 | `src/display_test/` | Bench test of the display unit on its own: the 7-segment digits, the button and the battery |
 | `src/checkpoint_test/` | Bench test of one checkpoint on an ESP32-C3: the VL53L0X distance and the battery, no ESP-NOW |
 | `lib/gate_protocol/`, `lib/device_status/`, `lib/wav_file/` | Gate code shared by the controller, the light indicator and the host tests: messages, the run controller with master and slave, battery levels, the battery gauges, LEDs, pairing |
-| `include/` | Timer set protocol and battery code |
+| `include/` | Timer set protocol, clock sync and battery code; the radio settings both sets share |
 | `data/` | Voice clips of the gate controller (flashed to its LittleFS) |
 | `docs/` | The website: `index.html`, `assets/` (simulators, installer, translations), `firmware/` (ready-made images), `audio/`, `img/` |
 | `tools/` | Build scripts and the checks below |
@@ -50,6 +50,7 @@ node tools/gate-test.js                    # the in-browser gate simulator again
 node --test tools/web_tests/serial_helper.test.mjs   # the browser's Web Serial helper (MAC reading, pairing) against a fake serial port
 
 # Timer set
+./tools/run-timer-host-tests.sh            # the real display and checkpoint programs with simulated clocks, sensors and late or lost packets (needs a C++17 compiler)
 node tools/sim-test.js                     # the in-browser display simulator: 141 checks
 node tools/peer-test.js                    # address image, partition table and install manifest against protocol.h
 
@@ -394,8 +395,8 @@ flowchart LR
 
 1. At boot it starts the VL53L0X in its **long-range profile** (`LONG_RANGE_MODE`, reaches about 2 m) and reads it 30 times; the average is the **baseline** distance (keep the path clear during this).
 2. It keeps measuring continuously (about 33 ms per reading).
-3. If the reading differs from the baseline by more than `TRIGGER_DELTA_MM` (250 mm) for `CONFIRM_SAMPLES` (3) readings in a row, it counts as a crossing.
-4. It sends a trigger packet over ESP-NOW to the timer it is registered to (sent 3 times, to survive a lost packet) and will not trigger again until the path is clear and 500 ms have passed.
+3. If the reading differs from the baseline by more than `TRIGGER_DELTA_MM` (250 mm) for `CONFIRM_SAMPLES` (3) readings in a row, it counts as a crossing. The **time** of the crossing is the first of those readings.
+4. It sends a trigger packet over ESP-NOW, with that time on its own clock, to the timer it is registered to (sent 3 times, to survive a lost packet) and will not trigger again until the path is clear and 500 ms have passed.
 5. While idle, the baseline slowly follows drift, so small changes in the scene do not cause false triggers.
 6. Once a second it sends a **status packet** (heartbeat) with its battery voltage and percentage, its current **idle distance** (smoothed) and a **sensor fault flag**. The display uses this to know the checkpoint is connected and ready.
 7. If the sensor is missing or stops answering for 1.5 s, the checkpoint does **not** halt: it keeps sending heartbeats with the fault flag (so the display can say so) and tries to start the sensor again every 2 s.
@@ -404,7 +405,7 @@ Both checkpoints run **identical firmware** and are told which timer to talk to 
 
 #### Display unit
 
-1. Receives packets and timestamps them with `millis()` as soon as they arrive.
+1. Receives packets and notes when they arrive. Every packet also says when it was sent on the checkpoint's clock, so the display keeps track of the difference between the two clocks ([include/clock_sync.h](include/clock_sync.h)) and times a crossing by **when it happened**: a message that arrives late does not change the race time.
 2. Identifies each checkpoint by the sender's MAC address (learned automatically). The first checkpoint heard is called **checkpoint 1**, the second **checkpoint 2**. This is only a display label, it has nothing to do with start or finish.
 3. Treats a checkpoint as **connected** while it has sent any packet in the last 3.5 s, and as **ready** when it is connected, its sensor works and its idle distance is inside `IDLE_MIN_MM` - `IDLE_MAX_MM` (see [Ready check](#ready-check)).
 4. Measures its own battery every 2 s.
@@ -499,7 +500,7 @@ At power-up all segments, dots and the colon light for 1.5 s as a lamp test.
 
 #### Radio protocol
 
-Defined in [include/protocol.h](include/protocol.h). All packets travel on **Wi-Fi channel 1** (`ESPNOW_CHANNEL`), unencrypted. A checkpoint sends them to the MAC address of the timer it is registered to (unicast, so the radio reports whether the timer acknowledged); a checkpoint that has never been registered broadcasts instead, which any display hears.
+Defined in [include/protocol.h](include/protocol.h). All packets are **ESP-NOW** (no Wi-Fi network or router is involved) on **channel 1** (`ESPNOW_CHANNEL`), unencrypted, in Espressif's **long range mode** at 250 kbit/s (`LONG_RANGE_RADIO`). A checkpoint sends them to the MAC address of the timer it is registered to (unicast, so the radio reports whether the timer acknowledged); a checkpoint that has never been registered broadcasts instead, which any display hears.
 
 | Field | Size | Meaning |
 |---|---|---|
@@ -511,8 +512,10 @@ Defined in [include/protocol.h](include/protocol.h). All packets travel on **Wi-
 | `batteryMv` | 2 bytes | battery voltage in millivolts |
 | `batteryPct` | 1 byte | battery charge, 0 to 100 |
 | `flags` | 1 byte | bit 0 (`FLAG_SENSOR_FAULT`) = the distance sensor does not answer |
+| `sentMs` | 4 bytes | the checkpoint's clock (`millis()`) when this copy was handed to the radio |
+| `eventMs` | 4 bytes | trigger: its clock when the sensor first saw the crossing. Status: the same as `sentMs` |
 
-The packet is 1 byte larger than before the ready check was added, so **flash the display and both checkpoints together**; a device on old firmware ignores packets of the other size.
+The packet grew when the two clock fields were added, so **flash the display and both checkpoints together**; a device on old firmware ignores packets of the other size.
 
 ---
 
@@ -773,9 +776,9 @@ The checkpoint prints `TRIGGER seq=... distance=... baseline=...` on its serial 
 
 ### Known limits
 
-- **Radio range:** the boards send at 8.5 dBm instead of full power ([include/radio.h](include/radio.h)), because at full power nothing they send can be received. On a desk the signal arrived weak (about -66 dBm), so walk each checkpoint out to its place and watch the link screen before a race. If the range is too short, try boards with a better antenna.
-- **Timing accuracy:** each trigger is timestamped when it arrives at the display, so wireless delay adds a few milliseconds. With a 33 ms sensor measurement time and 3-sample confirmation, a crossing is detected roughly 70 - 100 ms late (an estimate, not measured on hardware). This is fine for human-scale timing, not for competition-grade results.
-- **Same latency for both checkpoints:** the detection delay is similar at both ends and mostly cancels out in the elapsed time.
+- **Radio range:** the boards send at 8.5 dBm instead of full power ([include/radio.h](include/radio.h)), because at full power nothing they send can be received. On a desk the signal arrived weak (about -66 dBm), so the timer set uses long range mode (`LONG_RANGE_RADIO`). The gain has not been measured: walk each checkpoint out to its place and watch the link screen before a race. If the range is too short, try boards with a better antenna.
+- **Timing accuracy:** radio delay does not count, because a crossing is timed by the checkpoint's clock (checked in `./tools/run-timer-host-tests.sh`, not yet measured on the track). What is left is the sensor: it takes a reading about every 33 ms, so each end can be up to that much late. This is fine for human-scale timing, not for competition-grade results.
+- **Same latency for both checkpoints:** the shortest radio travel time is the same at both ends and cancels out in the elapsed time.
 - **No encryption or authentication:** any ESP-NOW device on channel 1 with the right packet format can trigger the display.
 - **Fast or narrow objects:** an object passing through the beam faster than the sensor's sample time may be missed.
 - **1.5 - 2 m is the edge of the VL53L0X:** the long-range profile reaches it only with a good target and little sunlight, and it is noisier there (hence the larger `TRIGGER_DELTA_MM` and 3-sample confirmation). If it is not reliable outdoors, a VL53L1X sensor is the usual upgrade.

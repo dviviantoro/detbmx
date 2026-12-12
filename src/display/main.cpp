@@ -5,6 +5,7 @@
 #include "protocol.h"
 #include "battery.h"
 #include "radio.h"
+#include "clock_sync.h"
 
 // Race timer display: ESP32-C3 + large 4-digit 7-segment (74HC595 driver board), laid out M M : S S
 //
@@ -134,11 +135,14 @@ void clearFrame() { memset(frame, 0, NUM_DIGITS); }
 
 // ======================= ESP-NOW events =======================
 #define EV_SIZE 16
-struct Event { uint8_t mac[6]; uint8_t type; uint16_t seq; uint32_t t; uint16_t mv; uint8_t pct; uint16_t dist; uint8_t flags; };
+// t = when the packet arrived (this clock); sentMs / eventMs = the checkpoint's clock.
+struct Event { uint8_t mac[6]; uint8_t type; uint16_t seq; uint32_t t; uint16_t mv; uint8_t pct; uint16_t dist; uint8_t flags;
+               uint32_t sentMs; uint32_t eventMs; };
 Event events[EV_SIZE];
 volatile uint8_t evHead = 0, evTail = 0;
 
-void pushEvent(const uint8_t *mac, uint8_t type, uint16_t seq, uint16_t mv, uint8_t pct, uint16_t dist, uint8_t flags) {
+void pushEvent(const uint8_t *mac, uint8_t type, uint16_t seq, uint16_t mv, uint8_t pct, uint16_t dist, uint8_t flags,
+               uint32_t sentMs, uint32_t eventMs) {
   uint8_t next = (evHead + 1) % EV_SIZE;
   if (next == evTail) return;  // full, drop
   memcpy(events[evHead].mac, mac, 6);
@@ -149,6 +153,8 @@ void pushEvent(const uint8_t *mac, uint8_t type, uint16_t seq, uint16_t mv, uint
   events[evHead].pct = pct;
   events[evHead].dist = dist;
   events[evHead].flags = flags;
+  events[evHead].sentMs = sentMs;
+  events[evHead].eventMs = eventMs;
   evHead = next;
 }
 
@@ -157,7 +163,7 @@ void onRecv(const esp_now_recv_info_t *info, const uint8_t *data, int len) {
   CheckpointPacket p;
   memcpy(&p, data, sizeof(p));
   if (p.magic != PACKET_MAGIC || (p.type != PKT_TRIGGER && p.type != PKT_STATUS)) return;
-  pushEvent(info->src_addr, p.type, p.seq, p.batteryMv, p.batteryPct, p.distanceMm, p.flags);
+  pushEvent(info->src_addr, p.type, p.seq, p.batteryMv, p.batteryPct, p.distanceMm, p.flags, p.sentMs, p.eventMs);
 }
 
 // ======================= Timer state =======================
@@ -182,6 +188,7 @@ struct Source {
   uint16_t idleMm;     // idle distance from the last heartbeat (0 = sensor unavailable, 8190 = nothing in range)
   uint8_t flags;       // FLAG_* of the last packet
   bool rangeOk;        // idle distance inside the window (with hysteresis)
+  ClockSync clock;     // its clock, translated into this one
 } sources[4];
 
 uint16_t ownMv = 0;      // this display's own battery
@@ -256,6 +263,7 @@ void handleEvent(const Event &e) {
   sources[s].mv = e.mv;
   sources[s].pct = e.pct;
   sources[s].flags = e.flags;
+  sources[s].clock.add(e.sentMs, e.t);
   if (!wasUp) sources[s].rangeOk = false;   // (re)connecting: wait for a fresh idle distance
   if (e.type == PKT_STATUS) {               // heartbeat: carries the idle distance
     sources[s].idleMm = e.dist;
@@ -267,15 +275,18 @@ void handleEvent(const Event &e) {
   sources[s].lastSeq = e.seq;
 
   if (mode == MODE_TEST) return;
+  const uint32_t at = sources[s].clock.toLocal(e.eventMs);   // when it happened, not when the message got here
+  const unsigned long late = e.t - at;
   if (state == ST_READY) {
     startSlot = s;
-    startMs = e.t;
+    startMs = at;
     state = ST_RUNNING;
-    Serial.printf("START by checkpoint %02X:%02X\n", e.mac[4], e.mac[5]);
-  } else if (state == ST_RUNNING && s != startSlot && e.t - startMs > MIN_RACE_MS) {
-    stopMs = e.t;
+    Serial.printf("START by checkpoint %02X:%02X  (message took %lu ms)\n", e.mac[4], e.mac[5], late);
+  } else if (state == ST_RUNNING && s != startSlot && (int32_t)(at - startMs) > MIN_RACE_MS) {
+    stopMs = at;
     state = ST_STOPPED;
-    Serial.printf("FINISH by checkpoint %02X:%02X  time = %lu ms\n", e.mac[4], e.mac[5], (unsigned long)(stopMs - startMs));
+    Serial.printf("FINISH by checkpoint %02X:%02X  time = %lu ms  (message took %lu ms)\n",
+                  e.mac[4], e.mac[5], (unsigned long)(stopMs - startMs), late);
   }
 }
 
@@ -500,12 +511,12 @@ void handleSerial() {
     else if (c == 'm') nextMode();
     else if (c == 'A' || c == 'B') {  // fake heartbeat of a ready checkpoint (idle 1.75 m, sensor ok)
       uint8_t mac[6] = {0, 0, 0, 0, 0, (uint8_t)(c == 'A' ? 0xA : 0xB)};
-      pushEvent(mac, PKT_STATUS, 0, 3900, 63, 1750, 0);
+      pushEvent(mac, PKT_STATUS, 0, 3900, 63, 1750, 0, millis(), millis());
     }
     else if (c == 'a' || c == 'b') {  // fake trigger (preceded by a ready heartbeat)
       uint8_t mac[6] = {0, 0, 0, 0, 0, (uint8_t)(c == 'a' ? 0xA : 0xB)};
-      pushEvent(mac, PKT_STATUS, 0, 3900, 63, 1750, 0);
-      pushEvent(mac, PKT_TRIGGER, ++fakeSeq, 3900, 63, 1000, 0);
+      pushEvent(mac, PKT_STATUS, 0, 3900, 63, 1750, 0, millis(), millis());
+      pushEvent(mac, PKT_TRIGGER, ++fakeSeq, 3900, 63, 1000, 0, millis(), millis());
     }
   }
 }
@@ -526,6 +537,7 @@ void setup() {
   WiFi.mode(WIFI_STA);
   esp_wifi_set_max_tx_power(RADIO_TX_POWER);   // full power never arrives (radio.h)
   esp_wifi_set_channel(ESPNOW_CHANNEL, WIFI_SECOND_CHAN_NONE);
+  if (LONG_RANGE_RADIO && !radioListenLongRange()) Serial.println("long range mode not available");
   if (esp_now_init() == ESP_OK) {
     esp_now_register_recv_cb(onRecv);
     Serial.println("ESP-NOW ready");
@@ -547,6 +559,7 @@ void loop() {
     evTail = (evTail + 1) % EV_SIZE;
     handleEvent(e);
   }
+  now = millis();   // a crossing just handled can be newer than the time read above
 
   static uint32_t lastAddressMs = 0;
   if (now - lastAddressMs >= ADDRESS_LINE_MS) {

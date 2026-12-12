@@ -5,9 +5,13 @@
 // A checkpoint sends to the display's own (MAC) address once it is "registered": the address is stored in a
 // small flash area called "peer" (see PeerConfig below and partitions_checkpoint.csv). A checkpoint that was
 // never registered broadcasts instead, so a bench setup still works without any address.
-// The packet size changed when `flags` was added: flash the display and both checkpoints together,
+// The packet size changes when fields are added: flash the display and both checkpoints together,
 // an old device simply ignores packets of the wrong size.
+// Both kinds of packet carry the checkpoint's clock, so the display times a crossing by when it happened,
+// not by when the message got through (include/clock_sync.h).
 #define ESPNOW_CHANNEL 1
+#define LONG_RANGE_RADIO true   // ESP-NOW long range mode (Espressif LR, 250 kbit/s): slower, reaches further.
+                                // The display and both checkpoints must agree.
 #define PACKET_MAGIC   0xC7
 
 #define PKT_TRIGGER 1   // beam broken / distance changed
@@ -30,6 +34,8 @@ struct __attribute__((packed)) CheckpointPacket {
   uint16_t batteryMv;   // battery voltage in millivolts
   uint8_t  batteryPct;  // battery charge 0..100
   uint8_t  flags;       // FLAG_*
+  uint32_t sentMs;      // the checkpoint's millis() when this copy was handed to the radio
+  uint32_t eventMs;     // trigger: its millis() when the sensor first saw the crossing. status: = sentMs
 };
 
 // ---- Registering a checkpoint to its display (timer) ----

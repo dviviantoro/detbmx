@@ -55,6 +55,7 @@ float baseline = 0;
 bool triggered = false;      // true while the beam is broken; re-arms when distance returns to baseline
 uint8_t confirmCount = 0;
 uint32_t lastTriggerMs = 0;
+uint32_t firstSeenMs = 0;     // when the first of the confirming readings saw the change
 uint16_t seq = 0;
 uint16_t batteryMv = 0;
 uint8_t batteryPct = 0;
@@ -81,8 +82,9 @@ uint16_t reportedIdleMm() {
 uint8_t currentFlags() { return sensorOk ? 0 : FLAG_SENSOR_FAULT; }
 
 void sendTrigger(uint16_t distance) {
-  CheckpointPacket p = {PACKET_MAGIC, PKT_TRIGGER, ++seq, distance, (uint16_t)baseline, batteryMv, batteryPct, currentFlags()};
+  CheckpointPacket p = {PACKET_MAGIC, PKT_TRIGGER, ++seq, distance, (uint16_t)baseline, batteryMv, batteryPct, currentFlags(), 0, firstSeenMs};
   for (int i = 0; i < SEND_REPEATS; i++) {
+    p.sentMs = millis();   // per copy, so a late one still carries the right clock
     esp_now_send(target, (const uint8_t *)&p, sizeof(p));
     delay(3);
   }
@@ -92,7 +94,8 @@ void sendTrigger(uint16_t distance) {
 // Heartbeat: tells the display this checkpoint is alive, its battery, its idle distance and sensor health.
 void sendStatus() {
   updateBattery();
-  CheckpointPacket p = {PACKET_MAGIC, PKT_STATUS, 0, reportedIdleMm(), (uint16_t)baseline, batteryMv, batteryPct, currentFlags()};
+  CheckpointPacket p = {PACKET_MAGIC, PKT_STATUS, 0, reportedIdleMm(), (uint16_t)baseline, batteryMv, batteryPct, currentFlags(), 0, 0};
+  p.sentMs = p.eventMs = millis();
   esp_now_send(target, (const uint8_t *)&p, sizeof(p));
   Serial.printf("status battery=%u mV (%u%%) idle=%u mm%s\n", batteryMv, batteryPct, reportedIdleMm(),
                 sensorOk ? "" : "  SENSOR UNAVAILABLE");
@@ -230,6 +233,7 @@ void setup() {
   WiFi.mode(WIFI_STA);
   esp_wifi_set_max_tx_power(RADIO_TX_POWER);   // full power never arrives (radio.h)
   esp_wifi_set_channel(ESPNOW_CHANNEL, WIFI_SECOND_CHAN_NONE);
+  if (LONG_RANGE_RADIO && !radioListenLongRange()) Serial.println("long range mode not available");
   if (esp_now_init() != ESP_OK) {
     Serial.println("ESP-NOW init failed");
     while (true) delay(1000);
@@ -241,6 +245,7 @@ void setup() {
   peer.channel = ESPNOW_CHANNEL;
   peer.encrypt = false;
   esp_now_add_peer(&peer);
+  if (LONG_RANGE_RADIO && !radioSendLongRange(target)) Serial.println("could not send in long range mode");
   esp_now_register_send_cb(onSent);
 
   Serial.print("MAC: ");
@@ -298,6 +303,7 @@ void loop() {
 
   if (!triggered) {
     if (changed) {
+      if (confirmCount == 0) firstSeenMs = millis();
       if (++confirmCount >= CONFIRM_SAMPLES && millis() - lastTriggerMs > REARM_MS) {
         triggered = true;
         lastTriggerMs = millis();

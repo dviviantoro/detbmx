@@ -8,3 +8,21 @@
 // Both ends need it, because the receiver's radio-level reply is a transmission too.
 // Set it after WiFi.mode(WIFI_STA), with esp_wifi_set_max_tx_power().
 #define RADIO_TX_POWER 34
+
+// ---- long range mode (the timer set, see LONG_RANGE_RADIO in protocol.h) ----
+#include <esp_now.h>
+#include <esp_wifi.h>
+
+// Listen for long range packets as well as ordinary ones. Call after WiFi.mode(WIFI_STA), on both ends.
+inline bool radioListenLongRange() {
+  return esp_wifi_set_protocol(WIFI_IF_STA, WIFI_PROTOCOL_11B | WIFI_PROTOCOL_11G | WIFI_PROTOCOL_11N |
+                                                WIFI_PROTOCOL_LR) == ESP_OK;
+}
+
+// Send to `peer` (already added) in long range mode. The acknowledgement comes back the same way by itself.
+inline bool radioSendLongRange(const uint8_t *peer) {
+  esp_now_rate_config_t rate = {};
+  rate.phymode = WIFI_PHY_MODE_LR;
+  rate.rate = WIFI_PHY_RATE_LORA_250K;
+  return esp_now_set_peer_rate_config(peer, &rate) == ESP_OK;
+}
