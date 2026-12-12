@@ -281,11 +281,11 @@ void handleEvent(const Event &e) {
     startSlot = s;
     startMs = at;
     state = ST_RUNNING;
-    Serial.printf("START by checkpoint %02X:%02X  (message took %lu ms)\n", e.mac[4], e.mac[5], late);
+    Serial.printf("START by checkpoint %02X:%02X  (heard %lu ms after the crossing)\n", e.mac[4], e.mac[5], late);
   } else if (state == ST_RUNNING && s != startSlot && (int32_t)(at - startMs) > MIN_RACE_MS) {
     stopMs = at;
     state = ST_STOPPED;
-    Serial.printf("FINISH by checkpoint %02X:%02X  time = %lu ms  (message took %lu ms)\n",
+    Serial.printf("FINISH by checkpoint %02X:%02X  time = %lu ms  (heard %lu ms after the crossing)\n",
                   e.mac[4], e.mac[5], (unsigned long)(stopMs - startMs), late);
   }
 }
