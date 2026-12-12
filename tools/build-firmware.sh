@@ -25,5 +25,5 @@ JSON
 }
 
 write_manifest display "DetBMX display unit" "ESP32-C3"
-write_manifest checkpoint "DetBMX checkpoint" "ESP32"
+write_manifest checkpoint "DetBMX checkpoint" "ESP32-C3"
 echo "Wrote docs/firmware/ (version $VERSION)"

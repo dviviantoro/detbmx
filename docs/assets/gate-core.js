@@ -344,7 +344,7 @@
   Sim.prototype.setBusLoss = function (p) { this.busLoss = Math.max(0, Math.min(100, p)); };
   Sim.prototype.setRadioLoss = function (p) { this.radioLoss = Math.max(0, Math.min(100, p)); };
 
-  // ======================================================================== a light indicator (ESP-01)
+  // ======================================================================== a light indicator (ESP32-C3)
   function Light(sim, index) {
     this.sim = sim; this.index = index; this.mac = LIGHT_MACS[index];
     this.on = false; this.bootAt = 0; this.lit = 0; this.lastChange = 0; this.testUntil = 0; this.goPending = false;
@@ -361,7 +361,7 @@
   };
   Light.prototype.ms = function () { return this.sim.now - this.bootAt; };      // millis()
   Light.prototype.setBattery = function (v) { this.volts = v; };
-  // the divider and the ESP8266's analog input: 0 or a saturated reading means "no battery here"
+  // the divider and the ADC input: 0 or a saturated reading means "no battery here"
   Light.prototype._readVolts = function () { return this.volts > 0.02 && this.volts < 15.97 ? this.volts : null; };
   Light.prototype.setPower = function (on) {
     on = !!on;

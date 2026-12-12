@@ -7,7 +7,7 @@
 #
 # Run it again after every firmware change, then commit docs/firmware/.
 # Needs PlatformIO (pio) and python3. Writes:
-#   docs/firmware/light-indicator.json        light indicator  (ESP-01)
+#   docs/firmware/light-indicator.json        light indicator  (ESP32-C3)
 #   docs/firmware/gate-controller.json        gate controller  (ESP32-C3)
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -77,13 +77,9 @@ def manifest(slug, title, chip, parts):
         f.write("\n")
 
 
-# ---- light indicator: one image at 0x0 ----------------------------------
-light = os.path.join(build, "light_indicator", "firmware.bin")
-header = read(light)[:4]
-if header[0] != 0xE9 or header[2] != 3:
-    sys.exit("light indicator image is not flash mode DOUT; "
-             "check board_build.flash_mode in platformio.ini")
-manifest("light-indicator", "DetBMX light indicator", "ESP8266",
+# ---- light indicator: one merged image at 0x0 ---------------------------
+light = os.path.join(build, "light_indicator", "firmware.factory.bin")
+manifest("light-indicator", "DetBMX light indicator", "ESP32-C3",
          [(put(light, "light-indicator", "firmware.bin"), 0)])
 
 # ---- gate controller: boot files, partition table, program, sound files ---

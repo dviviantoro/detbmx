@@ -14,16 +14,13 @@
   // wires: [leftPin, rightPin, colour, 'part on the wire' (optional), 'optional note key' (optional)]
   // x: extra parts, written as dictionary keys gb_<id>_x1, x2 ...   (count = how many)
   var DEVICES = {
-    gl: [   // the light indicator (ESP-01)
-      { id: 'lreg', l: ['@gb_n_supply', ['+5 V', 'GND']], r: ['@gb_n_reg', ['IN', 'GND']], w: [[0, 0, 'red'], [1, 1, 'ink']], x: 0 },
-      { id: 'lesp', l: ['@gb_n_reg', ['3V3', 'GND']], r: ['ESP-01', ['3V3', 'GND']], w: [[0, 0, 'amber'], [1, 1, 'ink']], x: 3 },
-      { id: 'lprog', l: ['ESP-01', ['TX', 'RX', 'GND', 'GPIO0', 'GND']], r: ['@gb_n_header', ['TX', 'RX', 'GND', '@gb_n_jumpA', '@gb_n_jumpB']],
-        w: [[0, 0, 'blue'], [1, 1, 'green'], [2, 2, 'ink'], [3, 3, 'purple'], [4, 4, 'ink']], x: 0 },
-      { id: 'lconv', l: ['@gb_n_espRails', ['GPIO2', '3V3', '5 V', 'GND']], r: ['@gb_n_conv', ['LV1', 'LV', 'HV', 'GND']],
+    gl: [   // the light indicator (ESP32-C3)
+      { id: 'lpwr', l: ['@gb_n_supply', ['+5 V', 'GND']], r: ['ESP32-C3', ['5V', 'GND']], w: [[0, 0, 'red'], [1, 1, 'ink']], x: 0 },
+      { id: 'lconv', l: ['@gb_n_c3Rails', ['GPIO4', '3V3', '5 V', 'GND']], r: ['@gb_n_conv', ['LV1', 'LV', 'HV', 'GND']],
         w: [[0, 0, 'blue'], [1, 1, 'amber'], [2, 2, 'red'], [3, 3, 'ink']], x: 1 },
       { id: 'lring', l: ['@gb_n_dataOut', ['HV1', 'DOUT 1', 'DOUT 2', 'DOUT 3']], r: ['@gb_n_dataIn', ['DIN 1', 'DIN 2', 'DIN 3', 'DIN 4']],
         w: [[0, 0, 'green', '330 Ω'], [1, 1, 'blue'], [2, 2, 'amber'], [3, 3, 'purple']], x: 2 },
-      { id: 'lbat', meter: { board: 'ESP-01', pin: 'TOUT', r1: '150 kΩ', r2: '10 kΩ' }, x: 1 }
+      { id: 'lbat', meter: { board: 'ESP32-C3', pin: 'GPIO0', r1: '100 kΩ', r2: '18 kΩ' }, x: 1 }
     ],
     gc: [   // the gate controller (ESP32-C3)
       { id: 'camp', l: ['@gb_n_c3Rails', ['GPIO5', 'GPIO7', 'GPIO6', '5 V', 'GND']], r: ['@gb_n_amp', ['BCLK', 'LRC', 'DIN', 'VIN', 'GND']],

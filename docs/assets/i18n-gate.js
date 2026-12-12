@@ -224,7 +224,7 @@
     g_blMed: ["Medium, yellow. Below 11.4 V.", "Sedang, kuning. Di bawah 11,4 V."],
     g_blLow: ["Low, red. Below 10.8 V. Charge soon.", "Rendah, merah. Di bawah 10,8 V. Segera isi."],
     g_blCrit: ["Nearly empty: 1 LED, blinking red. Below 10.2 V. Charge now.", "Hampir habis: 1 LED, berkedip merah. Di bawah 10,2 V. Isi sekarang."],
-    g_blNone: ["No reading: 3 purple LEDs. The light cannot measure its battery (the wire to its TOUT pad is missing) or the controller is not answering.", "Tidak terbaca: 3 LED ungu. Lampu tidak bisa mengukur baterainya (kabel ke pad TOUT belum ada) atau pengendali tidak menjawab."],
+    g_blNone: ["No reading: 3 purple LEDs. The light cannot measure its battery (the divider to its GPIO0 is missing) or the controller is not answering.", "Tidak terbaca: 3 LED ungu. Lampu tidak bisa mengukur baterainya (pembagi tegangan ke GPIO0-nya belum ada) atau pengendali tidak menjawab."],
     g_blNote: ["The ring shows what the battery says while the light is on. It is a guide, not a meter, and it is not tested on real hardware yet.", "Cincin menunjukkan apa yang dikatakan baterai selama lampu menyala. Ini petunjuk, bukan alat ukur, dan belum diuji di perangkat keras asli."],
     g_batTitle: ["Battery and charging", "Baterai dan pengisian"],
     g_bat1: ["Light 1 shows the battery: green, yellow, red, and blinking red when nearly empty. The limits suit a 3S lithium-ion pack (12.6 V full).", "Lampu 1 menunjukkan baterai: hijau, kuning, merah, dan merah berkedip saat hampir habis. Batasnya cocok untuk paket lithium-ion 3S (penuh 12,6 V)."],
@@ -267,8 +267,8 @@
     g_hs5: ["The serial line says go FAILED when the light did not answer: check its power, the distance and its address. It says no light indicator paired when nothing is paired: pair it.", "Jalur serial menyebut go FAILED kalau lampu tidak menjawab: periksa dayanya, jaraknya, dan alamatnya. Ia menyebut no light indicator paired kalau belum dipasangkan: pasangkan."],
     g_hp6: ["Rings flicker, stay dark or show wrong colours", "Cincin berkedip, tetap gelap, atau warnanya salah"],
     g_hs6: ["Check 5 V and ground at the rings, the chain direction (DOUT to DIN), the 2.2 kΩ pull-up and a short data wire. If it still misbehaves, use a 74AHCT125 buffer. Red and green swapped needs a settings change (PlatformIO).", "Periksa 5 V dan ground di cincin, arah rangkaian (DOUT ke DIN), pull-up 2,2 kΩ, dan kabel data yang pendek. Kalau masih bermasalah, pakai buffer 74AHCT125. Merah dan hijau tertukar butuh perubahan pengaturan (PlatformIO)."],
-    g_hp7: ["The install button cannot connect to the ESP-01", "Tombol pasang tidak bisa terhubung ke ESP-01"],
-    g_hs7: ["GPIO0 must be to ground when it powers up or resets. Check that TX and RX are crossed. Let the regulator power the ESP-01, not the adapter's 3V3.", "GPIO0 harus ke ground saat menyala atau reset. Periksa TX dan RX bersilang. Biarkan regulator yang memberi daya ESP-01, bukan 3V3 adaptor."],
+    g_hp7: ["The install button cannot find the board", "Tombol pasang tidak menemukan papan"],
+    g_hs7: ["Use a USB-C cable that carries data, and close any serial monitor. Then hold BOOT, press and release RESET, release BOOT, and try again.", "Pakai kabel USB-C yang membawa data, dan tutup monitor serial. Lalu tahan BOOT, tekan dan lepas RESET, lepas BOOT, dan coba lagi."],
     g_hp8: ["The gate drops when I switch on or install", "Gerbang jatuh saat aku menyalakan atau memasang program"],
     g_hs8: ["That is by design: a magnet without power lets go. Keep the magnet unplugged while you work on the controller.", "Itu memang begitu: magnet tanpa listrik melepas. Biarkan magnet tercabut selagi kamu mengerjakan pengendali."],
     g_hp9: ["The gate is released while idle", "Gerbang terlepas saat diam"],
@@ -282,7 +282,7 @@
     g_hp13: ["A light ring flashes or blinks red", "Satu cincin lampu berkedip merah"],
     g_hs13: ["A battery is low. The bottom ring is the controller's battery, the ring above is the light's own. Charge it before the next race.", "Ada baterai yang rendah. Cincin paling bawah adalah baterai pengendali, cincin di atasnya baterai lampu itu sendiri. Isi sebelum balapan berikutnya."],
     g_hp14: ["Three purple LEDs on a light ring", "Tiga LED ungu di cincin lampu"],
-    g_hs14: ["No battery reading. Ring 3: the wire from the voltage divider to the ESP-01's TOUT pad is missing or loose. Ring 4: the controller is off or out of range, or its battery is below 5 V.", "Baterai tidak terbaca. Cincin 3: kabel dari pembagi tegangan ke pad TOUT ESP-01 belum ada atau lepas. Cincin 4: pengendali mati atau di luar jangkauan, atau baterainya di bawah 5 V."]
+    g_hs14: ["No battery reading. Ring 3: the wire from the voltage divider to the light's GPIO0 is missing or loose. Ring 4: the controller is off or out of range, or its battery is below 5 V.", "Baterai tidak terbaca. Cincin 3: kabel dari pembagi tegangan ke GPIO0 lampu belum ada atau lepas. Cincin 4: pengendali mati atau di luar jangkauan, atau baterainya di bawah 5 V."]
   };
 
   for (var k in G) App.T[k] = G[k];

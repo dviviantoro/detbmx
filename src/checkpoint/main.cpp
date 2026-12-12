@@ -9,7 +9,7 @@
 #include "protocol.h"
 #include "battery.h"
 
-// Checkpoint: ESP32 + VL53L0X. Flash the same firmware to BOTH checkpoints.
+// Checkpoint: ESP32-C3 + VL53L0X. Flash the same firmware to BOTH checkpoints.
 // When the measured distance changes by more than TRIGGER_DELTA_MM from the normal (baseline)
 // distance, it sends a trigger over ESP-NOW. The display decides which one is start/finish:
 // the first checkpoint triggered starts the timer, the other one stops it.
@@ -29,8 +29,8 @@
 //
 // Wiring: VL53L0X VIN->3V3, GND->GND, SDA->SDA_PIN, SCL->SCL_PIN.
 
-#define SDA_PIN 21               // ESP32 default; change for other boards
-#define SCL_PIN 22
+#define SDA_PIN 8
+#define SCL_PIN 9
 #define TRIGGER_DELTA_MM  250    // distance change that counts as a crossing (long range is noisier: was 150 at ~1 m)
 #define CONFIRM_SAMPLES   3      // consecutive readings needed (filters noise and range-edge dropouts)
 #define LONG_RANGE_MODE   true   // VL53L0X long-range profile: reaches about 2 m, noisier and more sensitive to light
@@ -41,7 +41,7 @@
 #define SEND_REPEATS      3      // each trigger is sent several times (the display ignores the repeats)
 
 // Battery: 3S lithium-ion pack (12.6 V full) through a divider to an ADC1 pin (see include/battery.h)
-#define BATTERY_ADC_PIN        34     // input-only ADC1 pin on the ESP32
+#define BATTERY_ADC_PIN        0      // ESP32-C3 ADC1 pin (GPIO 0-4)
 #define BATTERY_DIVIDER_RATIO  6.5556f // (R1 + R2) / R2 = (100k + 18k) / 18k
 
 VL53L0X sensor;
@@ -221,6 +221,9 @@ bool startSensor() {
 
 void setup() {
   Serial.begin(115200);
+#if ARDUINO_USB_CDC_ON_BOOT
+  Serial.setTxTimeoutMs(0);   // logging never delays a trigger when no PC is reading
+#endif
   Wire.begin(SDA_PIN, SCL_PIN);
 
   WiFi.mode(WIFI_STA);

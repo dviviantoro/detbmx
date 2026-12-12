@@ -146,11 +146,11 @@
         { n: 1, l: 0, r: 0, c: 'blue' }, { n: 2, l: 1, r: 1, c: 'amber' }, { n: 3, l: 2, r: 2, c: 'green' }, { n: 4, l: 3, r: 3, c: 'ink' }]) +
       pinBlock('d', 2, t('wBtn'), t('wBtnNote'), '', 'ESP32-C3', ['3', 'GND'], t('wBoxBtn'), [t('leg1'), t('leg2')], [
         { n: 5, l: 0, r: 0, c: 'purple' }, { n: 6, l: 1, r: 1, c: 'ink' }]) +
-      meterBlock('d', 3, 'ESP32-C3', '0', 7);
+      meterBlock('d', 3, 'ESP32-C3', '1', 7);
     $('wires-cp').innerHTML =
-      pinBlock('c', 1, t('wSensor'), t('wSensorNote'), '', 'ESP32', ['3V3', 'GND', '21', '22'], t('wBoxSensor'), ['VIN', 'GND', 'SDA', 'SCL'], [
+      pinBlock('c', 1, t('wSensor'), t('wSensorNote'), '', 'ESP32-C3', ['3V3', 'GND', '8', '9'], t('wBoxSensor'), ['VIN', 'GND', 'SDA', 'SCL'], [
         { n: 1, l: 0, r: 0, c: 'red' }, { n: 2, l: 1, r: 1, c: 'ink' }, { n: 3, l: 2, r: 2, c: 'blue' }, { n: 4, l: 3, r: 3, c: 'amber' }]) +
-      meterBlock('c', 2, 'ESP32', '34', 5);
+      meterBlock('c', 2, 'ESP32-C3', '0', 5);
     renderGateLists();
     if (App.gateWiring) App.gateWiring.render();
     count();

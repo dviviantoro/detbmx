@@ -26,8 +26,8 @@ export function macFromBootLine(line) {
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
- * Waits for the light indicator to print its boot line. The board only prints
- * it while it starts, so the person taps RST or switches it on after this begins.
+ * Waits for the light indicator to print its address line, which it repeats every
+ * two seconds.
  * Resolves to the MAC address, or null when nothing arrived in time.
  */
 export async function readLightMac(transport, { timeoutMs = 30000 } = {}) {
@@ -86,8 +86,8 @@ export async function pairGate(transport, macText, options = {}) {
 
 /**
  * Turns an opened Web Serial port into a transport. Pass the port after
- * port.open({ baudRate: 115200 }). Bytes that are not text (the ESP-01 prints a
- * burst of noise while it restarts) become replacement characters and are skipped.
+ * port.open({ baudRate: 115200 }). Bytes that are not text (boot noise while a
+ * board restarts) become replacement characters and are skipped.
  * nextLine() throws once the port is gone, for example when the cable is pulled.
  */
 export function openSerial(port) {

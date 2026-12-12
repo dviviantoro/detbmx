@@ -11,14 +11,14 @@ float        volts = 0.0f;
 BatteryLevel level = BatteryLevel::Unknown;
 uint32_t     lastSampleMs = 0;
 
-// A reading of 0 or 1023 is a floating or saturated pin, not a battery: say "no reading" for it.
+// Under BAT_PRESENT_V it is a floating pin or no pack, not a battery: say "no reading" for it.
 bool read(float &out) {
 #if BAT_SENSE
-    long sum = 0;
-    for (int i = 0; i < 8; i++) sum += analogRead(A0);
-    int raw = (int)(sum / 8);
-    if (raw <= 1 || raw >= 1022) return false;
-    out = raw / 1023.0f * (BAT_ADC_FULL_MV / 1000.0f) * BAT_DIVIDER_RATIO * BAT_CALIBRATION;
+    uint32_t sum = 0;
+    for (int i = 0; i < 8; i++) sum += analogReadMilliVolts(BAT_PIN);
+    float v = (sum / 8) / 1000.0f * BAT_DIVIDER_RATIO * BAT_CALIBRATION;
+    if (v < BAT_PRESENT_V) return false;
+    out = v;
     return true;
 #else
     (void)out;

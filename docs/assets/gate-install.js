@@ -1,5 +1,5 @@
 /* Gate install page: which gate you are doing (1 or 2), part B (get that gate's light address) and the pair button
-   in part C. The address comes from the light itself, over a USB-to-serial adapter, or is typed by hand. It is kept
+   in part C. The address comes from the light itself, over its USB port, or is typed by hand. It is kept
    in this browser, one per gate. Pairing sends "pair <address>" to the gate controller over its USB serial port.
    The serial work is done by serial-helper.js, which is loaded only when a button needs it. */
 (function () {

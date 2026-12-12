@@ -9,7 +9,7 @@
 //                           ADC pin                             Ratio = (R1 + R2) / R2 = 6.5556
 //
 // The pin sees 1.92 V when the pack is full (12.6 V). Never use 100k + 100k with this pack: that puts 6.3 V on the pin.
-// On an ESP32 use an ADC1 pin (GPIO 32-39) because ADC2 does not work while Wi-Fi/ESP-NOW is on.
+// On the ESP32-C3 use an ADC1 pin (GPIO 0-4): the display has it on GPIO1, the checkpoint on GPIO0.
 
 constexpr uint8_t BATTERY_CELLS = 3;
 

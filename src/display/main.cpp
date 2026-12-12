@@ -73,7 +73,7 @@
 #define ADDRESS_LINE_MS     2000   // how often the serial port repeats this display's address
 
 // ---------- Battery of this display unit (see include/battery.h) ----------
-#define BATTERY_ADC_PIN        0      // ESP32-C3 ADC1 pin (GPIO 0-4)
+#define BATTERY_ADC_PIN        1      // ESP32-C3 ADC1 pin (GPIO 0-4)
 #define BATTERY_DIVIDER_RATIO  6.5556f // (R1 + R2) / R2 = (100k + 18k) / 18k, for the 3S pack
 
 // Logical segment bits used in the font: a=0 b=1 c=2 d=3 e=4 f=5 g=6 dp=7

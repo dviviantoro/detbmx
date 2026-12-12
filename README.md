@@ -5,7 +5,7 @@ Two products that work on their own and fit together on a BMX start hill:
 | | Gate controller | Timer set |
 |---|---|---|
 | What it does | Starts the run: a voice says "ready", a random 2 to 6 s wait, the gates drop together, the light towers run red, yellow, yellow, green and a "go" sounds | Times the run: ride through the first checkpoint and the clock starts, through the second and it stops, a big 7-segment display shows the time |
-| Devices | 2 gate controllers (ESP32-C3) and 2 light indicators (ESP-01) | 1 display unit (ESP32-C3) and 2 checkpoints (ESP32 + VL53L0X) |
+| Devices | 2 gate controllers and 2 light indicators (all ESP32-C3) | 1 display unit and 2 checkpoints (all ESP32-C3, the checkpoints with a VL53L0X) |
 | Link | RS-485 cable between the two controllers, ESP-NOW radio from each controller to its own light | ESP-NOW radio only |
 | Section | [Gate controller](#gate-controller) | [Timer set](#timer-set-7-segment-display--esp-now-checkpoints) |
 
@@ -18,7 +18,7 @@ Two products that work on their own and fit together on a BMX start hill:
 >
 > The gate pages also **pair** each controller with its light indicator from the browser.
 
-> **Status:** both products build, and the logic of each is ported to the in-browser simulators and checked against the real C++ headers from the command line (see [Tests and tools](#tests-and-tools)). **Neither has been tested on hardware yet.** That includes the browser installers and the pairing, which were only tried against a simulated serial port, and the radio range of both products.
+> **Status:** both products build, and the logic of each is ported to the in-browser simulators and checked against the real C++ headers from the command line (see [Tests and tools](#tests-and-tools)). Single devices have been tried on hardware with the bench tests (`*_test`): the gate controller, and on their new pins the light rings, the battery readings and the checkpoint's distance sensor. **The real programs, the two products as a whole, the browser installers, the pairing and the radio range have not been tested on hardware yet.**
 
 ## Repository layout
 
@@ -81,12 +81,12 @@ flowchart LR
     subgraph G1["Gate 1"]
         C1["Controller<br/>ESP32-C3"] -->|MOSFET| M1[Magnet]
         P1[Pedal] --> C1
-        C1 -. "ESP-NOW" .-> L1["Light indicator<br/>ESP-01 + 4 rings"]
+        C1 -. "ESP-NOW" .-> L1["Light indicator<br/>ESP32-C3 + 4 rings"]
     end
     subgraph G2["Gate 2"]
         C2["Controller<br/>ESP32-C3"] -->|MOSFET| M2[Magnet]
         P2[Pedal] --> C2
-        C2 -. "ESP-NOW" .-> L2["Light indicator<br/>ESP-01 + 4 rings"]
+        C2 -. "ESP-NOW" .-> L2["Light indicator<br/>ESP32-C3 + 4 rings"]
     end
     C1 <-->|"RS-485, 115200 baud"| C2
 ```
@@ -110,7 +110,7 @@ At power-up the three lights show red, then green, then blue. The battery limits
 The two bottom rings of every light indicator are battery gauges, so you can read both batteries from the light:
 
 - **Ring 4 (the bottom one)** is the battery of its **gate controller**. The controller already sends its light a link check every second; that message now carries the battery (`bmx_light,0,<decivolts>,<level>,`).
-- **Ring 3** is the battery of **the light indicator itself**, measured through the ESP8266's ADC.
+- **Ring 3** is the battery of **the light indicator itself**, measured through a divider into GPIO0.
 - Rings 1 and 2 stay dark. The more of the 12 LEDs are lit, the fuller the battery: one LED at 10.2 V, all twelve at 12.6 V. Green, yellow and red use the same limits as the controller's first status light (11.4 V and 10.8 V).
 
 The gauges show:
@@ -125,7 +125,7 @@ The gauges show:
 
 If a battery cannot be read, its ring shows **3 purple LEDs** during a check (and nothing otherwise). The light drops the controller's ring when it has not heard the controller for 3.5 s, so an old reading never lingers.
 
-The ESP-01 has no battery input by itself. To read its own battery, solder a wire from a **150 kΩ + 10 kΩ divider** (100 nF across the 10 kΩ) to the **TOUT** pad of the ESP8266 chip (the ADC input, 0 to 1 V; the divider gives 0.79 V at 12.6 V). Without it the light shows "no reading" for itself and everything else keeps working; set `BAT_SENSE` to 0 in [src/light_indicator/config.h](src/light_indicator/config.h) if you never build it. After building it, compare the `[BATTERY]` line in the light's serial log with a multimeter once and adjust `BAT_CALIBRATION`.
+To read its own battery the light needs a **100 kΩ + 18 kΩ divider** (100 nF across the 18 kΩ) from its 3S pack to **GPIO0**, the same as the gate controller: 1.92 V at 12.6 V. Never use two equal resistors with this pack. Without the divider the light shows "no reading" for itself and everything else keeps working. After building it, compare the `[BATTERY]` line in the light's serial log with a multimeter once and adjust `BAT_CALIBRATION` in [src/light_indicator/config.h](src/light_indicator/config.h).
 
 The code for this lives in [lib/gate_protocol/light_view.h](lib/gate_protocol/light_view.h), shared by the light's firmware, the host tests and the website's simulator (which are checked against each other by `node tools/gate-test.js`).
 
@@ -152,15 +152,16 @@ The pedal and both volume buttons are pull-down: LOW at rest, HIGH when pressed.
 
 **GPIO2 is a boot pin.** The ESP32-C3 datasheet says it does not decide the boot mode, but recommends pulling it up because of glitches. The volume down pull-down holds it LOW, and the board it was tried on starts normally. If a board does not start, disconnect the volume down wire and try again.
 
-**Light indicator (ESP-01)**
+**Light indicator (ESP32-C3 Super Mini, `lolin_c3_mini`)**
 
 | Pin | Use |
 |---|---|
-| GPIO2 | LED data through converter channel 1 (LV1), 2.2 kΩ pull-up from HV1 to 5 V, 330 Ω in series to ring 1 DIN. No pull-down: it must be high at boot |
-| EN, RST, GPIO0 | each 10 kΩ to 3.3 V. GPIO0 to GND (jumper) = flash mode |
-| 3.3 V | regulator (500 mA or more) from the 5 V supply |
+| GPIO4 | LED data through converter channel 1 (LV1), 2.2 kΩ pull-up from HV1 to 5 V, 330 Ω in series to ring 1 DIN |
+| GPIO0 | battery voltage through a divider (100 kΩ + 18 kΩ, 100 nF across the 18 kΩ). Optional: see [the batteries on the light indicators](#the-batteries-on-the-light-indicators) |
+| 5V | the 5 V supply that also feeds the rings. Unplug it before connecting USB-C |
 | Rings | 4 × 12 LED WS2818 in a chain, red, yellow, yellow, green, 1000 µF across the 5 V close to ring 1 |
-| TOUT (the ADC pad of the ESP8266 chip) | battery voltage through a divider (150 kΩ + 10 kΩ, 100 nF across the 10 kΩ), a soldered wire. Optional: see [the batteries on the light indicators](#the-batteries-on-the-light-indicators) |
+
+GPIO4 and GPIO0 are the pins of [the bench test](#bench-test-of-the-light-indicator-light_indicator_test).
 
 The data line of the converter's fast channel is marginal for WS2818 LEDs. The 2.2 kΩ pull-up helps; if the rings still flicker or show wrong colours, a 74AHCT125 buffer on 5 V is the usual fix. Neither has been tried on this hardware.
 
@@ -170,8 +171,8 @@ The data line of the converter's fast channel is marginal for WS2818 LEDs. The 2
 
 | Part | What | How |
 |---|---|---|
-| A | Light indicator | ESP-01 on a USB-to-serial adapter, GPIO0 to GND, press Install (one image at offset 0, flash mode DOUT) |
-| B | Its address | The page reads the line `[BOOT] light indicator, MAC …` that the light prints at power-up, or you type the address. Stored in the browser, one per gate |
+| A | Light indicator | ESP32-C3 over its own USB-C, press Install (one merged image at offset 0) |
+| B | Its address | The page reads the line `[BOOT] light indicator, MAC …` that the light repeats every 2 s, or you type the address. Stored in the browser, one per gate |
 | C | Gate controller | Installs the program and the voice clips (bootloader at 0x0, partitions at 0x8000, boot_app0 at 0xE000, firmware at 0x10000, LittleFS at 0x290000) |
 | D | Pairing | The **Pair** button sends the light's address to the controller |
 
@@ -180,7 +181,7 @@ Do it twice, once for each gate: the programs are identical, only the address di
 **With PlatformIO:**
 
 ```bash
-pio run -e light_indicator -t upload                 # each light indicator (ESP-01)
+pio run -e light_indicator -t upload                 # each light indicator
 pio run -e gate_controller -t uploadfs               # voice clips, once per controller
 pio run -e gate_controller -t upload                 # each controller
 pio device monitor -b 115200 --port <port>
@@ -226,7 +227,7 @@ If the DAC board is a PCM5102A, connect its SCK pin to GND, and put an amplifier
 
 ### Bench test of the light indicator (`light_indicator_test`)
 
-Drives the four rings and reads the battery on an ESP32-C3, with no ESP-NOW. It is not the real light indicator, which is the ESP-01 program.
+Drives the four rings and reads the battery on an ESP32-C3, with no ESP-NOW. It is not the real light indicator program (`src/light_indicator`), which uses the same pins. One difference: the test counts the rings from the bottom, while the real program's start sequence begins at the first ring of the chain, the top one.
 
 ```bash
 pio run -e light_indicator_test -t upload
@@ -279,7 +280,7 @@ Set in [src/gate_controller/config.h](src/gate_controller/config.h), [src/light_
 | `BAT_GOOD_V`, `BAT_MEDIUM_V`, `BAT_LOW_V` | 11.4, 10.8, 10.2 | Battery light thresholds (3S lithium-ion), in both config files |
 | `BATTERY_CHECK_HOLD_MS` | 1000 | Both volume buttons held this long: the light shows the batteries |
 | `BAT_EMPTY_MV`, `BAT_FULL_MV` | 10200, 12600 | Light indicator: the voltages for one LED and for all twelve |
-| `BAT_SENSE`, `BAT_DIVIDER_RATIO`, `BAT_CALIBRATION` | 1, 16.0, 1.0 | Light indicator: is the divider on TOUT built, its ratio, and a multimeter correction |
+| `BAT_SENSE`, `BAT_DIVIDER_RATIO`, `BAT_CALIBRATION` | 1, 6.556, 1.0 | Light indicator: is the divider on GPIO0 built, its ratio, and a multimeter correction |
 | `LIGHT_STEP_MS`, `LIGHT_HOLD_MS` | 100, 5000 | Time between rings, and how long all rings stay on |
 | `ESPNOW_CHANNEL`, `RS485_BAUD` | 1, 115200 | Radio channel and cable speed |
 
@@ -305,7 +306,7 @@ Set in [src/gate_controller/config.h](src/gate_controller/config.h), [src/light_
 A wireless race timer made of three devices:
 
 - **1 display unit** (ESP32-C3) that drives a large 4-digit 7-segment display laid out `MM:SS`.
-- **2 checkpoint units** (ESP32 + VL53L0X time-of-flight sensor) that detect someone passing through.
+- **2 checkpoint units** (ESP32-C3 + VL53L0X time-of-flight sensor) that detect someone passing through.
 
 All three devices are battery powered and measure their own battery. The big display is the one indicator of the whole system: before a race it shows whether each checkpoint is connected, whether its distance sensor works, whether its idle distance is in the proper 1.5 - 2 m window, and the battery level of every device. A checkpoint that is not ready makes its half of the display blink.
 
@@ -319,12 +320,12 @@ The two checkpoints are **not labeled**. The first one triggered starts the time
 
 ```mermaid
 flowchart LR
-    subgraph CP1["Checkpoint (ESP32 + VL53L0X)"]
-        S1[VL53L0X] -->|I2C| E1[ESP32]
+    subgraph CP1["Checkpoint (ESP32-C3 + VL53L0X)"]
+        S1[VL53L0X] -->|I2C| E1[ESP32-C3]
         BAT1[Battery + divider] -->|ADC| E1
     end
-    subgraph CP2["Checkpoint (ESP32 + VL53L0X)"]
-        S2[VL53L0X] -->|I2C| E2[ESP32]
+    subgraph CP2["Checkpoint (ESP32-C3 + VL53L0X)"]
+        S2[VL53L0X] -->|I2C| E2[ESP32-C3]
         BAT2[Battery + divider] -->|ADC| E2
     end
     subgraph DSP["Display unit"]
@@ -500,7 +501,7 @@ The packet is 1 byte larger than before the ready check was added, so **flash th
  +-----------+
 ```
 
-- **Battery monitor:** connect the battery through a voltage divider to GPIO 0 (see [Battery monitoring](#battery-monitoring)).
+- **Battery monitor:** connect the battery through a voltage divider to GPIO 1 (see [Battery monitoring](#battery-monitoring)).
 - The display needs its **own power supply**. A display this large cannot be powered from the ESP32. Check the voltage printed on the driver board.
 - The **grounds must be connected** between the ESP32 and the display board.
 - Signal pin labels vary between boards, so match by function (data, clock, latch), not by name.
@@ -508,7 +509,7 @@ The packet is 1 byte larger than before the ready check was added, so **flash th
 
 #### Bench test of the display unit (`display_test`)
 
-Checks the display board, the button and the battery divider without any checkpoint or ESP-NOW. The wiring is that of the display unit above, except that **the battery is on GPIO1** (the real display firmware reads GPIO0):
+Checks the display board, the button and the battery divider without any checkpoint or ESP-NOW. The wiring is that of the display unit above, battery on GPIO1 included:
 
 | ESP32-C3 pin | Connects to |
 |---|---|
@@ -533,24 +534,26 @@ The patterns run one after another. A press of the button skips to the next one.
 
 The serial monitor also prints the voltage, the percent and the millivolts GPIO1 sees every 5 s. Compare the voltage with a multimeter; if it differs, change `BATTERY_DIVIDER_RATIO`.
 
-#### Checkpoint (ESP32 + VL53L0X)
+#### Checkpoint (ESP32-C3 + VL53L0X)
 
 ```
-   ESP32 (esp32dev)                VL53L0X breakout
+   ESP32-C3 (lolin_c3_mini)        VL53L0X breakout
  +-----------------+             +------------------+
  |  3V3            |------------>| VIN              |
  |  GND            |------------>| GND              |
- |  GPIO 21 (SDA)  |<----------->| SDA              |
- |  GPIO 22 (SCL)  |------------>| SCL              |
+ |  GPIO 8 (SDA)   |<----------->| SDA              |
+ |  GPIO 9 (SCL)   |------------>| SCL              |
  +-----------------+             +------------------+
         |
       USB 5 V (or the 3S pack through a 5 V buck converter)
 ```
 
+GPIO8 and GPIO9 are read by the chip while it starts. The pull-ups on the sensor breakout keep both high, which is a normal start; do not hold GPIO9 low at power-up.
+
 - Point the sensor across the path at a wall, post or reflector on the opposite side, **1.5 to 2 m away**: the display only calls a checkpoint ready inside that window. The runner breaks the beam and the reading drops.
 - The VL53L0X reads up to about 1.2 m in its standard mode. The checkpoint firmware switches it to the long-range profile, which can reach about 2 m **only with a light, flat target facing the sensor and not in direct sunlight**. If a checkpoint shows `r` although the target really is at 1.5 - 2 m, read `idle=... mm` on its serial port; a VL53L1X (up to about 4 m) is the usual upgrade, but it needs a different library and firmware.
-- **Battery monitor:** connect the battery through a voltage divider to GPIO 34 (see [Battery monitoring](#battery-monitoring)).
-- If your checkpoint board is not a plain ESP32, change `board` for `env:checkpoint` in [platformio.ini](platformio.ini) and adjust `SDA_PIN` / `SCL_PIN` in [src/checkpoint/main.cpp](src/checkpoint/main.cpp).
+- **Battery monitor:** connect the battery through a voltage divider to GPIO 0 (see [Battery monitoring](#battery-monitoring)).
+- For another ESP32-C3 board layout, adjust `SDA_PIN` / `SCL_PIN` in [src/checkpoint/main.cpp](src/checkpoint/main.cpp).
 
 #### Bench test of one checkpoint (`checkpoint_test`)
 
@@ -587,14 +590,14 @@ Every device runs from a **3-cell lithium-ion pack (12.6 V full)** and measures 
 ```
   Battery +  ----[ R1 100k ]----+----[ R2 18k ]---- GND        100 nF across R2
                                 |
-                           ADC pin  (display: GPIO 0, checkpoint: GPIO 34)
+                           ADC pin  (display: GPIO 1, checkpoint: GPIO 0)
 ```
 
 - **Do not use 100k + 100k.** With a 12.6 V pack that puts 6.3 V on the pin, which can damage the board. With 100k + 18k the pin sees 1.92 V.
 - The firmware multiplies the pin voltage back using `BATTERY_DIVIDER_RATIO` = (R1 + R2) / R2 = 6.5556. Change it if you use different resistors, or to match a multimeter reading.
 - The percent is that of the average cell: pack voltage / 3 on a typical discharge curve in [include/battery.h](include/battery.h), so treat it as approximate. "Low" (15 %) is about 11.15 V for the pack. For other chemistries or cell counts, change `BATTERY_CELLS`, the table and the divider.
 - **The boards cannot run from 12.6 V.** Power each one from its pack through a step-down (buck) converter set to 5 V, into the 5V / VIN pin, and charge the pack with a 3-cell charger.
-- Use an **ADC1** pin on the ESP32 checkpoint (GPIO 32 to 39). ADC2 pins stop working while Wi-Fi/ESP-NOW is on.
+- Use an **ADC1** pin (GPIO 0 to 4 on the ESP32-C3). GPIO5, the only ADC2 pin, does not work with this Arduino core.
 - The divider draws about 0.1 mA all the time, so disconnect the pack when the timer is put away.
 - The display shows 0 % when powered from USB only with no battery connected, or when the pin floats. That is expected until the battery is wired.
 
@@ -651,7 +654,7 @@ pio device monitor -b 115200 --port <port>
 
 The port on macOS looks like `/dev/cu.usbmodemXXXX`. Do not use `/dev/cu.Bluetooth-Incoming-Port`.
 
-**No USB-serial adapter (CP2102 / CH340)?** You only need one for a board with no USB connector. The ESP32-C3 display unit has native USB, and a normal ESP32 DevKit has a CP2102 or CH340 chip on the board. For a bare ESP32 module, wire an adapter (adapter TXD to RX0 / GPIO 3, RXD to TX0 / GPIO 1, GND to GND, GPIO 0 to GND while flashing). The guide page lists this under *For the technical helper* in step 2.
+**No USB-serial adapter is needed:** every board here is an ESP32-C3 with native USB. If a board is not found, hold BOOT, press and release RESET, release BOOT, and try again.
 
 ---
 
@@ -682,8 +685,8 @@ The port on macOS looks like `/dev/cu.usbmodemXXXX`. Do not use `/dev/cu.Bluetoo
 | `LOW_BATTERY_CLEAR_PCT` | display | 18 | The dot stops blinking again at or above this |
 | `LOW_BATTERY_DOTS` | display | true | `false` switches the dot indicators off |
 | `DOT_BLINK_MS` | display | 400 | Time the dot stays on, and then off |
-| `BATTERY_ADC_PIN` | display | 0 | ADC pin for the divider |
-| `BATTERY_ADC_PIN` | checkpoint | 34 | ADC pin for the divider (ADC1 only) |
+| `BATTERY_ADC_PIN` | display | 1 | ADC pin for the divider |
+| `BATTERY_ADC_PIN` | checkpoint | 0 | ADC pin for the divider (ADC1 only) |
 | `BATTERY_DIVIDER_RATIO` | both | 6.5556 | (R1 + R2) / R2 = (100 kΩ + 18 kΩ) / 18 kΩ, for the 3S pack |
 | `STATUS_INTERVAL_MS` | [protocol.h](include/protocol.h) | 1000 | How often a checkpoint sends its heartbeat |
 | `ESPNOW_CHANNEL` | [protocol.h](include/protocol.h) | 1 | Must be the same on all devices |

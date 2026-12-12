@@ -807,20 +807,17 @@
         <section>
           <p class="groupname" data-t="g_gLight"></p>
           <ul class="parts">
-            <li><svg class="icon"><use href="#i-esp"/></svg><span data-t="g_pEsp01"></span></li>
+            <li><svg class="icon"><use href="#i-esp"/></svg><span data-t="g_pC3"></span></li>
             <li><svg class="icon"><use href="#i-light"/></svg><span data-t="g_pRings"></span></li>
-            <li><svg class="icon"><use href="#i-pwr"/></svg><span data-t="g_pReg"></span></li>
             <li><svg class="icon"><use href="#i-wire"/></svg><span data-t="g_pConvL"></span></li>
             <li><svg class="icon"><use href="#i-pwr"/></svg><span data-t="g_pSupply"></span></li>
             <li><svg class="icon"><use href="#i-res"/></svg><span data-t="g_pResL"></span></li>
-            <li><svg class="icon"><use href="#i-btn"/></svg><span data-t="g_pJumper"></span></li>
           </ul>
           <p class="note-small" data-t="g_pTwo"></p>
         </section>
         <section>
           <p class="groupname" data-t="g_gWhole"></p>
           <ul class="parts">
-            <li><svg class="icon"><use href="#i-usb"/></svg><span data-t="g_pSerial"></span></li>
             <li><svg class="icon"><use href="#i-usb"/></svg><span data-t="g_pCable"></span></li>
             <li><svg class="icon"><use href="#i-pc"/></svg><span data-t="g_pPc"></span></li>
             <li><svg class="icon"><use href="#i-meter"/></svg><span data-t="g_pMeter"></span></li>
@@ -907,6 +904,7 @@
       <details>
         <summary data-t="helper"></summary>
         <h4 data-t="g_pinsTitle"></h4>
+        <p><b data-t="g_pinsCtrl"></b></p>
         <table class="pins">
           <tr><td>GPIO0</td><td data-t="g_pin0"></td></tr>
           <tr><td>GPIO1</td><td data-t="g_pin1"></td></tr>
@@ -919,9 +917,13 @@
           <tr><td>GPIO20</td><td data-t="g_pin20"></td></tr>
           <tr><td>GPIO21</td><td data-t="g_pin21"></td></tr>
         </table>
+        <p><b data-t="g_pinsLight"></b></p>
+        <table class="pins">
+          <tr><td>GPIO0</td><td data-t="g_pinL0"></td></tr>
+          <tr><td>GPIO4</td><td data-t="g_pinL4"></td></tr>
+        </table>
         <div class="tip"><p data-t="g_bootPins"></p></div>
         <div class="tip"><p data-t="g_dataLine"></p></div>
-        <figure class="paper"><img src="img/esp01-pinout-mischianti.png" width="1651" height="486" loading="lazy" alt="" data-t-alt="g_pinoutAlt"><figcaption data-t="g_pinoutCap"></figcaption></figure>
       </details>
 
       <div class="pager"><a class="btn ghost" href="#gate" data-t="back"></a><a class="btn primary" href="#gate-install" data-t="next"></a></div>
