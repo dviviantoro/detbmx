@@ -117,7 +117,8 @@ void reportBattery(uint32_t now) {
                       "(needs 760 mV or more). USB only, a loose wire on GPIO0 or no common ground\n",
                       (unsigned)(sum / 16));
     } else {
-        Serial.printf("[BATTERY] %.2f V, %s\n", battery.volts(), levelName(level));
+        Serial.printf("[BATTERY] %.2f V, %s (GPIO%u sees about %.0f mV)\n", battery.volts(), levelName(level), PIN_BATTERY,
+                      battery.volts() / (BAT_DIVIDER_RATIO * BAT_CALIBRATION) * 1000.0f);
     }
 }
 

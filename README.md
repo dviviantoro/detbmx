@@ -246,7 +246,7 @@ The chain starts at the top ring and the lamp works from the bottom, so the test
 | 4 `start` | The start light from the bottom: red, yellow, yellow, green, 100 ms apart, held for 3 s |
 | 5 `battery` | A live gauge of the battery on ring 2 from the bottom, where the light indicator shows its own: 1 to 12 LEDs, green good, yellow medium, red low, blinking red nearly empty, three purple LEDs with no reading |
 
-The serial monitor also prints the battery voltage and its level every 5 s, the same way as in the gate controller test (see there for the calibration). With no reading it says every 2 s what GPIO0 sees in millivolts: a 12.6 V pack gives about 1900 mV, so a value near 350 to 450 mV means no voltage reaches the pin (battery off, a loose wire on GPIO0, or the battery minus not joined to the ESP32 ground). Type 1 to 5 in the serial monitor to repeat only that pattern, and `a` to run all of them again. If your chain starts at the bottom ring instead, set `CHAIN_STARTS_AT_TOP` to `false`.
+The serial monitor also prints the battery voltage, its level and the millivolts GPIO0 sees every 5 s, the same way as in the gate controller test (see there for the calibration). The millivolts let you check the divider with a multimeter: pack voltage divided by 6.556 should match them. With no reading it says every 2 s what GPIO0 sees in millivolts: a 12.6 V pack gives about 1900 mV, so a value near 350 to 450 mV means no voltage reaches the pin (battery off, a loose wire on GPIO0, or the battery minus not joined to the ESP32 ground). Type 1 to 5 in the serial monitor to repeat only that pattern, and `a` to run all of them again. If your chain starts at the bottom ring instead, set `CHAIN_STARTS_AT_TOP` to `false`.
 
 ### Pairing a controller with its light
 
