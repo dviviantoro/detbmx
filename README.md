@@ -224,10 +224,10 @@ If the DAC board is a PCM5102A, connect its SCK pin to GND, and put an amplifier
 
 ### Bench test of the light indicator (`light_indicator_test`)
 
-Drives the four rings on their own: no ESP-NOW and no battery reading. The wiring is the light indicator's (LED data on GPIO2 through the converter).
+Drives the four rings on their own: no ESP-NOW and no battery reading. LED data is on **GPIO4** (through the level converter, if you use one). A bare ESP-01 does not bring GPIO4 out: use an ESP8266 board that does, and set `board` in the environment.
 
 ```bash
-pio run -e light_indicator_test -t upload    # GPIO0 to GND while it uploads, as for the light indicator
+pio run -e light_indicator_test -t upload    # a bare ESP-01 needs GPIO0 to GND while it uploads
 pio device monitor -e light_indicator_test
 ```
 

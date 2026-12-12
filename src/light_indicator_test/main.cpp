@@ -1,6 +1,6 @@
-// Bench test of the light indicator's four LED rings (ESP-01). Nothing else: no ESP-NOW, no battery reading.
+// Bench test of the light indicator's four LED rings. Nothing else: no ESP-NOW, no battery reading.
 //
-// 4 rings of 12 WS2818, chained DOUT -> DIN, data on GPIO2 through the level converter, like the light indicator.
+// 4 rings of 12 WS2818, chained DOUT -> DIN, data on GPIO4 (through the level converter, if there is one).
 // The chain STARTS AT THE TOP: the first ring of the chain is the top ring of the lamp and the last one is the
 // bottom ring. The lamp must work FROM THE BOTTOM, so every pattern below counts the rings from the bottom: the
 // last ring of the chain is "ring 1". Set CHAIN_STARTS_AT_TOP to false if your chain is wired the other way round.
@@ -13,7 +13,7 @@
 // All four run in turn, again and again. Type 1, 2, 3 or 4 in the serial monitor (115200) to repeat only that
 // one, and a for all of them again.
 //
-//   pio run -e light_indicator_test -t upload       (GPIO0 to GND while it uploads, as for the light indicator)
+//   pio run -e light_indicator_test -t upload       (a bare ESP-01 needs GPIO0 to GND while it uploads)
 //   pio device monitor -e light_indicator_test
 
 #include <Adafruit_NeoPixel.h>
@@ -21,7 +21,7 @@
 
 namespace {
 
-constexpr uint8_t  PIN_LEDS = 2;
+constexpr uint8_t  PIN_LEDS = 4;
 constexpr uint8_t  RING_COUNT = 4;
 constexpr uint8_t  LEDS_PER_RING = 12;
 constexpr uint16_t LED_COUNT = RING_COUNT * LEDS_PER_RING;
