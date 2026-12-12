@@ -3,10 +3,12 @@
 //
 //   Pedal held 0.5 s : "ready" voice, random wait, "go" tones. The magnet releases on the long
 //                      fourth tone and holds again 4 s later.
-//   With another controller on the RS-485 bus:
-//     pedal let go after 0.5 to 3 s : the same run
+//   With another controller on the RS-485 bus, and no master yet:
+//     pedal let go after 0.5 to 3 s : the same run, on this controller only
 //     pedal held 3 s                : this one is the master and says so, the others are slaves and
 //                                     say so 1 s after the master has finished
+//   Then only the master's pedal does anything: its run happens on every controller, and all the
+//   magnets release together. A slave whose RS-485 cable is unplugged works on its own again.
 //   Volume up / down : one step louder / quieter, with a short tone higher / lower than the last.
 //   Battery          : the voltage of a 3S pack on GPIO0 (through a divider) is printed every 5 s.
 //
@@ -20,6 +22,7 @@
 
 #include <Arduino.h>
 #include <ESP_I2S.h>
+#include <esp_timer.h>
 #include <LittleFS.h>
 #include <math.h>
 #include <battery_monitor.h>   // the controller's own battery code, from lib/device_status
@@ -67,6 +70,9 @@ constexpr uint32_t CLAIM_REPEAT_MS   = 50;
 constexpr uint32_t BUS_QUIET_MS      = 3;      // wait this long after a received byte before sending
 constexpr uint32_t BUS_MAX_DEFER_MS  = 50;     // ...but not longer than this
 constexpr uint32_t BUS_ALONE_LOG_MS  = 10000;
+constexpr int      RUN_REPEATS       = 2;      // the master sends each step of a run twice more
+constexpr uint32_t RUN_REPEAT_MS     = 10;
+constexpr uint32_t FOLLOW_TIMEOUT_MS = 15000;  // a slave gives up a run when no "go" comes
 
 // ---------------------------------------------------------------- battery
 // 3S lithium-ion pack (12.6 V full):   battery + --- 100k ---+--- 18k --- GND      100 nF across the 18k
@@ -156,19 +162,75 @@ void pumpSound() {
     }
 }
 
+// ---------------------------------------------------------------- RS-485, sending
+gate::RoleTracker roles;         // who is master, from lib/gate_protocol
+uint32_t selfId = 0;
+uint32_t roleSendAt = 0;
+int      claimRepeats = 0;
+char     runMsg[gate::MAX_MESSAGE];
+int      runRepeats = 0;
+uint32_t runSendAt = 0;
+
+void busSend(const char *msg) {
+    Serial1.print("\n");         // ends whatever noise the receivers have collected
+    Serial1.println(msg);
+    Serial1.flush();             // back when the last byte has left
+}
+
 // ---------------------------------------------------------------- the run
 enum class Race : uint8_t { Idle, Ready, Wait, Go };
 Race     race = Race::Idle;
+bool     following = false;      // a slave's run: the master says when the go tones start
+uint16_t runNumber = 0;          // the runs started here, or the master's run a slave follows
 uint32_t stageAt = 0;
 uint32_t waitMs = 0;
-uint32_t releasedAt = 0;
-bool     released = false;
+bool     slaveClipDue = false;   // "I am slave" still to be said
+uint32_t slaveClipAt = 0;
+
+// The magnet is released by a timer, not by loop(): sending sound can hold loop() up for 15 ms,
+// and gates on one bus should drop together.
+esp_timer_handle_t dropTimer = nullptr;
+volatile bool      released = false;
+volatile uint32_t  releasedAt = 0;
+bool               releaseLogged = false;
+
+void releaseMagnet(void *) {
+    digitalWrite(PIN_MAGNET, MAGNET_DROP);
+    releasedAt = millis();
+    released = true;
+}
 
 void setMagnet(bool hold) {
     digitalWrite(PIN_MAGNET, hold ? MAGNET_HOLD : MAGNET_DROP);
     Serial.println(hold ? "[MAGNET] on, gate held" : "[MAGNET] off, gate released");
 }
 
+// The master tells the slaves a step of its run: at once, and again in case a message collides.
+void tellSlaves(gate::RunStep step) {
+    if (roles.role() != gate::BusRole::Master) return;
+    gate::formatRun(runMsg, sizeof(runMsg), selfId, runNumber, step);
+    busSend(runMsg);
+    runRepeats = RUN_REPEATS;
+    runSendAt = millis() + RUN_REPEAT_MS;
+}
+
+void beginReady() {
+    released = false;
+    releaseLogged = false;
+    stageAt = millis();
+    race = Race::Ready;
+    playClip("/ready.wav");
+}
+
+// The "go" tones, with the release timed from their start.
+void startGo() {
+    Serial.println("[RACE] go tones");
+    race = Race::Go;
+    playClip("/go.wav");
+    esp_timer_start_once(dropTimer, DROP_AT_MS * 1000ULL);
+}
+
+// The pedal of this controller.
 void startRace() {
     if (race != Race::Idle) {
         Serial.println("[RACE] already running");
@@ -178,9 +240,43 @@ void startRace() {
         Serial.println("[RACE] cannot start without sound, see the messages at start-up");
         return;
     }
+    following = false;
+    runNumber++;
+    tellSlaves(gate::RunStep::Ready);
     Serial.println("[RACE] ready voice");
-    playClip("/ready.wav");
-    race = Race::Ready;
+    beginReady();
+}
+
+// Gives up a run before the release: the gate stays held. A released gate holds again on its own.
+void abandonRace(const char *why) {
+    if (race == Race::Idle || released) return;
+    esp_timer_stop(dropTimer);
+    race = Race::Idle;
+    following = false;
+    if (source != Source::None) {
+        source = Source::Silence;
+        samplesLeft = FLUSH_FRAMES;
+    }
+    Serial.printf("[RACE] stopped, %s: the gate stays held\n", why);
+}
+
+// A slave: a step of the master's run.
+void followRun(const gate::RunMessage &m) {
+    if (m.step == gate::RunStep::Ready) {
+        if (following && race != Race::Idle && m.run == runNumber) return;   // a repeat
+        if (race == Race::Go) return;      // its own run is already dropping: let it finish
+        if (!i2sOk || !clipsOk) {
+            Serial.println("[RACE] no sound here, so the gate stays held: riders would get no warning");
+            return;
+        }
+        slaveClipDue = false;
+        following = true;
+        runNumber = m.run;
+        Serial.println("[RACE] the master's ready voice");
+        beginReady();
+    } else if (following && race == Race::Ready && m.run == runNumber) {
+        startGo();      // only after its "ready": a gate never drops unannounced
+    }
 }
 
 void updateRace(uint32_t now) {
@@ -188,6 +284,10 @@ void updateRace(uint32_t now) {
         case Race::Idle:
             break;
         case Race::Ready:
+            if (following) {
+                if ((int32_t)(now - stageAt) > (int32_t)FOLLOW_TIMEOUT_MS) abandonRace("no go from the master");
+                break;
+            }
             if (soundBusy()) break;
             waitMs = random(WAIT_MIN_MS, WAIT_MAX_MS + 1);
             stageAt = now;
@@ -196,21 +296,19 @@ void updateRace(uint32_t now) {
             break;
         case Race::Wait:
             if (now - stageAt < waitMs) break;
-            Serial.println("[RACE] go tones");
-            playClip("/go.wav");
-            stageAt = now;
-            released = false;
-            race = Race::Go;
+            tellSlaves(gate::RunStep::Go);
+            startGo();
             break;
         case Race::Go:
-            if (!released) {
-                if (now - stageAt < DROP_AT_MS) break;
-                setMagnet(false);
-                released = true;
-                releasedAt = now;
-            } else if (now - releasedAt >= DROP_MS) {
+            if (!released) break;
+            if (!releaseLogged) {
+                releaseLogged = true;
+                Serial.println("[MAGNET] off, gate released");
+            }
+            if ((int32_t)(now - releasedAt) >= (int32_t)DROP_MS) {     // signed: the timer may be ahead of `now`
                 setMagnet(true);
                 race = Race::Idle;
+                following = false;
                 Serial.println("[RACE] finished, ready for the next one");
             }
             break;
@@ -218,12 +316,7 @@ void updateRace(uint32_t now) {
 }
 
 // ---------------------------------------------------------------- master and slave
-gate::RoleTracker roles;
 uint32_t masterClipMs = 0;       // length of master.wav, measured at start-up
-bool     slaveClipDue = false;
-uint32_t slaveClipAt = 0;
-uint32_t roleSendAt = 0;
-int      claimRepeats = 0;
 uint32_t lastRxAt = 0;
 uint32_t rxBytes = 0;
 
@@ -233,7 +326,7 @@ void becomeMaster(uint32_t now) {
         return;
     }
     if (!roles.claim(now)) return;
-    Serial.println("[ROLE] MASTER: pedal held, telling the others");
+    Serial.println("[ROLE] MASTER: only this pedal starts runs now");
     slaveClipDue = false;
     if (i2sOk && clipsOk) playClip("/master.wav");
     roleSendAt = now;            // tell them at once
@@ -241,9 +334,15 @@ void becomeMaster(uint32_t now) {
 }
 
 void handleLine(const char *line, uint32_t now) {
+    gate::RunMessage run;
+    if (gate::parseRun(line, run)) {
+        if (roles.onRun(run, now)) followRun(run);
+        return;
+    }
     gate::RoleMessage m;
     if (!gate::parseRole(line, m) || !roles.onMessage(m, now)) return;
     Serial.printf("[ROLE] SLAVE: controller %08lx is the master\n", (unsigned long)m.from);
+    if (following) abandonRace("another controller is the master");
     slaveClipDue = true;         // the master started speaking just now
     slaveClipAt = now + masterClipMs + SLAVE_AFTER_MS;
 }
@@ -265,12 +364,22 @@ void updateBus(uint32_t now) {
         }
     }
 
+    if (roles.update(now)) {
+        Serial.println("[ROLE] the master is not heard any more: this controller is on its own again");
+        slaveClipDue = false;
+        if (following) abandonRace("the master is gone");
+    }
+
+    if (runRepeats > 0 && (int32_t)(now - runSendAt) >= 0) {
+        busSend(runMsg);
+        runRepeats--;
+        runSendAt = now + RUN_REPEAT_MS;
+    }
+
     if ((int32_t)(now - roleSendAt) >= 0 && (now - lastRxAt >= BUS_QUIET_MS || now - roleSendAt >= BUS_MAX_DEFER_MS)) {
         char msg[gate::MAX_MESSAGE];
         roles.format(msg, sizeof(msg));
-        Serial1.print("\n");                    // ends whatever noise the receivers have collected
-        Serial1.println(msg);
-        Serial1.flush();
+        busSend(msg);
         if (claimRepeats > 0) {
             claimRepeats--;
             roleSendAt = now + CLAIM_REPEAT_MS;
@@ -284,8 +393,9 @@ void updateBus(uint32_t now) {
     bool connected = roles.connected(now);
     if (connected != wasConnected) {
         wasConnected = connected;
-        Serial.println(connected ? "[BUS] another controller is connected: hold the pedal 3 s to be the master"
-                                 : "[BUS] no other controller heard");
+        if (!connected) Serial.println("[BUS] no other controller heard");
+        else if (roles.role() == gate::BusRole::None) Serial.println("[BUS] another controller is connected: hold the pedal 3 s to be the master");
+        else Serial.println("[BUS] another controller is connected");
     }
     if (!connected && (int32_t)(now - aloneLogAt) >= 0) {
         aloneLogAt = now + BUS_ALONE_LOG_MS;
@@ -334,8 +444,9 @@ Button volDown(PIN_VOL_DOWN, BUTTON_PRESSED);
 uint32_t footDownAt = 0;
 bool     footUsed = true;     // true = this press has already been handled
 
-// Alone, holding the pedal for FOOT_HOLD_MS starts a run. With another controller on the bus a run
-// starts when the pedal is let go, so that keeping it down until MASTER_HOLD_MS can mean something else.
+// Alone, or as the master, holding the pedal for FOOT_HOLD_MS starts a run. With another controller on
+// the bus and no master yet, a run starts when the pedal is let go, so that keeping it down until
+// MASTER_HOLD_MS can mean "be the master". A slave's pedal does nothing.
 void updatePedal(uint32_t now) {
     bool wasDown = foot.down;
     if (foot.pressed(now)) {
@@ -343,15 +454,22 @@ void updatePedal(uint32_t now) {
         footUsed = false;
         Serial.println("[PEDAL] down");
     }
-    bool connected = roles.connected(now);
+    if (roles.role() == gate::BusRole::Slave) {
+        if (foot.down && !footUsed) {
+            footUsed = true;
+            Serial.println("[PEDAL] ignored: this is a slave. Unplug the RS-485 cable to use it on its own");
+        }
+        return;
+    }
+    bool choosing = roles.role() == gate::BusRole::None && roles.connected(now);
     if (wasDown && !foot.down && !footUsed) {
         footUsed = true;
-        if (connected && now - footDownAt >= FOOT_HOLD_MS) startRace();
+        if (choosing && now - footDownAt >= FOOT_HOLD_MS) startRace();
         else Serial.printf("[PEDAL] let go too early, hold it %lu ms\n", (unsigned long)FOOT_HOLD_MS);
     }
-    if (foot.down && !footUsed && now - footDownAt >= (connected ? MASTER_HOLD_MS : FOOT_HOLD_MS)) {
+    if (foot.down && !footUsed && now - footDownAt >= (choosing ? MASTER_HOLD_MS : FOOT_HOLD_MS)) {
         footUsed = true;
-        if (connected) becomeMaster(now);
+        if (choosing) becomeMaster(now);
         else startRace();
     }
 }
@@ -433,9 +551,15 @@ void setup() {
     Serial.printf("[BATTERY] divider %.0fk + %.0fk, ratio %.3f\n", BAT_R_TOP_K, BAT_R_BOTTOM_K, BAT_DIVIDER_RATIO);
     reportBattery(millis());
 
+    esp_timer_create_args_t dropArgs = {};
+    dropArgs.callback = releaseMagnet;
+    dropArgs.name = "drop";
+    esp_timer_create(&dropArgs, &dropTimer);
+
     Serial1.begin(gate::RS485_BAUD, SERIAL_8N1, PIN_RS485_RX, PIN_RS485_TX);
-    roles = gate::RoleTracker(nodeId());
-    Serial.printf("[BUS] RS-485 on RX GPIO20, TX GPIO21, this controller is %08lx\n", (unsigned long)nodeId());
+    selfId = nodeId();
+    roles = gate::RoleTracker(selfId);
+    Serial.printf("[BUS] RS-485 on RX GPIO20, TX GPIO21, this controller is %08lx\n", (unsigned long)selfId);
 
     playTone(300 + 100 * volume);    // "I am alive"
     Serial.printf("[TEST] ready, volume %d/%d. Hold the pedal to start.\n", volume, VOLUME_MAX);

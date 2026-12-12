@@ -203,8 +203,11 @@ pio device monitor -e gate_controller_test    # every press and magnet change is
 | Press volume up | One step louder (up to 10), with a tone higher than the last |
 | Press volume down | One step quieter (down to 1), with a tone lower than the last |
 | Do nothing | The serial monitor prints the battery voltage and its level (good, medium, low, critical) every 5 s, and at once when the level changes |
-| With another controller on the RS-485 bus: hold the pedal 3 s | This controller is the **master** and says so. All others are **slaves** and say so 1 s after the master has finished |
-| With another controller on the RS-485 bus: let the pedal go after 0.5 to 3 s | The same run as above |
+| Another controller on the RS-485 bus, no master yet: hold the pedal 3 s | This controller is the **master** and says so. All others are **slaves** and say so 1 s after the master has finished |
+| Another controller on the RS-485 bus, no master yet: let the pedal go after 0.5 to 3 s | The same run as above, on this controller only |
+| On the master: hold the pedal 0.5 s | The run happens on every controller: each plays the voice and the tones, and all magnets release together |
+| On a slave: the pedal | Nothing. Only the master starts runs |
+| On a slave: unplug its RS-485 cable | After about 4 s it works on its own again. Plugged back in, it joins the master again |
 
 The volume starts at 1, the quietest step, after every power-up or reset.
 
@@ -225,13 +228,13 @@ All three buttons are pull-down: the pin is LOW at rest and HIGH when pressed.
 
 **RS-485:** use a module that switches direction by itself (only TX and RX). Between the controllers join A to A, B to B and ground to ground. A module with a MAX485 chip needs 5 V, and then its data out is 5 V too: bring it to GPIO20 through the level converter or a divider. A MAX3485 module runs from 3V3 and connects directly. Modules label their TXD and RXD pins in different ways, so if nothing is heard, swap the two wires.
 
-**Master and slave:** nobody has a role at power-up. The master is whoever's pedal was held 3 s last (both at once: still only one of them), and a controller switched on later learns the role from the others. While another controller is connected, a run starts when the pedal is let go, not after 0.5 s, so that holding on can mean something else. Alone, nothing changes. So far the roles only do the announcement: each pedal still runs its own gate. Without a connection, check the module's power, the TX and RX wires and the A and B wires. The monitor prints every 10 s how many bytes have arrived.
+**Master and slave:** nobody has a role at power-up, and a controller switched on or plugged in later learns it from the others. While another controller is connected and there is no master, a run starts when the pedal is let go, not after 0.5 s, so that holding on can mean "be the master". The master sends "ready" and then "go" over the cable. "Go" comes at the start of the tones, 0.86 s before the release, and every controller releases its own magnet on a hardware timer. A slave drops only after it has played "ready" for that run: one that is plugged in or unplugged halfway stays held. A slave that was already told "go" releases and holds again by itself. If the master is switched off, the slaves are on their own again after about 4 s. Without a connection, check the module's power, the TX and RX wires and the A and B wires. The monitor prints every 10 s how many bytes have arrived.
 
 **Battery:** the test uses the controller's own battery code with the levels of a 3S pack. Compare the printed voltage with a multimeter and set `BAT_CALIBRATION` to multimeter volts divided by printed volts. The magnet is a load, so the voltage reads a little lower while it holds. Without a battery (USB only) the log says "no reading".
 
 **GPIO2 is a boot pin**, see the note under Wiring above. The test board starts normally with the pull-down on it.
 
-If the DAC board is a PCM5102A, connect its SCK pin to GND, and put an amplifier between it and the speaker. The magnet is powered as soon as the program starts: keep riders off the gate.
+If the DAC board is a PCM5102A, connect its SCK pin to GND, and put an amplifier between it and the speaker. The magnet is powered as soon as the program starts: keep riders off the gate, and remember that the master's pedal drops every connected gate.
 
 ### Bench test of the light indicator (`light_indicator_test`)
 

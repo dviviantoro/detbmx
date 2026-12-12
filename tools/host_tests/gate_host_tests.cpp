@@ -316,6 +316,19 @@ static void roleMessages() {
         assert(!parseRole(b, out));
 }
 
+static void runMessages() {
+    using namespace gate;
+    char m[MAX_MESSAGE]; RunMessage out; RoleMessage role;
+    formatRun(m, sizeof m, 0x2A, 7, RunStep::Ready);
+    assert(!strcmp(m, "bmx,0000002a,C,7,1,") && !parseRole(m, role));
+    assert(parseRun(m, out) && out.from == 0x2A && out.run == 7 && out.step == RunStep::Ready);
+    formatRun(m, sizeof m, 0xDEADBEEF, 65535, RunStep::Go);
+    assert(parseRun(m, out) && out.run == 65535 && out.step == RunStep::Go);
+    for (const char *b : {"", "bmx,", "bmx,12345678,R,1,1,", "bmx,12345678,C,1,0,", "bmx,12345678,C,1,3,", "bmx,12345678,C,65536,1,",
+                          "bmx,12345678,C,1,1", "bmx,12345678,C,1,1,x", "bmx,12345678,C,,1,", "bmx,1234567,C,1,1,"})
+        assert(!parseRun(b, out));
+}
+
 static void busRole() {
     using namespace gate;
     {   // alone on the bus: holding the pedal does not make a master
@@ -333,13 +346,39 @@ static void busRole() {
         assert(deliver(b, c, 201) && c.role() == BusRole::Slave);
         assert(!deliver(b, a, 1200));                              // the same claim again changes nothing
         assert(!deliver(a, b, 1200) && b.role() == BusRole::Master);
-
-        assert(a.claim(1300) && a.role() == BusRole::Master);      // another pedal held later takes over
-        assert(deliver(a, b, 1301) && b.role() == BusRole::Slave && b.masterId() == 1);
-        assert(deliver(a, c, 1301) && c.masterId() == 1);
-        assert(a.claim(5000) == false);                            // nothing heard for a while: alone again
-        deliver(b, a, 5000);
-        assert(a.claim(5001) && deliver(a, b, 5002));              // held again: the slaves are told again
+        assert(!a.claim(1300) && a.role() == BusRole::Slave);      // a slave cannot take over
+        assert(!a.update(1300) && !b.update(99999) && b.role() == BusRole::Master);   // the master stays master
+    }
+    {   // a slave whose cable is unplugged is on its own again, and joins again when plugged back
+        RoleTracker a(1), b(2);
+        deliver(a, b, 100); deliver(b, a, 100);
+        a.claim(200); deliver(a, b, 201);
+        deliver(a, b, 1200); deliver(a, b, 2200);                  // the master keeps saying so
+        assert(!b.update(2200 + ROLE_PEER_TIMEOUT_MS - 1) && b.role() == BusRole::Slave);
+        assert(b.update(2200 + ROLE_PEER_TIMEOUT_MS) && b.role() == BusRole::None);
+        assert(!b.update(2200 + ROLE_PEER_TIMEOUT_MS + 1));        // reported once
+        assert(deliver(a, b, 9000) && b.role() == BusRole::Slave); // plugged back: told again
+    }
+    {   // the master is switched off: slaves that still hear each other are let go too
+        RoleTracker a(1), b(2), c(3);
+        deliver(a, b, 100); deliver(b, a, 100);
+        a.claim(200); deliver(a, b, 201); deliver(a, c, 201);
+        deliver(b, c, 3000); deliver(c, b, 3000);
+        assert(b.update(201 + ROLE_PEER_TIMEOUT_MS) && c.update(201 + ROLE_PEER_TIMEOUT_MS));
+        assert(b.connected(3800) && b.claim(3800) && deliver(b, c, 3801) && c.masterId() == 2);
+        assert(deliver(b, a, 3802) && a.role() == BusRole::Slave);  // the old master returns as a slave
+    }
+    {   // only the master's run steps count, and they show it is still there
+        RoleTracker a(1), b(2), c(3);
+        deliver(a, b, 100); deliver(b, a, 100);
+        a.claim(200); deliver(a, b, 201);
+        char line[MAX_MESSAGE]; RunMessage run;
+        formatRun(line, sizeof line, 1, 4, RunStep::Ready);
+        assert(parseRun(line, run));
+        assert(b.onRun(run, 3000) && !c.onRun(run, 3000) && c.connected(3000) && !a.onRun(run, 3000));
+        assert(!b.update(3000 + ROLE_PEER_TIMEOUT_MS - 1));
+        run.from = 3;
+        assert(!b.onRun(run, 3100));
     }
     {   // both pedals at the same moment: one master, the lower id
         RoleTracker a(1), b(2);
@@ -354,11 +393,10 @@ static void busRole() {
         a.claim(200); deliver(a, b, 201);
         assert(deliver(a, late, 900) && late.role() == BusRole::Slave && late.masterId() == 1);
     }
-    {   // the master restarts and is held again: the slaves still follow the newer claim
+    {   // the master restarts and is chosen again: its slave follows the newer claim
         RoleTracker a(1), b(2);
-        deliver(a, b, 100); deliver(b, a, 100);
-        a.claim(200); deliver(a, b, 201);
-        b.claim(300); deliver(b, a, 301);
+        deliver(b, a, 100); deliver(a, b, 100);
+        b.claim(200); deliver(b, a, 201);
         RoleTracker restarted(2);
         assert(!deliver(a, restarted, 400) && restarted.role() == BusRole::None);
         assert(restarted.claim(500) && deliver(restarted, a, 501) && a.masterId() == 2);
@@ -371,6 +409,6 @@ static void busRole() {
 }
 
 int main() {
-    gateProtocol(); startCoordinator(); battery(); lightMessages(); lightView(); macAddress(); roleMessages(); busRole();
+    gateProtocol(); startCoordinator(); battery(); lightMessages(); lightView(); macAddress(); roleMessages(); runMessages(); busRole();
     puts("all gate host checks passed");
 }
