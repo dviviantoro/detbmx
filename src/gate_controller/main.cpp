@@ -12,6 +12,7 @@
 #include "config.h"
 #include "audio.h"
 #include "status_led.h"
+#include "radio.h"
 
 // Gate controller, ESP32-C3. Every controller runs this same firmware.
 //
@@ -94,6 +95,7 @@ static void syncLightPeer() {
 
 static bool initEspNow() {
     WiFi.mode(WIFI_STA);
+    esp_wifi_set_max_tx_power(RADIO_TX_POWER);   // full power never arrives (radio.h)
     esp_wifi_set_channel(gate::ESPNOW_CHANNEL, WIFI_SECOND_CHAN_NONE);
     if (esp_now_init() != ESP_OK) {
         Serial.println("[ESP-NOW] init failed");

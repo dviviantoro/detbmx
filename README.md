@@ -41,6 +41,9 @@ Two products that work on their own and fit together on a BMX start hill:
 Run from the repository root.
 
 ```bash
+# Both sets
+node tools/radio-test.js                   # every program that uses ESP-NOW lowers the transmit power (include/radio.h)
+
 # Gate controller set
 node tools/gate-test.js                    # the in-browser gate simulator against the real C++ headers (scenarios, a whole two-gate world, thousands of starts): 119 checks
 ./tools/run-gate-host-tests.sh             # message formats, master and slave, lost messages, battery levels and gauges, MAC addresses (needs a C++17 compiler)
@@ -322,6 +325,7 @@ Set in [src/gate_controller/config.h](src/gate_controller/config.h), [src/light_
 ### Known limits (gate controller)
 
 - Not tested on hardware: the firmware, the browser installers, the pairing and the radio range. The 3D model's sizes are exaggerated for visibility.
+- The radio runs at 8.5 dBm instead of full power ([include/radio.h](include/radio.h)), which shortens its range: keep each light indicator close to its controller and check that the controller's second light is green.
 - The two gates drop a few milliseconds apart (the master's "go" takes time on the cable). The 3D page shows the skew the simulator calculates; it has not been measured on real gates.
 - Two gates start together only once a master is chosen. The choice is not saved: choose again after switching the master off.
 - If the RS-485 cable breaks, the slave is on its own after about 3.5 s and the gates no longer start together. Its third light turns from blue to yellow: look before each race.
@@ -379,7 +383,7 @@ flowchart LR
    runner crosses first                         runner crosses second
    => timer STARTS                              => timer STOPS, result frozen
 
-   Display unit can be anywhere within ESP-NOW radio range (typically tens of metres).
+   Display unit can be anywhere within radio range of both checkpoints (not measured yet, see Known limits).
 ```
 
 ---
@@ -761,7 +765,7 @@ The checkpoint prints `TRIGGER seq=... distance=... baseline=...` on its serial 
 | Whole display blinks | No checkpoint has been heard yet (power them) or neither is ready; see the link screen |
 | Checkpoint triggers constantly | Baseline measured while something was moving; restart with the path clear, or raise `TRIGGER_DELTA_MM` |
 | Checkpoint never triggers | Delta too large for the beam, or the beam is not actually shortened by the runner |
-| Link screen shows `1-2-` | The checkpoints are off, out of radio range, or on a different channel. Check each checkpoint's serial output for `status battery=...` lines |
+| Link screen shows `1-2-` | The checkpoints are off, out of radio range, on a different channel, or run a program from before the radio power fix (install the display and both checkpoints again). Check each checkpoint's serial output for `status battery=...` lines |
 | Battery shows 0 % or a wrong value | Divider not connected, wrong ADC pin, or wrong `BATTERY_DIVIDER_RATIO`. The checkpoint prints the voltage as `status battery=<mV>`; compare it with a multimeter |
 | Display does not react to checkpoints | Different Wi-Fi channel, a Wi-Fi mode other than station set on one device, or the checkpoint is registered to a different timer (type `p` on the checkpoint, then register again) |
 | Checkpoint prints `timer does not answer` | The timer is off or out of range, or the address stored in the checkpoint is not this timer's. Read `DETBMX timer=...` on the timer and register that address |
@@ -769,6 +773,7 @@ The checkpoint prints `TRIGGER seq=... distance=... baseline=...` on its serial 
 
 ### Known limits
 
+- **Radio range:** the boards send at 8.5 dBm instead of full power ([include/radio.h](include/radio.h)), because at full power nothing they send can be received. On a desk the signal arrived weak (about -66 dBm), so walk each checkpoint out to its place and watch the link screen before a race. If the range is too short, try boards with a better antenna.
 - **Timing accuracy:** each trigger is timestamped when it arrives at the display, so wireless delay adds a few milliseconds. With a 33 ms sensor measurement time and 3-sample confirmation, a crossing is detected roughly 70 - 100 ms late (an estimate, not measured on hardware). This is fine for human-scale timing, not for competition-grade results.
 - **Same latency for both checkpoints:** the detection delay is similar at both ends and mostly cancels out in the elapsed time.
 - **No encryption or authentication:** any ESP-NOW device on channel 1 with the right packet format can trigger the display.

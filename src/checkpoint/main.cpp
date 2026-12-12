@@ -8,6 +8,7 @@
 #include <VL53L0X.h>
 #include "protocol.h"
 #include "battery.h"
+#include "radio.h"
 
 // Checkpoint: ESP32-C3 + VL53L0X. Flash the same firmware to BOTH checkpoints.
 // When the measured distance changes by more than TRIGGER_DELTA_MM from the normal (baseline)
@@ -227,6 +228,7 @@ void setup() {
   Wire.begin(SDA_PIN, SCL_PIN);
 
   WiFi.mode(WIFI_STA);
+  esp_wifi_set_max_tx_power(RADIO_TX_POWER);   // full power never arrives (radio.h)
   esp_wifi_set_channel(ESPNOW_CHANNEL, WIFI_SECOND_CHAN_NONE);
   if (esp_now_init() != ESP_OK) {
     Serial.println("ESP-NOW init failed");

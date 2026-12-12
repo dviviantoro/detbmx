@@ -4,6 +4,7 @@
 #include <esp_wifi.h>
 #include "protocol.h"
 #include "battery.h"
+#include "radio.h"
 
 // Race timer display: ESP32-C3 + large 4-digit 7-segment (74HC595 driver board), laid out M M : S S
 //
@@ -523,6 +524,7 @@ void setup() {
   delay(1500);
 
   WiFi.mode(WIFI_STA);
+  esp_wifi_set_max_tx_power(RADIO_TX_POWER);   // full power never arrives (radio.h)
   esp_wifi_set_channel(ESPNOW_CHANNEL, WIFI_SECOND_CHAN_NONE);
   if (esp_now_init() == ESP_OK) {
     esp_now_register_recv_cb(onRecv);
