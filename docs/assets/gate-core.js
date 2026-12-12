@@ -1,7 +1,8 @@
 /*
  * Gate controller set simulator core.
  *
- * A hand port of what the two gate controllers (src/gate_controller/main.cpp, lib/gate_protocol) and the two light
+ * A hand port of what the two gate controllers (src/gate_controller/main.cpp, lib/gate_protocol/gate_run.h and
+ * gate_role.h) and the two light
  * indicators (src/light_indicator) do, plus a small model of the world around them: the RS-485 cable between the
  * gates, the radio link from each gate to its light, the pedals, the magnets and the speakers. It runs on a virtual
  * clock in whole milliseconds, like the chips do, and has no DOM: the page uses it, and so does a test under Node
@@ -19,23 +20,24 @@
   var CFG = {
     GATE_DROP_MS: 4000,        // the magnet stays released this long after "go"
     FOOT_HOLD_MS: 500,         // the pedal must stay down this long to start a run
-    PRESENCE_MS: 1000,         // each gate says "I am here" this often
-    PEER_TIMEOUT_MS: 3500,     // the other gate is shown as missing after this much silence
-    PEER_GRACE_MS: 5000,       // after power-up "not heard yet" is purple, not yellow
-    BUS_BUSY_MS: 3,            // wait this long after any byte before sending
-    MAX_DEFER_MS: 50,          // ...but never wait longer than this
-    START_JITTER_MS: 4,        // random pause before the first START
+    MASTER_HOLD_MS: 3000,      // held this long with another controller connected: be the master
+    SLAVE_AFTER_MS: 1000,      // a slave says so this long after the master has finished
+    GATE_DROP_AT_MS: 860,      // the magnet releases here in the "go" clip: its long tone
+    FOLLOW_TIMEOUT_MS: 15000,  // a slave gives up a run when no "go" comes
+    BUTTON_DEBOUNCE_MS: 30,
+    PEER_GRACE_MS: 5000,       // after power-up "no other controller" is purple, not yellow
+    // gate_role.h and gate_run.h: the messages between controllers
+    ROLE_PEER_TIMEOUT_MS: 3500, ROLE_SEND_MS: 1000, CLAIM_REPEATS: 2, CLAIM_REPEAT_MS: 50,
+    BUS_QUIET_MS: 3, BUS_MAX_DEFER_MS: 50, RUN_REPEATS: 2, RUN_REPEAT_MS: 10,
     LIGHT_PING_MS: 1000,       // how often the light link is checked
     LIGHT_TIMEOUT_MS: 3500,    // the light is shown as missing after this long unanswered
-    PING_GUARD_MS: 200,        // no ping this close before "go"
     VOLUME_MAX: 10,
     VOLUME_DEFAULT: 7,
     BAT_GOOD_V: 11.4, BAT_MEDIUM_V: 10.8, BAT_LOW_V: 10.2, BAT_HYSTERESIS_V: 0.15, BAT_PRESENT_V: 5.0,
     // gate_protocol.h
     RANDOM_DELAY_MIN_MS: 2000, RANDOM_DELAY_MAX_MS: 6000,
-    RESEND_MS: 80, MAX_SENDS: 8, DUPLICATE_MS: 30000,
-    // the clips in data/ (data/ready.wav is 5.539 s, data/go.wav 3.044 s) and the silence that flushes the audio buffer
-    READY_CLIP_MS: 5540, GO_CLIP_MS: 3044, AUDIO_FLUSH_MS: 90,
+    // the clips in data/ and the silence that flushes the audio buffer
+    READY_CLIP_MS: 5540, GO_CLIP_MS: 3044, MASTER_CLIP_MS: 1330, SLAVE_CLIP_MS: 1330, AUDIO_FLUSH_MS: 90,
     // about 25 bytes at 115200 baud, rounded up; the radio takes a few milliseconds to confirm
     WIRE_MS: 3, RADIO_MS: 4,
     // boot: three LED colours of 300 ms each, then the rest of setup()
@@ -72,77 +74,268 @@
       return { kind: 'Ping', deciVolts: Number(m[1]), level: Number(m[2]) };
     },
     isLightGo: function (text) { return String(text).slice(0, Proto.LIGHT_GO.length) === Proto.LIGHT_GO; },
-    formatPresence: function (id) { return 'bmx,' + hex8(id) + ',P,'; },
-    formatStart: function (id, delayMs, nonce) { return 'bmx,' + hex8(id) + ',S,' + delayMs + ',' + nonce + ','; },
-    formatAck: function (id, nonce) { return 'bmx,' + hex8(id) + ',A,' + nonce + ','; },
-    // returns {kind:'Presence'|'Start'|'Ack', from, delayMs, nonce} or null
-    parseBus: function (line) {
-      if (line.slice(0, 4) !== 'bmx,') return null;
-      var m = /^([0-9a-fA-F]{8}),(.),/.exec(line.slice(4));
-      if (!m) return null;
-      var from = parseInt(m[1], 16) >>> 0, kind = m[2], p = 4 + 8 + 3, rest = line.slice(p);
-      function number(max) {          // digits followed by a comma, no sign, no overflow
+    formatRole: function (id, role, claim) { return 'bmx,' + hex8(id) + ',R,' + role + ',' + (claim >>> 0) + ','; },
+    formatRun: function (id, run, step) { return 'bmx,' + hex8(id) + ',C,' + run + ',' + step + ','; },
+    // {from, role, claim} or null
+    parseRole: function (line) {
+      var h = takeHeader(line, 'R');
+      if (!h) return null;
+      var role = h.number(2), claim = role === null ? null : h.number(0xFFFFFFFF);
+      if (role === null || claim === null || !h.done()) return null;
+      return { from: h.from, role: role, claim: claim >>> 0 };
+    },
+    // {from, run, step} or null
+    parseRun: function (line) {
+      var h = takeHeader(line, 'C');
+      if (!h) return null;
+      var run = h.number(65535), step = run === null ? null : h.number(2);
+      if (run === null || step === null || step === 0 || !h.done()) return null;
+      return { from: h.from, run: run, step: step };
+    }
+  };
+
+  // "bmx,<id>,<kind>," and then numbers, each followed by a comma
+  function takeHeader(line, kind) {
+    var m = /^bmx,([0-9a-fA-F]{8}),(.),/.exec(line);
+    if (!m || m[2] !== kind) return null;
+    var rest = line.slice(m[0].length);
+    return {
+      from: parseInt(m[1], 16) >>> 0,
+      number: function (max) {          // digits followed by a comma, no sign, no overflow
         var d = /^(\d+),/.exec(rest);
         if (!d) return null;
         var v = Number(d[1]);
         if (!(v <= max)) return null;
         rest = rest.slice(d[0].length);
         return v;
-      }
-      if (kind === 'P') return rest === '' ? { kind: 'Presence', from: from, delayMs: 0, nonce: 0 } : null;
-      if (kind === 'S') {
-        var delay = number(CFG.RANDOM_DELAY_MAX_MS);
-        if (delay === null || delay < CFG.RANDOM_DELAY_MIN_MS) return null;
-        var nonce = number(65535);
-        if (nonce === null || rest !== '') return null;
-        return { kind: 'Start', from: from, delayMs: delay, nonce: nonce };
-      }
-      if (kind === 'A') {
-        var n = number(65535);
-        if (n === null || rest !== '') return null;
-        return { kind: 'Ack', from: from, delayMs: 0, nonce: n };
-      }
-      return null;
-    }
+      },
+      done: function () { return rest === ''; }
+    };
+  }
+
+  // ---- master or slave (lib/gate_protocol/gate_role.h) ----
+  var ROLE_NONE = 0, ROLE_MASTER = 1, ROLE_SLAVE = 2, NO_MASTER = 0xFFFFFFFF;
+  var STEP_READY = 1, STEP_GO = 2;
+  function RoleTracker(selfId) {
+    this.self = (selfId || 0) >>> 0;
+    this.role = ROLE_NONE; this.master = NO_MASTER; this.claimed = 0; this.newest = 0;
+    this.heard = false; this.heardAt = 0; this.masterAt = 0;
+  }
+  RoleTracker.prototype.connected = function (now) { return this.heard && ((now - this.heardAt) >>> 0) < CFG.ROLE_PEER_TIMEOUT_MS; };
+  RoleTracker.prototype._hear = function (now) { this.heard = true; this.heardAt = now >>> 0; };
+  RoleTracker.prototype.onMessage = function (m, now) {
+    if (m.from === this.self) return false;
+    this._hear(now);
+    if (m.claim > this.newest) this.newest = m.claim;
+    if (m.role !== ROLE_MASTER) return false;
+    if (m.from === this.master) this.masterAt = now >>> 0;
+    var newer = m.claim > this.claimed || (m.claim === this.claimed && m.from < this.master);
+    if (!newer) return false;
+    this.claimed = m.claim; this.master = m.from; this.masterAt = now >>> 0; this.role = ROLE_SLAVE;
+    return true;
+  };
+  RoleTracker.prototype.onRun = function (m, now) {
+    if (m.from === this.self) return false;
+    this._hear(now);
+    if (this.role !== ROLE_SLAVE || m.from !== this.master) return false;
+    this.masterAt = now >>> 0;
+    return true;
+  };
+  RoleTracker.prototype.claim = function (now) {
+    if (this.role === ROLE_SLAVE || !this.connected(now)) return false;
+    this.newest = (this.newest + 1) >>> 0;
+    this.claimed = this.newest; this.master = this.self; this.role = ROLE_MASTER;
+    return true;
+  };
+  RoleTracker.prototype.update = function (now) {
+    if (this.role !== ROLE_SLAVE || ((now - this.masterAt) >>> 0) < CFG.ROLE_PEER_TIMEOUT_MS) return false;
+    this.role = ROLE_NONE; this.master = NO_MASTER; this.claimed = 0;
+    return true;
+  };
+  RoleTracker.prototype.format = function () {
+    return Proto.formatRole(this.self, this.role, this.role === ROLE_MASTER ? this.claimed : this.newest);
   };
 
-  // ---- who runs the start (lib/gate_protocol/start_coordinator.h) ----
-  var ROLE_NONE = 0, ROLE_MASTER = 1, ROLE_SLAVE = 2;
-  function StartCoordinator(selfId) {
-    this.self = (selfId || 0) >>> 0;
-    this.role = ROLE_NONE; this.nonce = 0; this.delayMs = 0; this.acked = false; this.sends = 0; this.lastSendMs = 0;
-    this.remembered = false; this.lastFrom = 0; this.lastNonce = 0; this.lastMs = 0;
+  // ---- pedal, roles and the run (lib/gate_protocol/gate_run.h) ----
+  var PH_IDLE = 'idle', PH_READY = 'ready', PH_WAIT = 'wait', PH_GO = 'go', PH_DROPPED = 'dropped';
+  // io: send(line), play('none'|'ready'|'go'|'master'|'slave'), soundPlaying(), magnet(hold), lightGo(), randomMs(lo, hi), log(text)
+  function RunController(io) {
+    this.io = io;
+    this.roles = new RoleTracker(0);
+    this.self = 0; this.soundOk = false;
+    this.down = false; this.seenUp = false; this.used = true; this.downAt = 0;
+    this.phase = PH_IDLE; this.following = false; this.run = 0; this.since = 0; this.waitMs = 0;
+    this.slaveDue = false; this.slaveAt = 0;
+    this.lastRx = 0; this.roleSendAt = 0; this.claimRepeats = 0; this.runMsg = ''; this.runRepeats = 0; this.runSendAt = 0;
+    this.wasConnected = false;
   }
-  StartCoordinator.prototype.beginAsMaster = function (nonce, delayMs, now) {
-    if (this.role !== ROLE_NONE) return false;
-    this.role = ROLE_MASTER; this.nonce = nonce & 0xFFFF; this.delayMs = delayMs; this.acked = false; this.sends = 0;
-    this.lastSendMs = (now - CFG.RESEND_MS) >>> 0;       // the first send is due at once
-    return true;
+  RunController.prototype.begin = function (selfId, soundOk, now) {
+    this.self = selfId >>> 0;
+    this.soundOk = !!soundOk;
+    this.roles = new RoleTracker(this.self);
+    this.roleSendAt = now >>> 0;
+    this.lastRx = (now - CFG.BUS_QUIET_MS) >>> 0;
   };
-  // returns {beginRun, delayMs, sendAck, ackNonce}
-  StartCoordinator.prototype.onStart = function (from, nonce, delayMs, canYield, now) {
-    var d = { beginRun: false, delayMs: 0, sendAck: false, ackNonce: 0 };
-    from = from >>> 0;
-    if (from === this.self) return d;
-    var repeat = this.remembered && from === this.lastFrom && nonce === this.lastNonce && ((now - this.lastMs) >>> 0) < CFG.DUPLICATE_MS;
-    if (repeat) { d.sendAck = true; d.ackNonce = nonce; return d; }        // our acknowledgement may have been lost
-    var accept = this.role === ROLE_NONE || (this.role === ROLE_MASTER && canYield && from < this.self);
-    if (!accept) return d;
-    this.role = ROLE_SLAVE; this.remembered = true; this.lastFrom = from; this.lastNonce = nonce; this.lastMs = now;
-    d.beginRun = true; d.delayMs = delayMs; d.sendAck = true; d.ackNonce = nonce;
-    return d;
+  // another controller and no master yet: a long hold chooses, a shorter one starts on release
+  RunController.prototype.choosing = function (now) { return this.roles.role === ROLE_NONE && this.roles.connected(now); };
+  RunController.prototype.pedal = function (down, now) {
+    down = !!down;
+    var was = this.down;
+    this.down = down;
+    if (!down) this.seenUp = true;
+    if (down && !was && this.seenUp) {
+      this.downAt = now >>> 0;
+      this.used = this.phase !== PH_IDLE;
+      if (!this.soundOk) { this.used = true; this.io.log('[PEDAL] ignored: no sound, starts are disabled'); }
+    }
+    if (this.roles.role === ROLE_SLAVE) {
+      if (down && !this.used) { this.used = true; this.io.log('[PEDAL] ignored: this is a slave. Unplug the RS-485 cable to use it on its own'); }
+      return;
+    }
+    var choosing = this.choosing(now);
+    if (was && !down && !this.used) {
+      this.used = true;
+      if (choosing && ((now - this.downAt) >>> 0) >= CFG.FOOT_HOLD_MS) this._start(now);
+      else this.io.log('[PEDAL] let go too early');
+    }
+    if (down && !this.used && ((now - this.downAt) >>> 0) >= (choosing ? CFG.MASTER_HOLD_MS : CFG.FOOT_HOLD_MS)) {
+      this.used = true;
+      if (choosing) this._becomeMaster(now);
+      else this._start(now);
+    }
   };
-  StartCoordinator.prototype.onAck = function (from, nonce) {
-    if (this.role === ROLE_MASTER && (from >>> 0) !== this.self && nonce === this.nonce) this.acked = true;
+  RunController.prototype.heardByte = function (now) { this.lastRx = now >>> 0; };
+  RunController.prototype.line = function (text, now) {
+    var run = Proto.parseRun(text);
+    if (run) { if (this.roles.onRun(run, now)) this._follow(run, now); return; }
+    var m = Proto.parseRole(text);
+    if (!m || !this.roles.onMessage(m, now)) return;
+    this.io.log('[ROLE] SLAVE: controller ' + hex8(m.from) + ' is the master');
+    if (this.following) this._abandon('another controller is the master');
+    this.slaveDue = true;
+    this.slaveAt = (now + CFG.MASTER_CLIP_MS + CFG.SLAVE_AFTER_MS) >>> 0;
   };
-  StartCoordinator.prototype.shouldResend = function (now) {
-    if (this.role !== ROLE_MASTER || this.acked || this.sends >= CFG.MAX_SENDS) return false;
-    if (((now - this.lastSendMs) >>> 0) < CFG.RESEND_MS) return false;
-    this.lastSendMs = now >>> 0;
-    this.sends++;
-    return true;
+  RunController.prototype.update = function (now) {
+    if (this.roles.update(now)) {
+      this.io.log('[ROLE] the master is not heard any more: this controller is on its own again');
+      this.slaveDue = false;
+      if (this.following) this._abandon('the master is gone');
+    }
+    this._serviceBus(now);
+    this._logConnection(now);
+    if (this.slaveDue && ((now - this.slaveAt) | 0) >= 0 && this.phase === PH_IDLE) {
+      this.slaveDue = false;
+      if (this.soundOk) this.io.play('slave');
+    }
+    this._updateRun(now);
   };
-  StartCoordinator.prototype.finish = function () { this.role = ROLE_NONE; };
+  RunController.prototype._start = function (now) {
+    if (this.phase !== PH_IDLE) return;
+    this.following = false;
+    this.run = (this.run + 1) & 0xFFFF;
+    this._tellSlaves(STEP_READY, now);
+    this.io.log('[RUN] ready voice');
+    this._beginReady(now);
+  };
+  RunController.prototype._becomeMaster = function (now) {
+    if (this.phase !== PH_IDLE) { this.io.log('[ROLE] not during a run'); return; }
+    if (!this.roles.claim(now)) return;
+    this.io.log('[ROLE] MASTER: only this pedal starts runs now');
+    this.slaveDue = false;
+    this.io.play('master');
+    this.roleSendAt = now >>> 0;
+    this.claimRepeats = CFG.CLAIM_REPEATS;
+  };
+  RunController.prototype._beginReady = function (now) {
+    if (this.down) this.used = true;
+    this.phase = PH_READY;
+    this.since = now >>> 0;
+    this.io.play('ready');
+  };
+  RunController.prototype._go = function (now) {
+    this.io.log('[RUN] go tones');
+    this.phase = PH_GO;
+    this.since = now >>> 0;
+    this.io.play('go');
+  };
+  RunController.prototype._follow = function (m, now) {
+    if (m.step === STEP_READY) {
+      if (this.following && this.phase !== PH_IDLE && m.run === this.run) return;
+      if (this.phase === PH_GO || this.phase === PH_DROPPED) return;
+      if (!this.soundOk) { this.io.log('[RUN] no sound here, so the gate stays held: riders would get no warning'); return; }
+      this.slaveDue = false;
+      this.following = true;
+      this.run = m.run;
+      this.io.log("[RUN] the master's ready voice");
+      this._beginReady(now);
+    } else if (this.following && this.phase === PH_READY && m.run === this.run) this._go(now);
+  };
+  RunController.prototype._abandon = function (why) {
+    if (this.phase === PH_IDLE || this.phase === PH_DROPPED) return;
+    this.phase = PH_IDLE;
+    this.following = false;
+    this.io.play('none');
+    this.io.log('[RUN] stopped, ' + why + ': the gate stays held');
+  };
+  RunController.prototype._updateRun = function (now) {
+    var gone = (now - this.since) >>> 0;
+    switch (this.phase) {
+      case PH_READY:
+        if (this.following) { if (gone > CFG.FOLLOW_TIMEOUT_MS) this._abandon('no go from the master'); break; }
+        if (this.io.soundPlaying()) break;
+        this.waitMs = this.io.randomMs(CFG.RANDOM_DELAY_MIN_MS, CFG.RANDOM_DELAY_MAX_MS);
+        this.phase = PH_WAIT; this.since = now >>> 0;
+        this.io.log('[RUN] random wait ' + this.waitMs + ' ms');
+        break;
+      case PH_WAIT:
+        if (gone < this.waitMs) break;
+        this._tellSlaves(STEP_GO, now);
+        this._go(now);
+        break;
+      case PH_GO:
+        if (gone < CFG.GATE_DROP_AT_MS) break;
+        this.io.magnet(false);
+        this.io.lightGo();
+        this.phase = PH_DROPPED; this.since = now >>> 0;
+        this.io.log('[RUN] GO: gate released');
+        break;
+      case PH_DROPPED:
+        if (gone < CFG.GATE_DROP_MS) break;
+        this.io.magnet(true);
+        this.phase = PH_IDLE;
+        this.following = false;
+        this.io.log('[RUN] finished, gate held again');
+        break;
+      default: break;
+    }
+  };
+  RunController.prototype._tellSlaves = function (step, now) {
+    if (this.roles.role !== ROLE_MASTER) return;
+    this.runMsg = Proto.formatRun(this.self, this.run, step);
+    this.io.send(this.runMsg);
+    this.runRepeats = CFG.RUN_REPEATS;
+    this.runSendAt = (now + CFG.RUN_REPEAT_MS) >>> 0;
+  };
+  RunController.prototype._serviceBus = function (now) {
+    if (this.runRepeats > 0 && ((now - this.runSendAt) | 0) >= 0) {
+      this.io.send(this.runMsg);
+      this.runRepeats--;
+      this.runSendAt = (now + CFG.RUN_REPEAT_MS) >>> 0;
+    }
+    if (!this.soundOk || ((now - this.roleSendAt) | 0) < 0) return;
+    if (((now - this.lastRx) >>> 0) < CFG.BUS_QUIET_MS && ((now - this.roleSendAt) >>> 0) < CFG.BUS_MAX_DEFER_MS) return;
+    this.io.send(this.roles.format());
+    if (this.claimRepeats > 0) { this.claimRepeats--; this.roleSendAt = (now + CFG.CLAIM_REPEAT_MS) >>> 0; }
+    else this.roleSendAt = (now + CFG.ROLE_SEND_MS + this.io.randomMs(0, 199)) >>> 0;
+  };
+  RunController.prototype._logConnection = function (now) {
+    var connected = this.roles.connected(now);
+    if (connected === this.wasConnected) return;
+    this.wasConnected = connected;
+    if (!connected) this.io.log('[BUS] no other controller heard');
+    else if (this.roles.role === ROLE_NONE) this.io.log('[BUS] another controller is connected: hold the pedal 3 s to be the master');
+    else this.io.log('[BUS] another controller is connected');
+  };
 
   // ---- battery (lib/device_status/battery_level.h, battery_monitor.cpp) ----
   var BAT_UNKNOWN = 0, BAT_CRITICAL = 1, BAT_LOW = 2, BAT_MEDIUM = 3, BAT_GOOD = 4;
@@ -175,13 +368,13 @@
   var LINK_UNKNOWN = 0, LINK_CONNECTED = 1, LINK_LOST = 2;
   function linkColor(link) { return link === LINK_CONNECTED ? 'green' : link === LINK_LOST ? 'red' : 'purple'; }
   // gate states
-  var GS_AUDIO_FAULT = 'audioFault', GS_MASTER = 'master', GS_SLAVE = 'slave', GS_READY = 'ready', GS_ALONE = 'readyAlone', GS_WAITING = 'waiting';
+  var GS_AUDIO_FAULT = 'audioFault', GS_MASTER = 'master', GS_SLAVE = 'slave', GS_NO_MASTER = 'noMaster', GS_ALONE = 'alone', GS_WAITING = 'waiting';
   function gateColor(state, on) {
     switch (state) {
       case GS_AUDIO_FAULT: return on ? 'red' : 'off';
       case GS_MASTER: return 'white';
       case GS_SLAVE: return 'blue';
-      case GS_READY: return 'green';
+      case GS_NO_MASTER: return 'green';
       case GS_ALONE: return 'yellow';
       default: return 'purple';
     }
@@ -236,7 +429,6 @@
     return v;
   };
 
-  var PH_IDLE = 'idle', PH_READY = 'ready', PH_WAIT = 'wait', PH_GO = 'go';
   var RING_COLORS = ['red', 'yellow', 'yellow', 'green'];
 
   // A pseudo random number source that can be seeded, for repeatable tests.
@@ -258,7 +450,7 @@
     this.now = 0;
     this._q = [];
     this.onLog = opts.onLog || function () {};          // (gateIndex, text, ms)
-    this.onAudio = opts.onAudio || function () {};      // (gateIndex, 'ready'|'go', volume 0..10)
+    this.onAudio = opts.onAudio || function () {};      // (gateIndex, 'ready'|'go'|'master'|'slave', volume 0..10)
     this.onWire = opts.onWire || function () {};        // {kind:'bus'|'radio', from, to, text, lost}
     this.onEvent = opts.onEvent || function () {};      // {type:'go'|'dropped'|'held'|'lightGo', i}
     this.rng = opts.rng || mulberry32(opts.seed == null ? 1 : opts.seed);
@@ -297,10 +489,7 @@
     if (collision) for (var i = 0; i < this._wires.length; i++) if (this._wires[i].startedAt === now) this._wires[i].lost = true;
     this._wires.push({ from: from, text: text, startedAt: now, arrivesAt: now + CFG.WIRE_MS, lost: lost, echoOnly: false });
     this._busStart = now; this._busUntil = now + CFG.WIRE_MS; this._busAny = true;
-    var until = now + CFG.WIRE_MS + CFG.BUS_BUSY_MS;
-    this.gates[from]._hearBus(now + 1, until);
-    if (this.busPlugged) this.gates[1 - from]._hearBus(now + 1, until);
-    this.onWire({ kind: 'bus', from: from, to: 1 - from, text: text, lost: lost, plugged: this.busPlugged });
+        this.onWire({ kind: 'bus', from: from, to: 1 - from, text: text, lost: lost, plugged: this.busPlugged });
     return lost;
   };
   Sim.prototype._deliver = function () {
@@ -444,26 +633,33 @@
     this._reset();
   }
   Gate.prototype._reset = function () {
-    this.coord = new StartCoordinator(this.id);
-    this.nextNonce = Math.floor(this.sim.rng() * 65536);
-    this.phase = PH_IDLE; this.phaseStart = 0; this.randomDelay = 0;
-    this.audioOk = false; this.masterStartPending = false;
-    this.peerSeen = false; this.lastPeerMs = 0; this.lastPingMs = 0;
+    var self = this;
+    this.ctrl = new RunController({
+      send: function (line) { self.sim._transmit(self.index, line); },
+      play: function (sound) { self._audioPlay(sound); },
+      soundPlaying: function () { return self.audioPlaying(); },
+      magnet: function (hold) { self._setMagnet(hold); },
+      lightGo: function () { self._sendLightGo(); },
+      randomMs: function (lo, hi) { return self.sim.random(lo, hi + 1); },
+      log: function (text) { self.log(text); }
+    });
+    this.audioOk = false; this.peerSeen = false; this.lastPingMs = 0;
     this.lightResultSeen = false; this.lightAnswered = false; this.lightAnsweredMs = 0; this.reportGoResult = false;
     this.lightPeerAdded = false;
     this.volts_ = 0; this.level = BAT_UNKNOWN; this.lastSample = 0;
-    this.busyFrom = 0; this.busyUntil = 0; this.rx = [];
-    this.tx = { start: null, ack: null, presence: null };
-    this.presenceNext = 0;
-    this.foot = { latched: true, counting: false, pressedAt: 0 };
+    this.rx = [];
+    this.foot = { raw: false, state: false, changedAt: 0 };                 // DebouncedButton
     this.audioBusyUntil = 0; this.clip = null;
     this.bootAt = 0; this.loopAt = 0;
-    this.lastLight = LINK_UNKNOWN; this.lastPeerPresent = false; this.lastBatLog = 0;
+    this.lastLight = LINK_UNKNOWN; this.lastBatLog = 0;
     this.volUpDown = false; this.volDownDown = false; this.bothSince = 0; this.bothSent = false;
     this.dropAt = -1; this.lastDropAt = -1; this.lastHeldAt = -1;
     this.runCount = 0;
     this.log_ = [];
   };
+  Object.defineProperty(Gate.prototype, 'phase', { get: function () { return this.ctrl.phase; } });
+  Object.defineProperty(Gate.prototype, 'role', { get: function () { return this.ctrl.roles.role; } });
+  Object.defineProperty(Gate.prototype, 'randomDelay', { get: function () { return this.ctrl.waitMs; } });
 
   Gate.prototype.ms = function () { return this.sim.now - this.bootAt; };       // millis()
   Gate.prototype.log = function (text) {
@@ -478,7 +674,7 @@
     if (on === this.on) return;
     var was = this.magnet;
     if (!on) {
-      this.on = false; this.magnet = false; this.leds = ['off', 'off', 'off']; this.phase = PH_IDLE;
+      this.on = false; this.magnet = false; this.leds = ['off', 'off', 'off'];
       this._reset();
       if (was) this.sim.onEvent({ type: 'dropped', i: this.index, why: 'power' });
       return;
@@ -499,6 +695,8 @@
       if (!self.on) return;
       self.log('[BOOT] gate controller ' + hex8(self.id) + ', volume ' + self.volume + '/' + CFG.VOLUME_MAX);
       if (!self.audioOk) self.log('[BOOT] audio unavailable, starts are DISABLED');
+      self.foot.raw = self.foot.state = self.pedalHigh;                   // foot.begin()
+      self.ctrl.begin(self.id, self.audioOk, self.ms());
     });
   };
 
@@ -519,18 +717,34 @@
     return true;
   };
 
+  // how long the pedal has to be held now, and how far a press has got
+  Gate.prototype.pedalGoalMs = function () { return this.on && this.ctrl.choosing(this.ms()) ? CFG.MASTER_HOLD_MS : CFG.FOOT_HOLD_MS; };
   Gate.prototype.pedalHeldMs = function () {
-    return this.foot.counting && this.pedalHigh ? Math.min(CFG.FOOT_HOLD_MS, this.ms() - this.foot.pressedAt) : 0;
+    var c = this.ctrl;
+    return c.down && !c.used && this.pedalHigh && c.roles.role !== ROLE_SLAVE ? Math.min(this.pedalGoalMs(), this.ms() - c.downAt) : 0;
   };
   Gate.prototype.audioPlaying = function () { return this.ms() < this.audioBusyUntil; };
-  Gate.prototype.playing = function () { return this.audioPlaying() ? this.clip : null; };
+  Gate.prototype.playing = function () { return this.audioPlaying() && this.clip !== 'none' ? this.clip : null; };
   Gate.prototype.gain = function () { return (this.volume * this.volume) / (CFG.VOLUME_MAX * CFG.VOLUME_MAX); };
 
+  var CLIP_MS = { ready: 'READY_CLIP_MS', go: 'GO_CLIP_MS', master: 'MASTER_CLIP_MS', slave: 'SLAVE_CLIP_MS' };
   Gate.prototype._audioPlay = function (clip) {
     if (!this.audioOk) return;
     this.clip = clip;
-    this.audioBusyUntil = this.ms() + (clip === 'ready' ? CFG.READY_CLIP_MS : CFG.GO_CLIP_MS) + CFG.AUDIO_FLUSH_MS;
+    this.audioBusyUntil = this.ms() + (CLIP_MS[clip] ? CFG[CLIP_MS[clip]] : 0) + CFG.AUDIO_FLUSH_MS;
+    if (clip === 'ready' && !this.ctrl.following) this.sim.runs++;
     this.sim.onAudio(this.index, clip, this.volume);
+  };
+  Gate.prototype._setMagnet = function (hold) {
+    this.magnet = hold;
+    if (hold) {
+      this.lastHeldAt = this.sim.now;
+      this.sim.onEvent({ type: 'held', i: this.index, why: 'run' });
+    } else {
+      this.dropAt = this.sim.now; this.lastDropAt = this.sim.now;
+      this.runCount++;
+      this.sim.onEvent({ type: 'dropped', i: this.index, why: 'go' });
+    }
   };
 
   // ---- radio to the light ----
@@ -564,7 +778,7 @@
   };
   Gate.prototype._pingLight = function (now) {
     if (now - this.lastPingMs < CFG.LIGHT_PING_MS) return;
-    if (this.phase === PH_WAIT && now - this.phaseStart + CFG.PING_GUARD_MS >= this.randomDelay) return;   // keep the radio free before "go"
+    if (this.ctrl.phase === PH_GO) return;                             // keep the radio free for "go"
     this.lastPingMs = now;
     var known = this.level !== BAT_UNKNOWN;                           // the link check carries this controller's battery
     this._sendToLight(Proto.formatLightStatus(known ? Math.floor(this.volts_ * 10 + 0.5) : 0, this.level));
@@ -585,118 +799,22 @@
     if (!this.on || this.sim.now < this.bootAt + 3 * CFG.SELF_TEST_STEP_MS) return;     // not listening during the LED test
     this.rx.push(text);
   };
-  // the module hears every byte on the bus, its own included, from the first byte until a little after the last
-  Gate.prototype._hearBus = function (from, until) { this.busyFrom = from; this.busyUntil = until; };
-  Gate.prototype._queueTx = function (slot, text, sendAt) { this.tx[slot] = { text: text, sendAt: sendAt }; };
-  Gate.prototype._serviceBusTx = function (now) {
-    var busy = this.sim.now >= this.busyFrom && this.sim.now < this.busyUntil;          // a byte was heard lately
-    var order = ['start', 'ack', 'presence'];
-    for (var i = 0; i < order.length; i++) {
-      var s = this.tx[order[i]];
-      if (!s || now < s.sendAt) continue;
-      if (busy && now - s.sendAt < CFG.MAX_DEFER_MS) continue;          // somebody is talking: wait a little
-      this.sim._transmit(this.index, s.text);
-      this.tx[order[i]] = null;
-      if (order[i] === 'start' && this.masterStartPending) {            // the other gate has the START now, so both begin together
-        this.masterStartPending = false;
-        this._startRun(this.coord.delayMs);
-      }
-      return;
-    }
-  };
-  Gate.prototype._servicePresence = function (now) {
-    if (!this.audioOk || now < this.presenceNext) return;
-    this.presenceNext = now + CFG.PRESENCE_MS + this.sim.random(0, 100);
-    this._queueTx('presence', Proto.formatPresence(this.id), now);
-  };
-  Gate.prototype._handleBus = function (line, now) {
-    var m = Proto.parseBus(line);
-    if (!m || m.from === this.id) return;                               // not ours, or our own echo
-    this.peerSeen = true; this.lastPeerMs = now;
-    if (m.kind === 'Ack') { this.coord.onAck(m.from, m.nonce); return; }
-    if (m.kind !== 'Start') return;
-    if (!this.audioOk) { this.log('[RUN] start ignored: audio unavailable, gate stays held'); return; }
-    var d = this.coord.onStart(m.from, m.nonce, m.delayMs, this.phase !== PH_GO, now);
-    if (d.beginRun) {
-      var tookOver = this.masterStartPending || this.phase !== PH_IDLE;
-      this.masterStartPending = false;
-      this.tx.start = null;
-      this.foot.latched = true; this.foot.counting = false;
-      this.log('[RUN] ' + (tookOver ? 'yielding to' : 'following') + " the other gate's start");
-      this._startRun(d.delayMs);
-    }
-    if (d.sendAck) this._queueTx('ack', Proto.formatAck(this.id, d.ackNonce), now);
-  };
 
-  // ---- foot switch ----
-  Gate.prototype._footTriggered = function (now, armed) {
-    var f = this.foot;
-    if (!this.pedalHigh) { f.latched = false; f.counting = false; return false; }
-    if (f.latched) return false;                                        // still held from before
-    if (!armed) { f.latched = true; f.counting = false; return false; } // pressed during a run, wait for release
-    if (!f.counting) { f.counting = true; f.pressedAt = now; }
-    if (now - f.pressedAt < CFG.FOOT_HOLD_MS) return false;
-    f.latched = true; f.counting = false;
-    return true;
-  };
-
-  // ---- the run: Ready -> Wait -> Go -> Idle ----
-  Gate.prototype._startRun = function (delayMs) {
-    this.randomDelay = delayMs;
-    this.phase = PH_READY;
-    this.phaseStart = this.ms();
-    this.log('[RUN] ready voice, then random delay ' + delayMs + ' ms');
-    this._audioPlay('ready');
-  };
-  Gate.prototype._fireGo = function (now) {
-    this.magnet = false;                                                // release the gate first so nothing delays it
-    this.dropAt = this.sim.now; this.lastDropAt = this.sim.now;
-    this.runCount++;
-    this.sim.onEvent({ type: 'dropped', i: this.index, why: 'go' });
-    this._sendLightGo();
-    this._audioPlay('go');
-    this.phase = PH_GO; this.phaseStart = now;
-    this.log('[RUN] GO');
-  };
-  Gate.prototype._updateRun = function (now) {
-    switch (this.phase) {
-      case PH_READY:
-        if (!this.audioPlaying()) { this.phase = PH_WAIT; this.phaseStart = now; }
-        break;
-      case PH_WAIT:
-        if (now - this.phaseStart >= this.randomDelay) this._fireGo(now);
-        break;
-      case PH_GO:
-        if (now - this.phaseStart >= CFG.GATE_DROP_MS) {
-          this.magnet = true;
-          this.phase = PH_IDLE;
-          this.coord.finish();
-          this.lastHeldAt = this.sim.now;
-          this.sim.onEvent({ type: 'held', i: this.index, why: 'run' });
-          this.log('[RUN] finished, gate held again');
-        }
-        break;
-      default: break;
-    }
-  };
-  Gate.prototype._startAsMaster = function (now) {
-    var delay = this.sim.random(CFG.RANDOM_DELAY_MIN_MS, CFG.RANDOM_DELAY_MAX_MS + 1);
-    if (!this.coord.beginAsMaster(this.nextNonce++ & 0xFFFF, delay, now)) return;
-    this.masterStartPending = true;
-    this.sim.runs++;
-    this.log('[FOOT] held ' + CFG.FOOT_HOLD_MS + ' ms, this controller starts the run');
-  };
-  Gate.prototype._queueStart = function (now) {
-    var jitter = this.coord.sends === 1 ? this.sim.random(0, CFG.START_JITTER_MS + 1) : 0;
-    this._queueTx('start', Proto.formatStart(this.id, this.coord.delayMs, this.coord.nonce), now + jitter);
+  // ---- foot switch (lib/device_status/debounced_button.h) ----
+  Gate.prototype._footDown = function (now) {
+    var f = this.foot, reading = this.pedalHigh;
+    if (reading !== f.raw) { f.raw = reading; f.changedAt = now; }
+    if (f.raw !== f.state && now - f.changedAt >= CFG.BUTTON_DEBOUNCE_MS) f.state = f.raw;
+    return f.state;
   };
 
   // ---- the three status LEDs ----
-  Gate.prototype.peerPresent = function (now) { return this.peerSeen && now - this.lastPeerMs < CFG.PEER_TIMEOUT_MS; };
+  Gate.prototype.peerPresent = function (now) { return this.ctrl.roles.connected(now); };
   Gate.prototype.gateState = function (now) {
     if (!this.audioOk) return GS_AUDIO_FAULT;
-    if (this.phase !== PH_IDLE || this.masterStartPending) return this.coord.role === ROLE_MASTER ? GS_MASTER : GS_SLAVE;
-    if (this.peerPresent(now)) return GS_READY;
+    if (this.ctrl.phase !== PH_IDLE) return this.ctrl.following ? GS_SLAVE : GS_MASTER;
+    if (this.ctrl.roles.role === ROLE_SLAVE) return GS_SLAVE;
+    if (this.peerPresent(now)) return this.ctrl.roles.role === ROLE_MASTER ? GS_MASTER : GS_NO_MASTER;
     if (!this.peerSeen && now < CFG.PEER_GRACE_MS) return GS_WAITING;
     return GS_ALONE;
   };
@@ -711,11 +829,7 @@
       this.lastLight = light;
       this.log('[ESP-NOW] light indicator ' + (light === LINK_CONNECTED ? 'connected' : 'not answering'));
     }
-    var present = this.peerPresent(now);
-    if (present !== this.lastPeerPresent) {
-      this.lastPeerPresent = present;
-      this.log('[BUS] other gate ' + (present ? 'answering' : 'not heard'));
-    }
+    if (this.peerPresent(now)) this.peerSeen = true;
     if (now - this.lastBatLog >= 30000) { this.lastBatLog = now; this.log('[BATTERY] ' + this.volts_.toFixed(2) + ' V'); }
     this._showLeds(now);
   };
@@ -733,13 +847,9 @@
       this.leds = now < 3 * CFG.SELF_TEST_STEP_MS ? [c, c, c] : ['off', 'off', 'off'];
       return;
     }
-    while (this.rx.length) this._handleBus(this.rx.shift(), now);
-    var free = this.phase === PH_IDLE && this.coord.role === ROLE_NONE;
-    if (this._footTriggered(now, free && this.audioOk)) this._startAsMaster(now);
-    if (this.coord.shouldResend(now)) this._queueStart(now);
-    this._servicePresence(now);
-    this._serviceBusTx(now);
-    this._updateRun(now);
+    while (this.rx.length) { this.ctrl.heardByte(now); this.ctrl.line(this.rx.shift(), now); }
+    this.ctrl.pedal(this._footDown(now), now);
+    this.ctrl.update(now);
     this._pingLight(now);
     this._updateStatus(now);
     if (this.volUpDown && this.volDownDown) {                           // both volume buttons together: show the batteries
@@ -749,13 +859,13 @@
   };
 
   return {
-    CFG: CFG, Proto: Proto, StartCoordinator: StartCoordinator, Sim: Sim, Gate: Gate, Light: Light,
+    CFG: CFG, Proto: Proto, RoleTracker: RoleTracker, RunController: RunController, Sim: Sim, Gate: Gate, Light: Light,
     classifyBattery: classifyBattery, nextBatteryLevel: nextBatteryLevel, mulberry32: mulberry32, gaugeLeds: gaugeLeds, LightView: LightView,
     ROLE_NONE: ROLE_NONE, ROLE_MASTER: ROLE_MASTER, ROLE_SLAVE: ROLE_SLAVE,
     BAT_UNKNOWN: BAT_UNKNOWN, BAT_CRITICAL: BAT_CRITICAL, BAT_LOW: BAT_LOW, BAT_MEDIUM: BAT_MEDIUM, BAT_GOOD: BAT_GOOD,
     LINK_UNKNOWN: LINK_UNKNOWN, LINK_CONNECTED: LINK_CONNECTED, LINK_LOST: LINK_LOST,
-    PH_IDLE: PH_IDLE, PH_READY: PH_READY, PH_WAIT: PH_WAIT, PH_GO: PH_GO,
-    GS_AUDIO_FAULT: GS_AUDIO_FAULT, GS_MASTER: GS_MASTER, GS_SLAVE: GS_SLAVE, GS_READY: GS_READY, GS_ALONE: GS_ALONE, GS_WAITING: GS_WAITING,
+    PH_IDLE: PH_IDLE, PH_READY: PH_READY, PH_WAIT: PH_WAIT, PH_GO: PH_GO, PH_DROPPED: PH_DROPPED,
+    GS_AUDIO_FAULT: GS_AUDIO_FAULT, GS_MASTER: GS_MASTER, GS_SLAVE: GS_SLAVE, GS_NO_MASTER: GS_NO_MASTER, GS_ALONE: GS_ALONE, GS_WAITING: GS_WAITING,
     GATE_IDS: GATE_IDS, LIGHT_MACS: LIGHT_MACS, RING_COLORS: RING_COLORS, hex8: hex8
   };
 });

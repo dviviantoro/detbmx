@@ -1,176 +1,20 @@
 // Checks of the gate controller set's hardware-free logic, run on a computer: tools/run-gate-host-tests.sh
-// (message formats, who starts, lost messages, simultaneous pedals, master and slave, battery levels, MAC addresses)
+// (message formats, master and slave, whole runs on several controllers, battery levels, MAC addresses)
 #include <assert.h>
 #include <stdio.h>
 #include <stdint.h>
 #include <string.h>
 #include <initializer_list>
+#include <string>
+#include <utility>
+#include <vector>
 
 #include <gate_protocol.h>
 #include <gate_role.h>
 #include <light_view.h>
-#include <start_coordinator.h>
+#include <gate_run.h>
 #include <battery_level.h>
 #include <mac_address.h>
-
-// ---------------------------------------------------------------------------------
-// Gate messages
-// ---------------------------------------------------------------------------------
-
-static void gateProtocol() {
-    using namespace gate;
-    char m[MAX_MESSAGE]; BusMessage out;
-
-    formatPresence(m, sizeof m, 0xDEADBEEF);
-    assert(parseBus(m, out) && out.kind == BusKind::Presence && out.from == 0xDEADBEEF);
-    formatPresence(m, sizeof m, 0x0000002A);
-    assert(!strcmp(m, "bmx,0000002a,P,") && parseBus(m, out) && out.from == 0x2A);
-
-    for (uint32_t d : {RANDOM_DELAY_MIN_MS, 4321u, RANDOM_DELAY_MAX_MS}) {
-        formatStart(m, sizeof m, 0x12345678, d, 65535);
-        assert(parseBus(m, out) && out.kind == BusKind::Start && out.from == 0x12345678 && out.delayMs == d && out.nonce == 65535);
-    }
-    formatAck(m, sizeof m, 0xABCDEF01, 0);
-    assert(parseBus(m, out) && out.kind == BusKind::Ack && out.from == 0xABCDEF01 && out.nonce == 0);
-    assert(parseBus("bmx,ABCDEF01,A,7,", out) && out.from == 0xABCDEF01);        // upper case id is fine
-
-    for (const char *b : {"", "bmx", "bmx,", "bmx,1234567,P,", "bmx,123456789,P,", "bmx,1234567g,P,", "bmx,12345678,P", "bmx,12345678,P,x",
-                          "bmx,12345678,Q,", "bmx,12345678,S,3000,5", "bmx,12345678,S,3000,5,x", "bmx,12345678,S,1999,5,",
-                          "bmx,12345678,S,6001,5,", "bmx,12345678,S,-3000,5,", "bmx,12345678,S,3000,65536,", "bmx,12345678,S,3000,,",
-                          "bmx,12345678,S,,5,", "bmx,12345678,S,3000x,5,", "bmx,12345678,A,", "bmx,12345678,A,99999999999,",
-                          "xbmx,12345678,P,", "bmx_cp,12345678,0,", "bmx_gate_1,3000,"})
-        assert(!parseBus(b, out));
-
-    int n = formatLightGo(m, sizeof m);
-    assert(isLightGo((const uint8_t *)m, n) && isLightGo((const uint8_t *)m, n + 1) && !isLightGo((const uint8_t *)m, n - 1));
-    n = formatLightPing(m, sizeof m);
-    assert(!isLightGo((const uint8_t *)m, n) && !isLightGo((const uint8_t *)m, n + 1) && !isLightGo((const uint8_t *)m, 0));
-}
-
-// ---------------------------------------------------------------------------------
-// Two controllers on a bus: who starts, repeats, lost messages, simultaneous pedals
-// ---------------------------------------------------------------------------------
-
-using gate::StartCoordinator;
-using Role = StartCoordinator::Role;
-
-struct Node {
-    uint32_t id;
-    StartCoordinator c;
-    bool running = false;          // a run is under way
-    uint32_t delayMs = 0;          // the delay it runs with
-    int runsStarted = 0;
-    int acksSent = 0;
-    explicit Node(uint32_t i) : id(i), c(i) {}
-
-    // returns the START to put on the bus, if one is due
-    bool pedal(uint16_t nonce, uint32_t delay, uint32_t now) {
-        if (!c.beginAsMaster(nonce, delay, now)) return false;
-        running = true; delayMs = delay; runsStarted++;     // master starts as soon as it has sent
-        return true;
-    }
-    // receive a START; returns true if an ACK must be sent
-    bool receiveStart(uint32_t from, uint16_t nonce, uint32_t delay, uint32_t now, bool canYield = true) {
-        auto d = c.onStart(from, nonce, delay, canYield, now);
-        if (d.beginRun) { running = true; delayMs = d.delayMs; runsStarted++; }
-        if (d.sendAck) acksSent++;
-        return d.sendAck;
-    }
-    void finish() { c.finish(); running = false; }
-};
-
-static void startCoordinator() {
-    const uint32_t A = 5, B = 9;     // A has the lower id
-
-    {   // one pedal: the other gate follows, then the repeats stop
-        Node a(A), b(B); uint32_t t = 1000;
-        assert(a.pedal(100, 4000, t) && a.c.role() == Role::Master);
-        assert(a.c.shouldResend(t) && a.c.sends() == 1);
-        assert(b.receiveStart(A, 100, 4000, t + 2) && b.c.role() == Role::Slave && b.running && b.delayMs == 4000);
-        a.c.onAck(B, 100);
-        assert(a.c.acked() && !a.c.shouldResend(t + 1000));
-        assert(!b.pedal(7, 3000, t + 50));                        // a controller already in a run cannot start another
-    }
-    {   // the START is lost twice: it is repeated every 80 ms, never earlier
-        Node a(A), b(B); uint32_t t = 0;
-        a.pedal(1, 3000, t);
-        assert(a.c.shouldResend(t));                              // lost
-        assert(!a.c.shouldResend(t + 79));
-        assert(a.c.shouldResend(t + 80));                         // lost
-        assert(!a.c.shouldResend(t + 100));
-        assert(a.c.shouldResend(t + 160));
-        assert(b.receiveStart(A, 1, 3000, t + 162) && b.running);
-        a.c.onAck(B, 1);
-        assert(!a.c.shouldResend(t + 1000));
-    }
-    {   // only the ACK is lost: the repeat is acknowledged again but does not restart the run
-        Node a(A), b(B); uint32_t t = 0;
-        a.pedal(2, 5000, t); a.c.shouldResend(t);
-        assert(b.receiveStart(A, 2, 5000, t + 1) && b.runsStarted == 1);
-        assert(a.c.shouldResend(t + 80));
-        assert(b.receiveStart(A, 2, 5000, t + 81) && b.runsStarted == 1 && b.acksSent == 2);
-    }
-    {   // nobody answers: it gives up after 8 sends and runs alone
-        Node a(A); uint32_t t = 0; int sent = 0;
-        a.pedal(3, 2500, t);
-        for (uint32_t k = 0; k < 100; k++) if (a.c.shouldResend(t + k * 80)) sent++;
-        assert(sent == StartCoordinator::MAX_SENDS && !a.c.acked() && a.running);
-    }
-    {   // both pedals at once: the lower id stays master, the other follows its delay
-        Node a(A), b(B); uint32_t t = 0;
-        a.pedal(10, 3000, t); b.pedal(20, 5500, t);
-        a.c.shouldResend(t); b.c.shouldResend(t);
-        assert(!a.receiveStart(B, 20, 5500, t + 2));              // A ignores B
-        assert(a.c.role() == Role::Master && a.delayMs == 3000);
-        assert(b.receiveStart(A, 10, 3000, t + 2));               // B yields and acknowledges
-        assert(b.c.role() == Role::Slave && b.delayMs == 3000 && b.runsStarted == 2);
-        a.c.onAck(B, 10);
-        assert(a.c.acked() && !b.c.shouldResend(t + 500));        // B stops repeating its own START
-    }
-    {   // both pedals at once and the first STARTs collide: a repeat gets through and settles it
-        Node a(A), b(B); uint32_t t = 0;
-        a.pedal(10, 3000, t); b.pedal(20, 5500, t);
-        a.c.shouldResend(t); b.c.shouldResend(t);                 // both lost in the collision
-        assert(!a.c.shouldResend(t + 79) && !b.c.shouldResend(t + 79));
-        assert(b.c.shouldResend(t + 80));                         // B repeats first; A hears it and ignores it
-        assert(!a.receiveStart(B, 20, 5500, t + 82) && a.c.role() == Role::Master);
-        assert(a.c.shouldResend(t + 83));                         // A repeats; B yields
-        assert(b.receiveStart(A, 10, 3000, t + 85) && b.c.role() == Role::Slave && b.delayMs == 3000);
-    }
-    {   // too late to yield: a run that has reached "go" is never taken over
-        Node a(A), b(B); uint32_t t = 0;
-        b.pedal(20, 5500, t);
-        assert(!b.receiveStart(A, 10, 3000, t + 6000, /*canYield*/ false));
-        assert(b.c.role() == Role::Master && b.delayMs == 5500);
-    }
-    {   // a follower ignores a second master while it follows the first
-        Node a(A), b(B);
-        assert(b.receiveStart(A, 1, 3000, 0));
-        assert(!b.receiveStart(0x77, 9, 4000, 10) && b.delayMs == 3000);
-    }
-    {   // our own echo on the bus is ignored
-        Node a(A); a.pedal(1, 3000, 0);
-        assert(!a.receiveStart(A, 1, 3000, 1) && a.runsStarted == 1);
-        a.c.onAck(A, 1); assert(!a.c.acked());
-    }
-    {   // after a run: a late repeat is not a new run, a new nonce is
-        Node a(A), b(B);
-        assert(b.receiveStart(A, 50, 3000, 0)); b.finish();
-        assert(b.c.role() == Role::None);
-        assert(b.receiveStart(A, 50, 3000, 15000) && b.runsStarted == 1);   // repeat: only acknowledged
-        assert(b.receiveStart(A, 51, 4000, 16000) && b.runsStarted == 2 && b.delayMs == 4000);
-    }
-    {   // a wrong acknowledgement does not count
-        Node a(A); a.pedal(5, 3000, 0);
-        a.c.onAck(B, 6); assert(!a.c.acked());
-        a.c.onAck(B, 5); assert(a.c.acked());
-    }
-    {   // millis() wrapping around must not break the timing
-        Node a(A); uint32_t t = 0xFFFFFFF0u;
-        a.pedal(1, 3000, t);
-        assert(a.c.shouldResend(t) && !a.c.shouldResend(t + 40) && a.c.shouldResend(t + 80));
-    }
-}
 
 // ---------------------------------------------------------------------------------
 // Battery levels and MAC addresses
@@ -408,7 +252,239 @@ static void busRole() {
     }
 }
 
+// ---------------------------------------------------------------------------------
+// A whole controller: pedal, roles and the run (lib/gate_protocol/gate_run.h)
+// ---------------------------------------------------------------------------------
+
+constexpr uint32_t WIRE_MS = 3;          // a line takes this long on the cable
+constexpr uint32_t READY_MS = 5540, GO_MS = 3044, SPEAK_MS = 1330;   // lengths of the clips in data/
+
+struct Board : gate::RunIo {
+    gate::RunController ctl{*this};
+    std::vector<Board *> *bus = nullptr;
+    const uint32_t *clock = nullptr;
+    bool plugged = true, on = true, pedal = false, held = true;
+    int  drop = 0;                        // swallow this many of the next run messages addressed to it
+    uint32_t soundUntil = 0, random = 4000;
+    std::vector<std::pair<gate::Sound, uint32_t>> sounds;
+    std::vector<uint32_t> releases, holds, lights;
+    std::vector<std::pair<uint32_t, std::string>> inbox;   // arrival time, line
+    int sent = 0;
+
+    void send(const char *line) override {
+        sent++;
+        if (!plugged) return;
+        for (Board *other : *bus)
+            if (other != this && other->plugged && other->on) other->inbox.push_back({*clock + WIRE_MS, line});
+    }
+    void play(gate::Sound s) override {
+        uint32_t len = s == gate::Sound::Ready ? READY_MS : s == gate::Sound::Go ? GO_MS : s == gate::Sound::None ? 0 : SPEAK_MS;
+        soundUntil = *clock + len;
+        sounds.push_back({s, *clock});
+    }
+    bool soundPlaying() override { return (int32_t)(*clock - soundUntil) < 0; }
+    void magnet(bool hold) override { held = hold; (hold ? holds : releases).push_back(*clock); }
+    void lightGo() override { lights.push_back(*clock); }
+    uint32_t randomMs(uint32_t lo, uint32_t hi) override { return random < lo ? lo : random > hi ? hi : random; }
+    void log(const char *) override {}
+
+    int heard(gate::Sound s) const { int n = 0; for (auto &x : sounds) n += x.first == s; return n; }
+    uint32_t heardAt(gate::Sound s) const { for (auto &x : sounds) if (x.first == s) return x.second; return 0; }
+    void forget() { sounds.clear(); releases.clear(); holds.clear(); lights.clear(); }
+};
+
+struct World {
+    uint32_t now;
+    std::vector<Board *> boards;
+    Board b[3];
+    explicit World(int n, uint32_t start = 1000, int withoutSound = -1) : now(start) {
+        for (int i = 0; i < n; i++) boards.push_back(&b[i]);
+        for (int i = 0; i < n; i++) {
+            b[i].bus = &boards;
+            b[i].clock = &now;
+            b[i].ctl.begin(0x11u * (i + 1), i != withoutSound, gate::RunTiming{}, now);
+        }
+    }
+    void run(uint32_t ms) {
+        for (uint32_t k = 0; k < ms; k++) {
+            now++;
+            for (Board *x : boards) {
+                if (!x->on) continue;
+                for (size_t i = 0; i < x->inbox.size();) {
+                    if (x->inbox[i].first != now) { i++; continue; }
+                    std::string line = x->inbox[i].second;
+                    x->inbox.erase(x->inbox.begin() + i);
+                    gate::RunMessage m;
+                    if (x->drop > 0 && gate::parseRun(line.c_str(), m)) { x->drop--; continue; }
+                    x->ctl.heardByte(now);
+                    x->ctl.line(line.c_str(), now);
+                }
+                x->ctl.pedal(x->pedal, now);
+                x->ctl.update(now);
+            }
+        }
+    }
+    void hold(int i, uint32_t ms) { b[i].pedal = true; run(ms); b[i].pedal = false; run(1); }
+    void forget() { for (Board *x : boards) x->forget(); }
+    // hold pedal i for 3 s and let the announcements finish
+    void master(int i) { hold(i, 3100); run(4000); forget(); }
+};
+
+static void runAlone() {
+    using namespace gate;
+    {   // one controller: half a second on the pedal, voice, random wait, tones, release on the long tone
+        World w(1); Board &a = w.b[0];
+        w.run(10);
+        w.hold(0, 480);
+        assert(a.sounds.empty() && a.ctl.phase() == RunPhase::Idle);                 // a tap starts nothing
+        uint32_t t = w.now;
+        a.pedal = true; w.run(505);
+        assert(a.heard(Sound::Ready) == 1 && a.ctl.phase() == RunPhase::Ready && a.held);
+        assert(a.heardAt(Sound::Ready) >= t + 500 && a.heardAt(Sound::Ready) <= t + 502);
+        a.pedal = false;
+        w.run(READY_MS + 4000);                                                       // voice, then the 4 s wait
+        assert(a.heard(Sound::Go) == 1 && a.held && a.releases.empty());
+        uint32_t go = a.heardAt(Sound::Go);
+        w.run(900);
+        assert(a.releases.size() == 1 && a.releases[0] == go + 860);                  // on the long tone
+        assert(a.lights.size() == 1 && a.lights[0] == a.releases[0]);                 // its light starts with the release
+        w.run(4100);
+        assert(a.holds.size() == 1 && a.holds[0] == a.releases[0] + 4000 && a.held && a.ctl.phase() == RunPhase::Idle);
+    }
+    {   // a pedal that is down at power-up does nothing until it has been let go
+        World w(1); Board &a = w.b[0];
+        a.pedal = true; w.run(3000);
+        assert(a.sounds.empty());
+        a.pedal = false; w.run(10);
+        w.hold(0, 600);
+        assert(a.heard(Sound::Ready) == 1);
+    }
+    {   // pressing during a run does nothing, also when it lasts beyond the run
+        World w(1); Board &a = w.b[0];
+        w.run(10); w.hold(0, 600); w.run(2000);
+        a.pedal = true; w.run(20000);
+        assert(a.heard(Sound::Ready) == 1 && a.releases.size() == 1 && a.ctl.phase() == RunPhase::Idle);
+        a.pedal = false; w.run(10); w.hold(0, 600);
+        assert(a.heard(Sound::Ready) == 2);
+    }
+    {   // without sound it does not start, and keeps quiet on the cable
+        World w(2, 1000, 0); Board &a = w.b[0];
+        w.run(3000); w.hold(0, 600); w.run(2000);
+        assert(a.sounds.empty() && a.releases.empty() && a.sent == 0 && a.held);
+    }
+}
+
+static void runChoosing() {
+    using namespace gate;
+    {   // another controller connected and no master yet: a shorter hold runs this gate only, when the pedal is let go
+        World w(2); Board &a = w.b[0], &b = w.b[1];
+        w.run(3000);
+        assert(a.ctl.connected(w.now) && a.ctl.role() == BusRole::None);
+        b.pedal = true; w.run(1500);
+        assert(b.sounds.empty());
+        b.pedal = false; w.run(16000);
+        assert(b.heard(Sound::Ready) == 1 && b.releases.size() == 1 && b.lights.size() == 1);
+        assert(a.sounds.empty() && a.releases.empty() && a.lights.empty());
+    }
+    {   // three seconds: that one is master and says so, the others are slaves and say so a second later
+        World w(3); Board &a = w.b[0], &b = w.b[1], &c = w.b[2];
+        w.run(3000);
+        uint32_t t = w.now;
+        b.pedal = true; w.run(3005);
+        assert(b.ctl.role() == BusRole::Master && b.heardAt(Sound::Master) >= t + 3000 && b.heardAt(Sound::Master) <= t + 3002);
+        b.pedal = false; w.run(20);
+        assert(a.ctl.role() == BusRole::Slave && c.ctl.role() == BusRole::Slave);
+        w.run(4000);
+        for (Board *x : {&a, &c}) {
+            uint32_t after = x->heardAt(Sound::Slave) - b.heardAt(Sound::Master);
+            assert(x->heard(Sound::Slave) == 1 && after >= SPEAK_MS + 1000 && after <= SPEAK_MS + 1010);
+        }
+        assert(b.heard(Sound::Slave) == 0 && b.releases.empty());
+    }
+    {   // both pedals held at the same moment: exactly one master
+        World w(2); Board &a = w.b[0], &b = w.b[1];
+        w.run(3000);
+        a.pedal = b.pedal = true; w.run(3200); a.pedal = b.pedal = false; w.run(100);
+        assert((a.ctl.role() == BusRole::Master) != (b.ctl.role() == BusRole::Master));
+        assert((a.ctl.role() == BusRole::Slave) != (b.ctl.role() == BusRole::Slave));
+    }
+}
+
+static void runTogether() {
+    using namespace gate;
+    {   // only the master's pedal does anything, and its run happens on every controller
+        World w(3); Board &a = w.b[0], &b = w.b[1], &c = w.b[2];
+        w.run(3000); w.master(0);
+        w.hold(1, 600); w.run(500); w.hold(1, 4000); w.run(500);
+        assert(a.sounds.empty() && b.sounds.empty() && c.sounds.empty() && b.ctl.role() == BusRole::Slave);
+        for (int run = 0; run < 3; run++) {
+            w.forget();
+            w.hold(0, 600);
+            w.run(READY_MS + 4000 + 6000);
+            for (Board *x : {&a, &b, &c}) {
+                assert(x->heard(Sound::Ready) == 1 && x->heard(Sound::Go) == 1);
+                assert(x->releases.size() == 1 && x->lights.size() == 1 && x->lights[0] == x->releases[0]);
+                assert(x->holds.size() == 1 && x->held && x->ctl.phase() == RunPhase::Idle);
+                assert(x->releases[0] - a.releases[0] <= WIRE_MS + 1);                // together
+            }
+        }
+    }
+    {   // lost messages: the repeats get through
+        World w(2); Board &a = w.b[0], &b = w.b[1];
+        w.run(3000); w.master(0);
+        b.drop = 2;                                  // the "ready" and its first repeat
+        w.hold(0, 600); w.run(2000);
+        assert(b.heard(Sound::Ready) == 1);
+        b.drop = 2;                                  // the "go" and its first repeat
+        w.run(READY_MS + 4000 + 6000);
+        assert(a.releases.size() == 1 && b.releases.size() == 1 && b.releases[0] - a.releases[0] <= 30);
+    }
+    {   // "go" lost completely: the slave stays held, and gives the run up
+        World w(2); Board &b = w.b[1];
+        w.run(3000); w.master(0);
+        w.hold(0, 600); w.run(2000);
+        b.drop = 100;
+        w.run(20000);
+        assert(b.releases.empty() && b.held && b.ctl.phase() == RunPhase::Idle);
+    }
+    {   // unplugging is how a slave leaves: on its own again, and back when plugged in
+        World w(2); Board &a = w.b[0], &b = w.b[1];
+        w.run(3000); w.master(0);
+        b.plugged = false; w.run(4000);
+        assert(b.ctl.role() == BusRole::None && a.ctl.role() == BusRole::Master);
+        w.hold(1, 600); w.run(16000);
+        assert(b.releases.size() == 1 && a.releases.empty());
+        w.forget();
+        w.hold(0, 600); w.run(16000);
+        assert(a.releases.size() == 1 && b.releases.empty());
+        b.plugged = true; w.run(1500);
+        assert(b.ctl.role() == BusRole::Slave);
+    }
+    {   // unplugged halfway through: held stays held, and a voice that is talking is stopped
+        World w(2); Board &a = w.b[0], &b = w.b[1];
+        w.run(3000); w.master(0);
+        w.hold(0, 600); w.run(2000);
+        b.plugged = false; w.run(20000);
+        assert(a.releases.size() == 1 && b.releases.empty() && b.lights.empty() && b.held);
+        assert(b.ctl.phase() == RunPhase::Idle && b.sounds.back().first == Sound::None);
+    }
+    {   // a slave without sound never drops
+        World w(2, 1000, 1); Board &a = w.b[0], &b = w.b[1];
+        w.run(3000);
+        b.on = true;
+        w.hold(0, 600); w.run(16000);                // the silent one is not heard: A is alone and just runs
+        assert(a.releases.size() == 1 && b.releases.empty() && b.held);
+    }
+    {   // the clock wrapping round
+        World w(2, 0xFFFFFFFFu - 9000); Board &a = w.b[0], &b = w.b[1];
+        w.run(3000); w.master(0);
+        w.hold(0, 600); w.run(20000);
+        assert(a.releases.size() == 1 && b.releases.size() == 1 && a.held && b.held);
+    }
+}
+
 int main() {
-    gateProtocol(); startCoordinator(); battery(); lightMessages(); lightView(); macAddress(); roleMessages(); runMessages(); busRole();
+    battery(); lightMessages(); lightView(); macAddress(); roleMessages(); runMessages(); busRole();
+    runAlone(); runChoosing(); runTogether();
     puts("all gate host checks passed");
 }

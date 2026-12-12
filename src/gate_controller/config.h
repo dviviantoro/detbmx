@@ -1,8 +1,8 @@
 #pragma once
 #include <Arduino.h>
 
-// Every gate controller runs this same firmware. There is no gate number and no
-// fixed master: whichever pedal is held first starts the run (see README.md). The
+// Every gate controller runs this same firmware. There is no gate number to set: holding
+// a pedal 3 s makes that controller the master of all the others (see README.md). The
 // light indicator it sends to is paired from the serial monitor, not set here.
 
 // ---------------------------------------------------------------------------
@@ -16,9 +16,9 @@
 #define VOL_DOWN_PIN    2    // button (boot pin: Espressif recommends a pull-up, see README.md)
 
 // Signals marked (LS) pass through the 4-channel logic level converter.
+// The RS-485 module has to switch direction by itself (only TX and RX).
 #define RX_485          20   // (LS) RS-485 module RO
-#define TX_485          10   // (LS) RS-485 module DI
-// #define DE_485       21   // (LS) only if the RS-485 module does not switch direction by itself
+#define TX_485          21   // (LS) RS-485 module DI
 
 #define STATUS_LED_PIN  8    // (LS) data in of the 3-LED WS2818 status indicator (boot pin, held high by the converter)
 #define BAT_ADC_PIN     0    // battery voltage through a divider (must be an ADC1 pin)
@@ -33,26 +33,22 @@
 #define GATE_DROP_LEVEL LOW
 
 // ---------------------------------------------------------------------------
-// Timing, ms. The random delay range is in lib/gate_protocol because both
-// controllers must agree on it.
+// Timing, ms. The random delay range is in lib/gate_protocol, and so are the
+// timings of the messages between controllers (gate_run.h).
 // ---------------------------------------------------------------------------
-#define GATE_DROP_MS        4000   // how long the magnet stays released after "go"
 #define FOOT_HOLD_MS        500    // pedal must stay down this long to start a run
+#define MASTER_HOLD_MS      3000   // held this long with another controller connected: be the master
+#define SLAVE_AFTER_MS      1000   // a slave says so this long after the master has finished
+#define GATE_DROP_AT_MS     860    // the magnet releases here in the "go" clip: its long tone. 0 = as the clip starts
+#define GATE_DROP_MS        4000   // how long the magnet stays released
+#define FOLLOW_TIMEOUT_MS   15000  // a slave gives up a run when the master's "go" never comes
 #define BUTTON_DEBOUNCE_MS  30
 #define BATTERY_CHECK_HOLD_MS 1000 // both volume buttons held this long: the light shows the batteries
-
-// Between the two controllers (RS-485)
-#define PRESENCE_MS         1000   // each controller says "I am here" this often
-#define PEER_TIMEOUT_MS     3500   // other gate shown as missing after this silence
-#define PEER_GRACE_MS       5000   // after boot, "not heard yet" shows purple, not yellow
-#define BUS_BUSY_MS         3      // wait this long after any received byte before sending
-#define MAX_DEFER_MS        50     // ...but never wait longer than this
-#define START_JITTER_MS     4      // random pause before the first START, so two at once rarely collide
+#define PEER_GRACE_MS       5000   // after boot, "no other controller yet" shows purple, not yellow
 
 // To the light indicator (ESP-NOW)
 #define LIGHT_PING_MS       1000   // how often the light indicator link is checked
 #define LIGHT_TIMEOUT_MS    3500   // light shown as missing after this long unanswered
-#define PING_GUARD_MS       200    // no ping this close before "go"
 
 // ---------------------------------------------------------------------------
 // Audio

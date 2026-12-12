@@ -23,6 +23,7 @@ const char *clipPath(Clip clip) {
         case Clip::Ready:  return "/ready.wav";
         case Clip::Go:     return "/go.wav";
         case Clip::Master: return "/master.wav";
+        case Clip::Slave:  return "/slave.wav";
         default:           return nullptr;
     }
 }
@@ -43,7 +44,19 @@ bool preempted() {
     return p;
 }
 
+// Silence through the DMA ring, so the tail of what was playing is really out of the speaker.
+void flushSilence() {
+    static int16_t silence[CHUNK_SAMPLES * 2] = {0};
+    for (size_t sent = 0; sent < FLUSH_FRAMES; sent += CHUNK_SAMPLES) {
+        i2s.write((const uint8_t *)silence, sizeof(silence));
+    }
+}
+
 void playClip(Clip clip) {
+    if (clip == Clip::Stop) {
+        flushSilence();
+        return;
+    }
     const char *path = clipPath(clip);
     File f = LittleFS.open(path, "r");
     if (!f) {
@@ -77,12 +90,7 @@ void playClip(Clip clip) {
         remaining -= got;
     }
 
-    // Push silence through the DMA ring so the tail of the clip is really out of the
-    // speaker before audioIsPlaying() turns false.
-    static int16_t silence[CHUNK_SAMPLES * 2] = {0};
-    for (size_t sent = 0; sent < FLUSH_FRAMES; sent += CHUNK_SAMPLES) {
-        i2s.write((const uint8_t *)silence, sizeof(silence));
-    }
+    flushSilence();   // before audioIsPlaying() turns false
 }
 
 void audioTask(void *) {
@@ -115,7 +123,8 @@ bool audioBegin() {
     bool ready = clipUsable(Clip::Ready);
     bool go = clipUsable(Clip::Go);
     bool master = clipUsable(Clip::Master);
-    if (!ready || !go || !master) {
+    bool slave = clipUsable(Clip::Slave);
+    if (!ready || !go || !master || !slave) {
         Serial.println("[AUDIO] run tools/convert_audio.sh, then upload the filesystem");
         return false;
     }
@@ -141,6 +150,13 @@ void audioPlay(Clip clip) {
     pending = clip;
     portEXIT_CRITICAL(&lock);
     xTaskNotifyGive(audioTaskHandle);
+}
+
+uint32_t audioClipMs(Clip clip) {
+    const char *path = clipPath(clip);
+    if (path == nullptr) return 0;
+    File f = LittleFS.open(path, "r");
+    return f ? wav::openData(f, SAMPLE_RATE) / 2 * 1000 / SAMPLE_RATE : 0;
 }
 
 bool audioIsPlaying() {

@@ -9,17 +9,19 @@
   // ======================= pages =======================
   var TIMER_STEPS = ['build', 'install', 'place', 'race'];
   var GATE_STEPS = ['gate-build', 'gate-install', 'gate-place', 'gate-start'];
-  var PAGES = ['home', 'timer', 'gate'].concat(TIMER_STEPS, GATE_STEPS);
+  var PAGES = ['home', 'timer', 'gate', 'signals'].concat(TIMER_STEPS, GATE_STEPS);
   var TITLES = {
-    home: '', timer: 'Timer set', gate: 'Gate controller',
+    home: '', timer: 'Timer set', gate: 'Gate controller', signals: 'Lights and signals',
     build: 'Timer set · 1 Build', install: 'Timer set · 2 Load programs', place: 'Timer set · 3 Set up', race: 'Timer set · 4 Race',
     'gate-build': 'Gate controller · 1 Build', 'gate-install': 'Gate controller · 2 Load programs',
     'gate-place': 'Gate controller · 3 Set up', 'gate-start': 'Gate controller · 4 Start'
   };
 
   function route() {
-    var h = (location.hash || '#home').slice(1);
+    var h = (location.hash || '#home').slice(1), set = 'gate';
+    if (h === 'signals-timer') { h = 'signals'; set = 'timer'; }        // one page, two sets
     if (PAGES.indexOf(h) < 0) h = 'home';
+    if (h === 'signals' && App.showSignals) App.showSignals(set);
     PAGES.forEach(function (s) { $('step-' + s).hidden = s !== h; });
     var inTimer = h === 'timer' || TIMER_STEPS.indexOf(h) >= 0;
     var inGate = h === 'gate' || GATE_STEPS.indexOf(h) >= 0;
@@ -157,9 +159,9 @@
   }
 
   // the gate build and check lists: plain tick-boxes, written from the dictionary (g_w_<list>_<n>)
-  var GATE_LISTS = { t: 12 };
+  var GATE_LISTS = { u: 12 };
   var GATE_GROUPS = [
-    { el: 'count-gtest', lists: ['t'], word: 'g_checksLeft' }
+    { el: 'count-gtest', lists: ['u'], word: 'g_checksLeft' }
   ];
   function gateItem(key, n) {
     var id = 'g' + key + '-' + n;

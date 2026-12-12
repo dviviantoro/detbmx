@@ -40,7 +40,7 @@
   function loadClips() {
     if (audio.loading) return audio.loading;
     var base = new URL('audio/', document.baseURI).href;
-    audio.loading = Promise.all(['ready', 'go'].map(function (k) {
+    audio.loading = Promise.all(['ready', 'go', 'master', 'slave'].map(function (k) {
       return fetch(base + k + '.mp3').then(function (r) { return r.arrayBuffer(); }).then(function (b) {
         return new Promise(function (res, rej) { audio.ctx.decodeAudioData(b, res, rej); });
       }).then(function (d) { audio.buf[k] = d; });
@@ -166,7 +166,8 @@
     }
   }
 
-  // press a pedal for a moment, like a foot does (a little longer than the half second the controller wants)
+  // press a pedal for a moment, like a foot does (a little longer than the half second the controller wants),
+  // or for long enough to make its controller the master
   var pedalTimer = [0, 0];
   function pressPedal(i, ms) {
     var g = sim.gates[i];
@@ -176,10 +177,12 @@
     pedalTimer[i] = setTimeout(function () { g.setPedal(false); }, (ms || 700) / speed);
   }
   [0, 1].forEach(function (i) {
-    $('gsim-pedal' + i).addEventListener('click', function () {
+    var press = function (ms) {
       if (!sim.gates[i].on) { flash(t('g_sayCtrlOff', { n: i + 1 })); return; }
-      pressPedal(i);
-    });
+      pressPedal(i, ms);
+    };
+    $('gsim-pedal' + i).addEventListener('click', function () { press(); });
+    $('gsim-hold' + i).addEventListener('click', function () { press(CFG.MASTER_HOLD_MS + 300); });
   });
   $('gsim-reset').addEventListener('click', function () {
     if (!scene) { sim.gates.forEach(function (g) { g.setPedal(false); }); return; }
@@ -237,13 +240,14 @@
   // ---------- the sentence beside the controllers ----------
   var LED1_KEYS = ['', 'g_l1crit', 'g_l1low', 'g_l1mid', 'g_l1good'];
   var LED2_KEYS = ['g_l2unk', 'g_l2ok', 'g_l2lost'];
-  var LED3_KEYS = { audioFault: 'g_l3fault', master: 'g_l3master', slave: 'g_l3slave', ready: 'g_l3ready', readyAlone: 'g_l3alone', waiting: 'g_l3wait' };
-  var STATE_KEY = { audioFault: 'g_stFault', master: 'g_stMaster', slave: 'g_stSlave', ready: 'g_stReady', readyAlone: 'g_stAlone', waiting: 'g_stWait' };
+  var LED3_KEYS = { audioFault: 'g_l3fault', master: 'g_l3master', slave: 'g_l3slave', noMaster: 'g_l3nomaster', alone: 'g_l3alone', waiting: 'g_l3wait' };
+  var STATE_KEY = { audioFault: 'g_stFault', master: 'g_stMaster', slave: 'g_stSlave', noMaster: 'g_stNoMaster', alone: 'g_stAlone', waiting: 'g_stWait' };
 
   function booting(g) { return g.on && sim.now < g.loopAt; }
-  function running() { return sim.gates.some(function (g) { return g.phase !== Core.PH_IDLE || g.masterStartPending; }); }
-  function masterOf() {
-    for (var i = 0; i < 2; i++) if (sim.gates[i].on && sim.gates[i].coord.role === Core.ROLE_MASTER && (sim.gates[i].phase !== Core.PH_IDLE || sim.gates[i].masterStartPending)) return i;
+  function busy(g) { return g.on && g.phase !== Core.PH_IDLE; }
+  function running() { return sim.gates.some(busy); }
+  function masterOf() {                                          // the controller that is master now, or -1
+    for (var i = 0; i < 2; i++) if (sim.gates[i].on && sim.gates[i].role === Core.ROLE_MASTER) return i;
     return -1;
   }
   function gatesDown() { return scene ? [0, 1].filter(function (i) { return scene.gateIsDown(i); }) : []; }
@@ -252,13 +256,15 @@
     var on = sim.gates.filter(function (g) { return g.on; }).length;
     if (!on) return t('g_sayOff');
     if (sim.gates.some(booting)) return t('g_sayBoot');
+    var m = masterOf();
     if (running()) {
-      var m = masterOf();
-      var any = function (p) { return sim.gates.some(function (g) { return g.phase === p; }); };
-      if (any(Core.PH_GO)) return t('g_sayGo');
+      var list = [0, 1].filter(function (i) { return busy(sim.gates[i]); });
+      var any = function (p) { return list.some(function (i) { return sim.gates[i].phase === p; }); };
+      if (any(Core.PH_DROPPED)) return t('g_sayGo');
+      if (any(Core.PH_GO)) return t('g_sayTones');
       if (any(Core.PH_WAIT)) return t('g_sayWait');
-      if (any(Core.PH_READY)) return t('g_sayReady', { n: (m >= 0 ? m : 0) + 1 });
-      return t('g_sayStart', { n: (m >= 0 ? m : 0) + 1 });
+      if (list.length === 1) return t('g_sayReadyOne', { n: list[0] + 1 });
+      return m >= 0 ? t('g_sayReadyBoth', { n: m + 1 }) : t('g_sayReadyTwo');
     }
     var down = gatesDown();
     if (down.length) {
@@ -275,7 +281,7 @@
     for (i = 0; i < 2; i++) {
       g = sim.gates[i];
       st = g.gateState(g.ms());
-      if (st === 'readyAlone') return t('g_sayAlone', { n: i + 1 });
+      if (st === 'alone') return t('g_sayAlone', { n: i + 1 });
       if (st === 'waiting') return t('g_sayWaiting', { n: i + 1 });
     }
     for (i = 0; i < 2; i++) {
@@ -285,12 +291,12 @@
       if (sim.gates[i].level <= Core.BAT_LOW && sim.gates[i].level !== Core.BAT_UNKNOWN) return t('g_sayBat', { n: i + 1 });
       if (sim.gates[i].level === Core.BAT_UNKNOWN) return t('g_sayNoBat', { n: i + 1 });
     }
-    return t('g_sayReadyAll');
+    return m >= 0 ? t('g_sayMaster', { n: m + 1 }) : t('g_sayChoose');
   }
   function nowNote() {
     var sk = sim.dropSkew();
     var recent = Math.max(sim.gates[0].lastDropAt, sim.gates[1].lastDropAt);
-    if (sk !== null && recent >= 0 && sim.now - recent < 15000 && !sim.gates.some(function (g) { return g.phase === Core.PH_READY || g.phase === Core.PH_WAIT; })) {
+    if (sk !== null && recent >= 0 && sim.now - recent < 15000 && !sim.gates.some(function (g) { return g.phase === Core.PH_READY || g.phase === Core.PH_WAIT || g.phase === Core.PH_GO; })) {
       var lights = sim.lights.filter(function (l) { return l.goCount > 0; }).length;
       return t('g_nowSkew', { ms: sk }) + ' ' + t(lights === 2 ? 'g_nowLights2' : lights === 1 ? 'g_nowLights1' : 'g_nowLights0');
     }
@@ -329,7 +335,7 @@
       }
       if (u.state.textContent !== st) u.state.textContent = st;
       var gsNow = booted ? g.gateState(g.ms()) : '';
-      u.state.className = 'pill' + (gsNow === 'ready' ? ' ready' : (gsNow === 'audioFault' || gsNow === 'readyAlone' || gsNow === 'waiting') ? ' warn' : '');
+      u.state.className = 'pill' + (gsNow === 'master' || gsNow === 'slave' || gsNow === 'noMaster' ? ' ready' : gsNow ? ' warn' : '');
       if (u.text.textContent !== txt) u.text.textContent = txt;
       var vt = g.on ? t('g_vol', { v: g.volume, max: CFG.VOLUME_MAX }) : '';
       if (u.vol.textContent !== vt) u.vol.textContent = vt;

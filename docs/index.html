@@ -50,6 +50,7 @@
       <a href="#home" data-route="home" data-t="navHome"></a>
       <a href="#gate" data-route="gate gate-build gate-install gate-place gate-start" data-t="navGate"></a>
       <a href="#timer" data-route="timer build install place race" data-t="navTimer"></a>
+      <a href="#signals" data-route="signals" data-t="navSignals"></a>
     </nav>
     <div class="lang" role="group" data-t-aria="langLabel">
       <button type="button" data-lang="id">ID</button>
@@ -613,6 +614,7 @@
         <div class="mini"><div class="led-housing small"><svg class="led" data-mini="7,7,7,7" aria-hidden="true"></svg></div><p><b>P3 · <span data-t="modeP3"></span></b><br><span data-t="modeP3d"></span></p></div>
       </div>
       <p data-t="modeNote"></p>
+      <p><a href="#signals-timer" data-t="sg_link"></a></p>
 
       <h3 class="mid" data-t="batTitle"></h3>
       <p data-t="batIntro"></p>
@@ -686,6 +688,8 @@
           <div class="actions">
             <button type="button" class="btn primary" id="gsim-pedal0" data-t="g_pedal1"></button>
             <button type="button" class="btn primary" id="gsim-pedal1" data-t="g_pedal2"></button>
+            <button type="button" class="btn ghost" id="gsim-hold0" data-t="g_hold1"></button>
+            <button type="button" class="btn ghost" id="gsim-hold1" data-t="g_hold2"></button>
             <button type="button" class="btn ghost" id="gsim-reset" data-t="g_reset"></button>
             <button type="button" class="btn ghost" id="gsim-check" data-t="g_showBat"></button>
             <button type="button" class="btn ghost" id="gsim-sound" aria-pressed="false"></button>
@@ -698,6 +702,7 @@
             <li data-t="g_try4"></li>
             <li data-t="g_try5"></li>
             <li data-t="g_try6"></li>
+            <li data-t="g_try7"></li>
           </ul>
         </aside>
       </div>
@@ -913,7 +918,6 @@
           <tr><td>GPIO4</td><td data-t="g_pin4"></td></tr>
           <tr><td>GPIO5 · 6 · 7</td><td data-t="g_pin5"></td></tr>
           <tr><td>GPIO8</td><td data-t="g_pin8"></td></tr>
-          <tr><td>GPIO10</td><td data-t="g_pin10"></td></tr>
           <tr><td>GPIO20</td><td data-t="g_pin20"></td></tr>
           <tr><td>GPIO21</td><td data-t="g_pin21"></td></tr>
         </table>
@@ -1210,6 +1214,7 @@
         </tbody>
       </table>
       <p data-t="g_ledsBoot"></p>
+      <p><a href="#signals" data-t="sg_link"></a></p>
 
       <h3 class="mid" data-t="g_volTitle"></h3>
       <div class="two">
@@ -1258,7 +1263,7 @@
       <h3 class="mid" data-t="g_testTitle"></h3>
       <p data-t="g_testIntro"></p>
       <p class="msg" id="count-gtest" aria-live="polite"></p>
-      <ul class="wires gw" data-gw="t"></ul>
+      <ul class="wires gw" data-gw="u"></ul>
 
       <h3 class="mid" data-t="g_limitsTitle"></h3>
       <div class="care">
@@ -1273,6 +1278,137 @@
       </div>
 
       <div class="pager"><a class="btn ghost" href="#gate-place" data-t="back"></a><a class="btn primary" href="#home" data-t="homeLink"></a></div>
+    </div>
+  </div>
+
+  <!-- ===================== LIGHTS & SIGNALS ===================== -->
+  <div id="step-signals" class="page" hidden>
+    <div class="wrap">
+      <header class="pagehead">
+        <span class="plate">?</span>
+        <div><p class="kicker"><span class="bar-sm"></span><span data-t="sg_kicker"></span></p><h2 data-t="sg_title"></h2><p class="lead" data-t="sg_lead"></p></div>
+      </header>
+
+      <nav class="sigtabs">
+        <a href="#signals" data-tab="gate"><svg class="icon"><use href="#i-gate"/></svg><span data-t="sg_tabGate"></span></a>
+        <a href="#signals-timer" data-tab="timer"><svg class="icon"><use href="#i-led"/></svg><span data-t="sg_tabTimer"></span></a>
+      </nav>
+
+      <div data-set="gate">
+        <h3 class="mid first" data-t="sg_readyTitle"></h3>
+        <div class="readybox">
+          <div class="readyunits">
+            <div class="readyunit"><b data-t="g_ctrl1"></b><div class="bigleds"><i class="gled" style="--c:#2ee59d"></i><i class="gled" style="--c:#2ee59d"></i><i class="gled" style="--c:#ffffff"></i></div><span class="pill ready" data-t="sg_rMaster"></span></div>
+            <div class="readyunit"><b data-t="g_ctrl2"></b><div class="bigleds"><i class="gled" style="--c:#2ee59d"></i><i class="gled" style="--c:#2ee59d"></i><i class="gled" style="--c:#3ea6ff"></i></div><span class="pill ready" data-t="sg_rSlave"></span></div>
+          </div>
+          <div>
+            <p class="readytext" data-t="sg_readyGate"></p>
+            <ul class="readyalt">
+              <li><span class="trio"><i class="gled" style="--c:#2ee59d"></i><i class="gled" style="--c:#2ee59d"></i><i class="gled" style="--c:#2ee59d"></i></span><span data-t="sg_rNoMaster"></span></li>
+              <li><span class="trio"><i class="gled" style="--c:#2ee59d"></i><i class="gled" style="--c:#2ee59d"></i><i class="gled" style="--c:#ffc414"></i></span><span data-t="sg_rAlone"></span></li>
+            </ul>
+          </div>
+        </div>
+
+        <h3 class="mid" data-t="sg_ledsTitle"></h3>
+        <p data-t="sg_ledsIntro"></p>
+        <div class="ledcols">
+          <section class="ledcol"><h4 data-t="sg_col1"></h4><ul>
+            <li><i class="gled" style="--c:#2ee59d"></i><span data-t="sg_b_good"></span></li>
+            <li><i class="gled" style="--c:#ffc414"></i><span data-t="sg_b_mid"></span></li>
+            <li><i class="gled" style="--c:#ff3b30"></i><span data-t="sg_b_low"></span></li>
+            <li><i class="gled blink" style="--c:#ff3b30"></i><span data-t="sg_b_crit"></span></li>
+            <li><i class="gled" style="--c:#b06aff"></i><span data-t="sg_b_none"></span></li>
+          </ul></section>
+          <section class="ledcol"><h4 data-t="sg_col2"></h4><ul>
+            <li><i class="gled" style="--c:#2ee59d"></i><span data-t="sg_l_ok"></span></li>
+            <li><i class="gled" style="--c:#ff3b30"></i><span data-t="sg_l_lost"></span></li>
+            <li><i class="gled" style="--c:#b06aff"></i><span data-t="sg_l_unk"></span></li>
+          </ul></section>
+          <section class="ledcol"><h4 data-t="sg_col3"></h4><ul>
+            <li><i class="gled" style="--c:#ffffff"></i><span data-t="sg_g_master"></span></li>
+            <li><i class="gled" style="--c:#3ea6ff"></i><span data-t="sg_g_slave"></span></li>
+            <li><i class="gled" style="--c:#2ee59d"></i><span data-t="sg_g_nomaster"></span></li>
+            <li><i class="gled" style="--c:#ffc414"></i><span data-t="sg_g_alone"></span></li>
+            <li><i class="gled" style="--c:#b06aff"></i><span data-t="sg_g_wait"></span></li>
+            <li><i class="gled blink" style="--c:#ff3b30"></i><span data-t="sg_g_fault"></span></li>
+          </ul></section>
+        </div>
+
+        <h3 class="mid" data-t="sg_soundTitle"></h3>
+        <div class="sounds">
+          <div class="sound"><h4 data-t="sg_s_ready"></h4><p data-t="sg_s_ready_d"></p><button type="button" class="btn ghost small" data-play="ready" data-t="sg_play"></button></div>
+          <div class="sound"><h4 data-t="sg_s_go"></h4><p data-t="sg_s_go_d"></p><button type="button" class="btn ghost small" data-play="go" data-t="sg_play"></button></div>
+          <div class="sound"><h4 data-t="sg_s_master"></h4><p data-t="sg_s_master_d"></p><button type="button" class="btn ghost small" data-play="master" data-t="sg_play"></button></div>
+          <div class="sound"><h4 data-t="sg_s_slave"></h4><p data-t="sg_s_slave_d"></p><button type="button" class="btn ghost small" data-play="slave" data-t="sg_play"></button></div>
+        </div>
+        <p class="small" data-t="sg_s_none"></p>
+
+        <h3 class="mid" data-t="sg_ringTitle"></h3>
+        <p data-t="sg_ringIntro"></p>
+        <div class="towers">
+          <figure class="towerfig"><svg data-tower="boot" aria-hidden="true"></svg><figcaption><b data-t="sg_t_boot"></b><span data-t="sg_t_boot_d"></span></figcaption></figure>
+          <figure class="towerfig"><svg data-tower="start" aria-hidden="true"></svg><figcaption><b data-t="sg_t_start"></b><span data-t="sg_t_start_d"></span></figcaption></figure>
+          <figure class="towerfig"><svg data-tower="idle" aria-hidden="true"></svg><figcaption><b data-t="sg_t_idle"></b><span data-t="sg_t_idle_d"></span></figcaption></figure>
+          <figure class="towerfig"><svg data-tower="check" aria-hidden="true"></svg><figcaption><b data-t="sg_t_check"></b><span data-t="sg_t_check_d"></span></figcaption></figure>
+          <figure class="towerfig"><svg data-tower="low" aria-hidden="true"></svg><figcaption><b data-t="sg_t_low"></b><span data-t="sg_t_low_d"></span></figcaption></figure>
+          <figure class="towerfig"><svg data-tower="crit" aria-hidden="true"></svg><figcaption><b data-t="sg_t_crit"></b><span data-t="sg_t_crit_d"></span></figcaption></figure>
+          <figure class="towerfig"><svg data-tower="none" aria-hidden="true"></svg><figcaption><b data-t="sg_t_none"></b><span data-t="sg_t_none_d"></span></figcaption></figure>
+        </div>
+
+        <h4 data-t="sg_gaugeTitle"></h4>
+        <table class="gaugetable" id="sg-gauge"></table>
+      </div>
+
+      <div data-set="timer" hidden>
+        <h3 class="mid first" data-t="sg_readyTitle"></h3>
+        <div class="readybox">
+          <div class="cyclebox">
+            <div class="led-housing big"><svg class="led" id="sg-cycle" aria-hidden="true"></svg></div>
+            <p id="sg-cycle-text"></p>
+            <div class="cycledots" id="sg-cycle-dots" aria-hidden="true"></div>
+          </div>
+          <p class="readytext" data-t="sg_tReadyIntro"></p>
+        </div>
+
+        <h3 class="mid" data-t="sg_scrTitle"></h3>
+        <div class="minis">
+          <div class="mini"><div class="led-housing small"><svg class="led" data-mini="8.,8.,8.,8." aria-hidden="true"></svg></div><p data-t="sg_d_lamp"></p></div>
+          <div class="mini good"><div class="led-housing small"><svg class="led" data-mini="1,o,2,o" aria-hidden="true"></svg></div><p data-t="sg_d_ok"></p></div>
+          <div class="mini bad"><div class="led-housing small"><svg class="led" data-mini="1,-,2,o|,,2,o" aria-hidden="true"></svg></div><p data-t="sg_d_off"></p></div>
+          <div class="mini bad"><div class="led-housing small"><svg class="led" data-mini="1,E,2,o|,,2,o" aria-hidden="true"></svg></div><p data-t="sg_d_fault"></p></div>
+          <div class="mini bad"><div class="led-housing small"><svg class="led" data-mini="1,r,2,o|,,2,o" aria-hidden="true"></svg></div><p data-t="sg_d_range"></p></div>
+          <div class="mini"><div class="led-housing small"><svg class="led" data-mini="b,0.,8.,5" aria-hidden="true"></svg></div><p data-t="sg_d_bat"></p></div>
+          <div class="mini good"><div class="led-housing small"><svg class="led" data-mini="0,0.,0,0" aria-hidden="true"></svg></div><p data-t="sg_d_zero"></p></div>
+          <div class="mini good"><div class="led-housing small"><svg class="led" data-mini="0,5.,0.,0" aria-hidden="true"></svg></div><p data-t="sg_d_count"></p></div>
+          <div class="mini"><div class="led-housing small"><svg class="led" data-mini="1,2.,3,4" aria-hidden="true"></svg></div><p data-t="sg_d_run"></p></div>
+          <div class="mini"><div class="led-housing small"><svg class="led" data-mini="0,1.,4.,0" aria-hidden="true"></svg></div><p data-t="sg_d_long"></p></div>
+          <div class="mini"><div class="led-housing small"><svg class="led" data-mini="0,0.,0,0|,,," aria-hidden="true"></svg></div><p data-t="sg_d_up"></p></div>
+          <div class="mini"><div class="led-housing small"><svg class="led" data-mini=",,P,1|,,P,2|,,P,3" aria-hidden="true"></svg></div><p data-t="sg_d_mode"></p></div>
+          <div class="mini"><div class="led-housing small"><svg class="led" data-mini="0,0,0,0|1,1,1,1|2,2,2,2|3,3,3,3|4,4,4,4|5,5,5,5|6,6,6,6|7,7,7,7|8,8,8,8|9,9,9,9" aria-hidden="true"></svg></div><p data-t="sg_d_test"></p></div>
+        </div>
+
+        <h3 class="mid" data-t="sg_blinkTitle"></h3>
+        <div class="minis three">
+          <div class="mini bad"><div class="led-housing small"><svg class="led" data-mini="0,0.,0,0|,,0,0" aria-hidden="true"></svg></div><p data-t="sg_h_left"></p></div>
+          <div class="mini bad"><div class="led-housing small"><svg class="led" data-mini="0,0.,0,0|0,0.,," aria-hidden="true"></svg></div><p data-t="sg_h_right"></p></div>
+          <div class="mini bad"><div class="led-housing small"><svg class="led" data-mini="0,0.,0,0|,,," aria-hidden="true"></svg></div><p data-t="sg_h_both"></p></div>
+        </div>
+        <p data-t="sg_h_note"></p>
+
+        <h3 class="mid" data-t="sg_dotTitle"></h3>
+        <div class="minis three">
+          <div class="mini bad"><div class="led-housing small"><svg class="led" data-mini="0.,0.,0,0|0,0.,0,0" aria-hidden="true"></svg></div><p data-t="sg_dot1"></p></div>
+          <div class="mini bad"><div class="led-housing small"><svg class="led" data-mini="0,0.,0,0|0,0,0,0" aria-hidden="true"></svg></div><p data-t="sg_dot2"></p></div>
+          <div class="mini bad"><div class="led-housing small"><svg class="led" data-mini="0,0.,0,0.|0,0.,0,0" aria-hidden="true"></svg></div><p data-t="sg_dot4"></p></div>
+        </div>
+        <p data-t="sg_dot_note"></p>
+
+        <h3 class="mid" data-t="sg_tMore"></h3>
+        <div class="tip"><p data-t="sg_btn"></p><p data-t="sg_cp"></p></div>
+      </div>
+
+      <div class="pager"><a class="btn ghost" href="#home" data-t="homeLink"></a></div>
     </div>
   </div>
 
@@ -1332,6 +1468,7 @@
 <script src="assets/i18n.js"></script>
 <script src="assets/i18n-gate.js"></script>
 <script src="assets/i18n-gate-build.js"></script>
+<script src="assets/i18n-signals.js"></script>
 <script src="assets/led.js"></script>
 <script src="assets/sim3d.js"></script>
 <script src="assets/gate3d.js"></script>
@@ -1341,6 +1478,7 @@
 <script src="assets/pair.js"></script>
 <script src="assets/gate-install.js"></script>
 <script src="assets/gate-wiring.js"></script>
+<script src="assets/signals.js"></script>
 <script src="assets/app.js"></script>
 <script type="module" src="vendor/esp-web-tools/install-button.js"></script>
 </body>

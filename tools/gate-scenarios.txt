@@ -2,149 +2,220 @@
 # A = the gate with the lower id, B = the other one.
 
 # --- message formats
-fmt presence 0000002a
-fmt presence deadbeef
-fmt start 12345678 2000 0
-fmt start 12345678 6000 65535
-fmt start 1a2b3c4d 4321 17
-fmt ack abcdef01 0
-fmt ack 5e6f7a8b 65535
-parse bmx,0000002a,P,
-parse bmx,deadbeef,P,
-parse bmx,12345678,S,2000,0,
-parse bmx,12345678,S,6000,65535,
-parse bmx,12345678,S,4321,17,
-parse bmx,ABCDEF01,A,7,
-parse bmx,abcdef01,A,65535,
+fmt role 0000002a 0 0
+fmt role deadbeef 2 4294967295
+fmt role 1a2b3c4d 1 7
+fmt run 12345678 1 1
+fmt run abcdef01 65535 2
+parse bmx,0000002a,R,1,7,
+parse bmx,DEADBEEF,R,2,4294967295,
+parse bmx,0000002a,C,7,1,
+parse bmx,0000002a,C,65535,2,
 parse
 parse bmx
 parse bmx,
-parse bmx,1234567,P,
-parse bmx,123456789,P,
-parse bmx,1234567g,P,
-parse bmx,12345678,P
-parse bmx,12345678,P,x
-parse bmx,12345678,Q,
-parse bmx,12345678,S,3000,5
-parse bmx,12345678,S,3000,5,x
-parse bmx,12345678,S,1999,5,
-parse bmx,12345678,S,6001,5,
-parse bmx,12345678,S,-3000,5,
-parse bmx,12345678,S,3000,65536,
-parse bmx,12345678,S,3000,,
-parse bmx,12345678,S,,5,
-parse bmx,12345678,S,3000x,5,
-parse bmx,12345678,A,
-parse bmx,12345678,A,99999999999,
-parse xbmx,12345678,P,
-parse bmx_cp,12345678,0,
-parse bmx_gate_1,3000,
-parse bmx,12345678,S,+3000,5,
-parse bmx,12345678,S, 3000,5,
+parse bmx,1234567,R,1,1,
+parse bmx,123456789,R,1,1,
+parse bmx,1234567g,R,1,1,
+parse bmx,12345678,R,3,1,
+parse bmx,12345678,R,1,
+parse bmx,12345678,R,1,1
+parse bmx,12345678,R,1,1,x
+parse bmx,12345678,R,,1,
+parse bmx,12345678,R,1,-1,
+parse bmx,12345678,R,+1,1,
+parse bmx,12345678,P,
+parse bmx,12345678,S,3000,5,
+parse bmx,12345678,C,1,0,
+parse bmx,12345678,C,1,3,
+parse bmx,12345678,C,65536,1,
+parse bmx,12345678,C,1,1
+parse bmx,12345678,C,1,1,x
+parse bmx,12345678,C,,1,
+parse xbmx,12345678,R,1,1,
+parse bmx_light,1,
+
+# --- alone: half a second, voice, random wait, tones, release on the long one, held again
+new A 1a2b3c4d 1 0
+update A 0
+pedal A 0 10
+pedal A 1 100
+pedal A 0 500
+state A 500
+pedal A 1 1000
+sound A 1
+pedal A 1 1499
+pedal A 1 1500
+state A 1500
+pedal A 0 1600
+tick A 1500 7000 100
+sound A 0
+random A 3000
+update A 7100
+state A 7100
+update A 10099
+update A 10100
+state A 10100
+update A 10959
+update A 10960
+state A 10960
+pedal A 1 11000
+update A 14959
+update A 14960
+state A 14960
+tick A 15000 16000 100
+state A 16000
+
+# --- a pedal held at power-up is ignored until it is let go; no sound: nothing at all
+new B 5e6f7a8b 1 0
+pedal B 1 10
+pedal B 1 2000
+state B 2000
+pedal B 0 2100
+pedal B 1 2200
+pedal B 1 2700
+new Q 00000009 0 0
+pedal Q 0 10
+pedal Q 1 100
+pedal Q 1 700
+update Q 800
+line Q 900 bmx,00000001,R,1,1,
+line Q 950 bmx,00000001,C,1,1,
+state Q 950
+
+# --- two controllers: a short hold runs this gate on release, three seconds makes the master
+new A 1a2b3c4d 1 0
+update A 0
+line A 100 bmx,5e6f7a8b,R,0,0,
+byte A 100
+update A 101
+update A 110
+pedal A 0 200
+pedal A 1 300
+pedal A 1 2000
+line A 2000 bmx,5e6f7a8b,R,0,0,
+pedal A 0 2100
+state A 2100
+new A 1a2b3c4d 1 0
+update A 0
+line A 100 bmx,5e6f7a8b,R,0,0,
+pedal A 0 200
+pedal A 1 300
+pedal A 1 3299
+pedal A 1 3300
+update A 3300
+update A 3350
+update A 3400
+update A 3450
+line A 3460 bmx,5e6f7a8b,R,2,1,
+pedal A 0 3500
+state A 3500
+
+# --- the master's run: ready, random wait, go; each step said three times
+pedal A 1 4000
+sound A 1
+pedal A 1 4500
+update A 4509
+update A 4510
+update A 4520
+update A 4530
+sound A 0
+random A 2000
+line A 4600 bmx,5e6f7a8b,R,2,1,
+update A 4700
+update A 6699
+update A 6700
+update A 6710
+update A 6720
+update A 7560
+update A 11560
+state A 11560
+
+# --- a slave: told the master, says so later, ignores its pedal, drops only after "ready"
+new B 5e6f7a8b 1 0
+update B 0
+line B 100 bmx,1a2b3c4d,R,1,1,
+line B 101 bmx,1a2b3c4d,R,1,1,
+update B 101
+pedal B 0 200
+pedal B 1 300
+pedal B 1 4000
+pedal B 0 4100
+update B 2429
+update B 2430
+line B 3000 bmx,1a2b3c4d,C,5,2,
+state B 3000
+line B 3100 bmx,00000007,C,5,1,
+line B 3200 bmx,1a2b3c4d,C,5,1,
+line B 3210 bmx,1a2b3c4d,C,5,1,
+state B 3210
+line B 6000 bmx,1a2b3c4d,R,1,1,
+update B 6000
+line B 9000 bmx,1a2b3c4d,C,5,2,
+line B 9010 bmx,1a2b3c4d,C,5,2,
+update B 9859
+update B 9860
+line B 9900 bmx,1a2b3c4d,C,6,1,
+update B 13860
+state B 13860
+
+# --- unplugged halfway: the master is gone, the voice stops, the gate stays held
+line B 14000 bmx,1a2b3c4d,R,1,1,
+line B 14100 bmx,1a2b3c4d,C,6,1,
+update B 17599
+update B 17600
+state B 17600
+
+# --- no "go": the run is given up
+new B 5e6f7a8b 1 0
+line B 100 bmx,1a2b3c4d,R,1,1,
+line B 200 bmx,1a2b3c4d,C,1,1,
+line B 3000 bmx,1a2b3c4d,R,1,1,
+line B 6000 bmx,1a2b3c4d,R,1,1,
+line B 9000 bmx,1a2b3c4d,R,1,1,
+line B 12000 bmx,1a2b3c4d,R,1,1,
+line B 15000 bmx,1a2b3c4d,R,1,1,
+update B 15200
+update B 15201
+state B 15201
+
+# --- another master takes over: the newer claim wins, and a tie goes to the lower id
+new B 5e6f7a8b 1 0
+line B 100 bmx,1a2b3c4d,R,1,2,
+line B 200 bmx,1a2b3c4d,C,1,1,
+line B 300 bmx,00000007,R,1,1,
+line B 400 bmx,00000007,R,1,3,
+state B 400
+line B 500 bmx,00000006,R,1,3,
+line B 600 bmx,00000008,R,1,3,
+state B 600
+
+# --- the clock wrapping round, and waiting for a quiet cable
+new A 1a2b3c4d 1 4294967000
+update A 4294967000
+byte A 4294967295
+update A 4294967295
+update A 1
+update A 5
+pedal A 0 4294967100
+pedal A 1 4294967200
+pedal A 1 403
+pedal A 1 404
+state A 404
+random A 2000
+update A 500
+update A 2499
+update A 2500
+update A 3360
+update A 7360
+state A 7360
+
 lightgo bmx_light,1,
 lightgo bmx_light,1,xyz
 lightgo bmx_light,0,
 lightgo bmx_light,1
 lightgo
 lightgo bmx_ligh
-
-# --- one pedal: A is the master, B follows, A is told and stops repeating
-new A 1a2b3c4d
-new B 5e6f7a8b
-master A 100 3000 1000
-master A 101 3000 1000
-resend A 1000
-resend A 1040
-resend A 1080
-start B 1a2b3c4d 100 3000 1 1085
-start B 1a2b3c4d 100 3000 1 1165
-start A 1a2b3c4d 100 3000 1 1085
-ack A 5e6f7a8b 99
-ack A 5e6f7a8b 100
-resend A 1160
-role A
-role B
-finish A
-finish B
-master A 102 2500 2000
-
-# --- the same message again: B only repeats its acknowledgement
-new A 1a2b3c4d
-new B 5e6f7a8b
-master A 7 4000 0
-start B 1a2b3c4d 7 4000 1 3
-start B 1a2b3c4d 7 4000 1 83
-start B 1a2b3c4d 8 4000 1 90
-start B 1a2b3c4d 7 4000 1 29999
-start B 1a2b3c4d 7 4000 1 40000
-
-# --- a lost acknowledgement: A repeats until MAX_SENDS
-new A 1a2b3c4d
-master A 55 5000 100
-resend A 100
-resend A 180
-resend A 260
-resend A 340
-resend A 420
-resend A 500
-resend A 580
-resend A 660
-resend A 740
-resend A 5000
-ack A 5e6f7a8b 55
-resend A 9000
-
-# --- both pedals: the lower id stays master, the higher one gives way
-new A 1a2b3c4d
-new B 5e6f7a8b
-master A 11 3000 500
-master B 22 5000 500
-start A 5e6f7a8b 22 5000 1 503
-start B 1a2b3c4d 11 3000 1 503
-role A
-role B
-ack A 5e6f7a8b 11
-resend A 700
-
-# --- both pedals, but the gate that would give way has already reached GO
-new A 1a2b3c4d
-new B 5e6f7a8b
-master A 11 3000 500
-master B 22 5000 500
-start B 1a2b3c4d 11 3000 0 503
-start A 5e6f7a8b 22 5000 1 503
-role A
-role B
-
-# --- a master that is already running ignores a start from a LOWER id when it can no longer yield (canYield 0, after GO)
-new A 1a2b3c4d
-new B 5e6f7a8b
-master B 22 5000 0
-start B 1a2b3c4d 11 3000 0 4000
-role B
-
-# --- an echo of its own message is ignored
-new A 1a2b3c4d
-master A 3 3500 10
-start A 1a2b3c4d 3 3500 1 20
-role A
-
-# --- millis() wraps around
-new A 1a2b3c4d
-master A 9 3000 4294967280
-resend A 4294967280
-resend A 4294967320
-resend A 4294967360
-resend A 4294967376
-resend A 64
-resend A 144
-
-# --- an ack from itself or with a wrong nonce does not count
-new A 1a2b3c4d
-master A 40 3000 0
-ack A 1a2b3c4d 40
-ack A 5e6f7a8b 41
-ack A 5e6f7a8b 40
 
 # --- the battery in the controller's link check, and the check on request
 lightstatus 117 4

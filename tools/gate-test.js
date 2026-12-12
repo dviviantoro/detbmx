@@ -3,7 +3,6 @@
 //      (tools/gate-scenarios.txt, compared with tools/gate-scenarios.expected.txt and, when a C++ compiler is
 //       there, with a fresh run of tools/gate-check.cpp)
 //   2. a whole world of two gates, two lights, a cable and two pedals behaves as the README says
-//   3. over thousands of starts it shows the same numbers as the C++ start simulation (tools/simulate_start.cpp)
 //
 //   node tools/gate-test.js
 'use strict';
@@ -11,7 +10,7 @@ const fs = require('fs');
 const path = require('path');
 const cp = require('child_process');
 const G = require('../docs/assets/gate-core.js');
-const { CFG, Proto, StartCoordinator } = G;
+const { CFG, Proto, RunController } = G;
 
 let pass = 0, fail = 0;
 const ok = (c, name, extra) => { if (c) pass++; else { fail++; console.log('FAIL:', name, extra === undefined ? '' : JSON.stringify(extra)); } };
@@ -19,28 +18,44 @@ const near = (a, b, tol) => Math.abs(a - b) <= tol;
 
 // ------------------------------------------------------------------ 1. the script, against the C++ headers
 function runScript(text) {
-  const out = [], co = {}, views = {};
+  const out = [], boards = {}, views = {};
+  function board(name) {
+    const b = { playing: false, random: 4000 };
+    b.run = new RunController({
+      send: (line) => out.push(`${name} send ${line}`),
+      play: (sound) => out.push(`${name} play ${sound}`),
+      soundPlaying: () => b.playing,
+      magnet: (hold) => out.push(`${name} magnet ${hold ? 'hold' : 'release'}`),
+      lightGo: () => out.push(`${name} light`),
+      randomMs: (lo, hi) => Math.min(hi, Math.max(lo, b.random)),
+      log: (t) => out.push(`${name} log ${t}`)
+    });
+    return b;
+  }
   for (let line of text.split('\n')) {
     line = line.replace(/\r$/, '');
     if (line === '' || line[0] === '#') { out.push(line); continue; }
     const w = line.split(/\s+/), op = w[0];
     const hex = (s) => parseInt(s, 16) >>> 0;
-    if (op === 'new') co[w[1]] = new StartCoordinator(hex(w[2]));
-    else if (op === 'master') out.push(`master ${w[1]} ${co[w[1]].beginAsMaster(+w[2], +w[3], +w[4]) ? 'ok' : 'no'}`);
-    else if (op === 'start') {
-      const d = co[w[1]].onStart(hex(w[2]), +w[3], +w[4], w[5] !== '0', +w[6]);
-      out.push(`start ${w[1]} begin=${+d.beginRun} delay=${d.delayMs} ack=${+d.sendAck} nonce=${d.ackNonce}`);
-    } else if (op === 'ack') { co[w[1]].onAck(hex(w[2]), +w[3]); out.push(`ack ${w[1]} acked=${+co[w[1]].acked}`); }
-    else if (op === 'resend') { const r = co[w[1]].shouldResend(+w[2]); out.push(`resend ${w[1]} ${+r} sends=${co[w[1]].sends}`); }
-    else if (op === 'finish') { co[w[1]].finish(); out.push(`finish ${w[1]} role=${co[w[1]].role}`); }
-    else if (op === 'role') out.push(`role ${w[1]} ${co[w[1]].role}`);
-    else if (op === 'parse') {
-      const m = Proto.parseBus(line.length > 6 ? line.slice(6) : '');
-      out.push(m ? `parse ${m.kind} from=${G.hex8(m.from)} delay=${m.delayMs} nonce=${m.nonce}` : 'parse invalid');
+    if (op === 'new') { boards[w[1]] = board(w[1]); boards[w[1]].run.begin(hex(w[2]), w[3] !== '0', +w[4]); }
+    else if (op === 'pedal') boards[w[1]].run.pedal(w[2] !== '0', +w[3]);
+    else if (op === 'line') boards[w[1]].run.line(w[3], +w[2]);
+    else if (op === 'byte') boards[w[1]].run.heardByte(+w[2]);
+    else if (op === 'update') boards[w[1]].run.update(+w[2]);
+    else if (op === 'tick') { for (let t = +w[2]; t <= +w[3]; t += +w[4]) boards[w[1]].run.update(t >>> 0); }
+    else if (op === 'sound') boards[w[1]].playing = w[2] !== '0';
+    else if (op === 'random') boards[w[1]].random = +w[2];
+    else if (op === 'state') {
+      const c = boards[w[1]].run;
+      out.push(`state ${w[1]} ${c.phase} role=${c.roles.role} connected=${+c.roles.connected(+w[2])} following=${+c.following}`);
     } else if (op === 'fmt') {
-      if (w[1] === 'presence') out.push('fmt ' + Proto.formatPresence(hex(w[2])));
-      else if (w[1] === 'start') out.push('fmt ' + Proto.formatStart(hex(w[2]), +w[3], +w[4]));
-      else out.push('fmt ' + Proto.formatAck(hex(w[2]), +w[3]));
+      out.push('fmt ' + (w[1] === 'role' ? Proto.formatRole(hex(w[2]), +w[3], +w[4]) : Proto.formatRun(hex(w[2]), +w[3], +w[4])));
+    } else if (op === 'parse') {
+      const text = line.length > 6 ? line.slice(6) : '';
+      const role = Proto.parseRole(text), run = Proto.parseRun(text);
+      if (role) out.push(`parse role from=${G.hex8(role.from)} role=${role.role} claim=${role.claim}`);
+      else if (run) out.push(`parse run from=${G.hex8(run.from)} run=${run.run} step=${run.step}`);
+      else out.push('parse invalid');
     } else if (op === 'lightgo') out.push('lightgo ' + +Proto.isLightGo(line.length > 8 ? line.slice(8) : ''));
     else if (op === 'lightstatus') out.push('lightstatus ' + Proto.formatLightStatus(+w[1], +w[2]));
     else if (op === 'lightcheck') out.push('lightcheck ' + Proto.LIGHT_CHECK);
@@ -94,6 +109,9 @@ function world(opts) {
 const hold = (sim, i, ms) => { sim.gates[i].setPedal(true); sim.advanceBy(ms); sim.gates[i].setPedal(false); };
 const until = (sim, fn, maxMs) => { const end = sim.now + maxMs; while (sim.now < end && !fn()) sim.advanceBy(1); return fn(); };
 const drops = (w) => w.events.filter((e) => e.type === 'dropped' && e.why === 'go');
+// hold pedal i until it is the master, then let the two announcements finish
+const master = (w, i) => { hold(w.sim, i, CFG.MASTER_HOLD_MS + 100); w.sim.advanceBy(4000); };
+const idle = (w) => w.g.every((g) => !g.on || g.phase === 'idle');
 
 // --- boot and the status lights
 {
@@ -131,89 +149,132 @@ const drops = (w) => w.events.filter((e) => e.type === 'dropped' && e.why === 'g
   ok(level(11.6) === 'green', 'hysteresis: 11.6 V is green');
 }
 
-// --- one pedal starts both gates
+// --- no master yet: a pedal runs its own gate only, when it is let go
+{
+  const w = world({ seed: 3 });
+  w.sim.advanceBy(300);
+  hold(w.sim, 0, 400);
+  w.sim.advanceBy(300);
+  ok(w.g[0].phase === 'idle' && w.g[1].phase === 'idle', 'a tap shorter than 0.5 s starts nothing');
+  w.g[0].setPedal(true);
+  w.sim.advanceBy(1500);
+  ok(w.g[0].phase === 'idle' && w.g[0].pedalHeldMs() > 1000 && w.g[0].pedalGoalMs() === 3000, 'still held: nothing yet, the progress to 3 s shows');
+  w.g[0].setPedal(false);
+  w.sim.advanceBy(100);
+  ok(w.g[0].phase === 'ready' && w.g[1].phase === 'idle', 'let go: this gate starts, the other does not');
+  ok(w.g[0].leds[2] === 'white', 'LED 3 white while its own run is on', w.g[0].leds);
+  ok(until(w.sim, () => drops(w).length === 1, 20000) && drops(w)[0].i === 0, 'only that gate drops');
+  w.sim.advanceBy(500);
+  ok(w.l[0].goCount === 1 && w.l[1].goCount === 0, 'and only its light runs');
+}
+
+// --- three seconds: that controller is the master, the other the slave
 {
   const w = world({ seed: 3 });
   const t0 = w.sim.now;
-  hold(w.sim, 0, 450);
-  ok(w.g[0].phase === 'idle' && w.g[1].phase === 'idle', 'a tap shorter than 0.5 s starts nothing');
-  w.sim.advanceBy(300);
+  w.g[0].setPedal(true);
+  w.sim.advanceBy(CFG.MASTER_HOLD_MS + 100);
+  w.g[0].setPedal(false);
+  w.sim.advanceBy(4000);
+  ok(w.g[0].role === G.ROLE_MASTER && w.g[1].role === G.ROLE_SLAVE, 'gate 1 is master, gate 2 slave', [w.g[0].role, w.g[1].role]);
+  ok(w.g[0].leds[2] === 'white' && w.g[1].leds[2] === 'blue', 'LED 3: white on the master, blue on the slave', [w.g[0].leds, w.g[1].leds]);
+  const said = w.audio.map((a) => [a[1], a[2]].join(':'));
+  ok(said.join() === '0:master,1:slave', 'the master says so, then the slave', said);
+  const gap = w.audio[1][0] - w.audio[0][0];
+  ok(near(gap, CFG.MASTER_CLIP_MS + CFG.SLAVE_AFTER_MS, 20), 'the slave speaks 1 s after the master has finished', gap);
+  ok(drops(w).length === 0 && w.g[0].magnet && w.g[1].magnet, 'no gate moved');
+
+  // the slave's pedal does nothing
+  hold(w.sim, 1, 600); w.sim.advanceBy(300); hold(w.sim, 1, 4000); w.sim.advanceBy(500);
+  ok(idle(w) && w.g[1].role === G.ROLE_SLAVE && w.sim.runs === 0, 'the slave pedal does nothing, short or long');
+  ok(w.log.some((r) => r[0] === 1 && /ignored: this is a slave/.test(r[1])), 'the slave says why');
+
+  // the master's pedal starts both
   const t1 = w.sim.now;
   w.g[0].setPedal(true);
-  w.sim.advanceBy(CFG.FOOT_HOLD_MS - 5); ok(w.g[0].phase === 'idle' && w.g[0].pedalHeldMs() > 400, 'held 495 ms: still nothing, the progress shows');
-  w.sim.advanceBy(10);
-  ok(w.g[0].leds[2] === 'white', 'gate 1 LED 3 white: this gate started the run', w.g[0].leds);
-  w.sim.advanceBy(20);
-  ok(w.g[1].leds[2] === 'blue', 'gate 2 LED 3 blue: following', w.g[1].leds);
-  ok(w.g[0].phase === 'ready' && w.g[1].phase === 'ready', 'both gates play "ready"');
-  ok(w.audio.filter((a) => a[2] === 'ready').length === 2, 'two speakers got the ready voice', w.audio);
-  ok(w.g[0].magnet && w.g[1].magnet, 'the gates are still held');
+  w.sim.advanceBy(CFG.FOOT_HOLD_MS + CFG.BUTTON_DEBOUNCE_MS + 40);
+  ok(w.g[0].phase === 'ready' && w.g[1].phase === 'ready', 'both gates play "ready" after half a second');
   w.g[0].setPedal(false);
-  w.sim.advanceTo(w.sim.now + 5000);
+  ok(w.g[0].magnet && w.g[1].magnet, 'the gates are still held');
+  w.sim.advanceBy(5000);
   ok(w.g[0].audioPlaying(), 'the voice is still talking after 5 s');
-  const delay = w.g[0].randomDelay;
-  ok(delay >= 2000 && delay <= 6000 && w.g[1].randomDelay === delay, 'one random delay for both gates, 2 to 6 s', [delay, w.g[1].randomDelay]);
   ok(until(w.sim, () => drops(w).length === 2, 20000), 'both gates drop');
+  const delay = w.g[0].randomDelay;
+  ok(delay >= 2000 && delay <= 6000, 'a random delay of 2 to 6 s', delay);
   const d = drops(w);
-  const sinceHold = d[0].at - (t1 + CFG.FOOT_HOLD_MS);
-  ok(near(sinceHold, CFG.READY_CLIP_MS + CFG.AUDIO_FLUSH_MS + delay, 30), 'go comes after the voice and the random delay', [sinceHold, CFG.READY_CLIP_MS + CFG.AUDIO_FLUSH_MS + delay]);
-  ok(Math.abs(d[0].at - d[1].at) <= 10, 'both gates drop within 10 ms', [d[0].at, d[1].at]);
-  ok(!w.g[0].magnet && !w.g[1].magnet, 'both magnets let go');
+  const expected = CFG.FOOT_HOLD_MS + CFG.BUTTON_DEBOUNCE_MS + CFG.READY_CLIP_MS + CFG.AUDIO_FLUSH_MS + delay + CFG.GATE_DROP_AT_MS;
+  ok(near(d[0].at - t1, expected, 30), 'release: after the voice, the delay and 0.86 s of tones', [d[0].at - t1, expected]);
+  ok(Math.abs(d[0].at - d[1].at) <= 10 && w.sim.dropSkew() <= 10, 'both gates drop within 10 ms', [d[0].at, d[1].at]);
+  const goClips = w.audio.filter((a) => a[2] === 'go');
+  ok(goClips.length === 2 && near(d[0].at - goClips[0][0], CFG.GATE_DROP_AT_MS, 5), 'the magnet releases on the long tone', d[0].at - goClips[0][0]);
   const goAt = d[0].at;
   w.sim.advanceTo(goAt + 20);
-  ok(w.l[0].rings.join() === 'true,false,false,false', 'light 1: red first', w.l[0].rings);
+  ok(w.l[0].rings.join() === 'true,false,false,false' && w.l[1].rings.join() === 'true,false,false,false', 'both lights start with the release', [w.l[0].rings, w.l[1].rings]);
   w.sim.advanceTo(goAt + 130); ok(w.l[0].rings.join() === 'true,true,false,false', 'light 1: then yellow', w.l[0].rings);
   w.sim.advanceTo(goAt + 230); ok(w.l[0].rings.join() === 'true,true,true,false', 'light 1: yellow again');
   w.sim.advanceTo(goAt + 330); ok(w.l[0].rings.join() === 'true,true,true,true', 'light 1: green');
   w.sim.advanceTo(goAt + 5200); ok(w.l[0].rings.every(Boolean), 'the rings stay on for 5 s after green');
   w.sim.advanceTo(goAt + 5400); ok(w.l[0].rings.every((r) => !r), 'the rings go out 5 s after green', w.l[0].rings);
   ok(w.l[0].goCount === 1 && w.l[1].goCount === 1, 'each light ran once');
-  ok(w.log.some((r) => r[0] === 0 && /\[ESP-NOW\] go delivered/.test(r[1])), 'the gate logs that go was delivered');
+  ok(w.log.some((r) => r[0] === 1 && /\[ESP-NOW\] go delivered/.test(r[1])), 'the slave logs that go was delivered to its light');
   const held = w.events.filter((e) => e.type === 'held' && e.why === 'run');
-  ok(held.length === 2 && near(held[0].at - goAt, CFG.GATE_DROP_MS, 5), 'the magnets hold again 4 s after go', held.map((e) => e.at - goAt));
-  ok(w.g[0].magnet && w.g[1].magnet && w.g[0].phase === 'idle', 'idle again');
-  ok(w.g[0].leds[2] === 'green' && w.g[1].leds[2] === 'green', 'LED 3 is green again');
-  ok(w.audio.filter((a) => a[2] === 'go').length === 2, 'both speakers said go');
+  ok(held.length === 2 && near(held[0].at - goAt, CFG.GATE_DROP_MS, 10), 'the magnets hold again 4 s after the release', held.map((e) => e.at - goAt));
+  ok(w.g[0].magnet && w.g[1].magnet && idle(w), 'idle again, still master and slave');
+  ok(w.g[0].leds[2] === 'white' && w.g[1].leds[2] === 'blue', 'LED 3 as before', [w.g[0].leds, w.g[1].leds]);
 }
 
 // --- the pedal must be released before the next run; pressing during a run does nothing
 {
   const w = world({ seed: 5 });
+  master(w, 0);
   w.g[0].setPedal(true);
-  w.sim.advanceBy(600);
   ok(until(w.sim, () => drops(w).length === 2, 20000), 'run 1 happens (pedal still held)');
-  ok(until(w.sim, () => w.g[0].phase === 'idle', 6000), 'run 1 is over');
+  ok(until(w.sim, () => idle(w), 6000), 'run 1 is over');
   w.sim.advanceBy(2000);
-  ok(w.g[0].phase === 'idle' && w.g[0].foot.latched, 'a pedal that stayed down does not start another run');
-  w.g[0].setPedal(false); w.sim.advanceBy(50);
-  ok(!w.g[0].foot.latched, 'released: armed again');
-  // pressing during a run is latched away, not queued
-  hold(w.sim, 1, 600);
-  w.sim.advanceBy(100);
-  ok(w.g[0].phase === 'ready' && w.g[1].phase === 'ready', 'a start from the other gate works');
-  w.g[0].setPedal(true); w.sim.advanceBy(900); w.g[0].setPedal(false);
-  ok(w.sim.runs === 2, 'a pedal pressed during a run starts nothing (2 runs only)', w.sim.runs);
+  ok(idle(w) && w.sim.runs === 1, 'a pedal that stayed down does not start another run');
+  w.g[0].setPedal(false); w.sim.advanceBy(100);
+  hold(w.sim, 0, 700);
+  ok(w.g[0].phase === 'ready' && w.sim.runs === 2, 'let go and held again: run 2');
+  w.sim.advanceBy(1000); hold(w.sim, 0, 900);
+  ok(w.sim.runs === 2, 'a pedal pressed during a run starts nothing', w.sim.runs);
 }
 
-// --- the cable between the gates is cut
+// --- the cable: unplugging a slave is how it leaves
 {
   const w = world({ seed: 7 });
+  master(w, 0);
   w.sim.setBusPlugged(false);
-  w.sim.advanceBy(CFG.PEER_TIMEOUT_MS + 1500);
-  ok(w.g[0].leds[2] === 'yellow' && w.g[1].leds[2] === 'yellow', 'cable cut: LED 3 yellow on both', [w.g[0].leds, w.g[1].leds]);
-  ok(w.log.some((r) => /other gate not heard/.test(r[1])), 'log: other gate not heard');
-  hold(w.sim, 0, 600);
-  until(w.sim, () => drops(w).length >= 1, 20000);
-  w.sim.advanceBy(8000);
-  ok(drops(w).length === 1 && drops(w)[0].i === 0, 'cable cut: only the gate whose pedal was held drops', drops(w));
+  w.sim.advanceBy(CFG.ROLE_PEER_TIMEOUT_MS + 1500);
+  ok(w.g[1].role === G.ROLE_NONE && w.g[0].role === G.ROLE_MASTER, 'the slave is on its own, the master stays master', [w.g[0].role, w.g[1].role]);
+  ok(w.g[0].leds[2] === 'yellow' && w.g[1].leds[2] === 'yellow', 'both show yellow: no other controller', [w.g[0].leds, w.g[1].leds]);
+  ok(w.log.some((r) => /the master is not heard any more/.test(r[1])), 'log: master not heard');
+  hold(w.sim, 1, 700);
+  ok(until(w.sim, () => drops(w).length === 1, 20000) && drops(w)[0].i === 1, 'the former slave runs on its own');
+  w.sim.advanceBy(6000);
   w.sim.setBusPlugged(true);
   w.sim.advanceBy(2500);
-  ok(w.g[0].leds[2] === 'green' && w.g[1].leds[2] === 'green', 'cable back: green again');
-  hold(w.sim, 1, 600);
-  ok(until(w.sim, () => drops(w).length === 3, 20000), 'cable back: gates start together again');
+  ok(w.g[1].role === G.ROLE_SLAVE && w.g[0].leds[2] === 'white' && w.g[1].leds[2] === 'blue', 'cable back: slave again', [w.g[0].leds, w.g[1].leds]);
+  hold(w.sim, 0, 700);
+  ok(until(w.sim, () => drops(w).length === 3, 20000), 'and the gates start together again');
+}
+{ // unplugged halfway through a run: the slave stays held
+  const w = world({ seed: 8 });
+  master(w, 0);
+  hold(w.sim, 0, 700); w.sim.advanceBy(2000);
+  w.sim.setBusPlugged(false);
+  w.sim.advanceBy(20000);
+  ok(drops(w).length === 1 && drops(w)[0].i === 0 && w.g[1].magnet, 'only the master drops', drops(w));
+  ok(w.l[1].goCount === 0, 'and the other light stays dark');
+}
+{ // the master is switched off: the slave is on its own after a moment
+  const w = world({ seed: 8 });
+  master(w, 0);
+  w.sim.setGatePower(0, false);
+  w.sim.advanceBy(CFG.ROLE_PEER_TIMEOUT_MS + 1500);
+  ok(w.g[1].role === G.ROLE_NONE && w.g[1].leds[2] === 'yellow', 'master off: the slave is free', w.g[1].leds);
 }
 
-// --- no sound files: the gate refuses to start and goes quiet on the bus
+// --- no sound files: the gate refuses to start and stays quiet on the cable
 {
   const w = world({ settle: 100 });
   w.sim.setGatePower(0, false); w.g[0].setAudioFiles(false); w.sim.setGatePower(0, true);
@@ -222,12 +283,11 @@ const drops = (w) => w.events.filter((e) => e.type === 'dropped' && e.why === 'g
   const faults = new Set(); for (let k = 0; k < 20; k++) { w.sim.advanceBy(50); faults.add(w.g[0].leds[2]); }
   ok(faults.has('red') && faults.has('off'), 'audio fault: LED 3 blinks red', [...faults]);
   ok(w.log.some((r) => /starts are DISABLED/.test(r[1])), 'log says starts are disabled');
-  ok(w.g[1].leds[2] === 'yellow', 'the other gate shows it as missing (it stays silent)', w.g[1].leds);
-  hold(w.sim, 0, 700); w.sim.advanceBy(500);
-  ok(w.g[0].phase === 'idle', 'the gate with the audio fault does not start');
-  hold(w.sim, 1, 600); w.sim.advanceBy(9000);
-  ok(w.g[0].phase === 'idle' && w.log.some((r) => /start ignored: audio unavailable/.test(r[1])), 'it also ignores a start from the other gate');
-  ok(w.g[0].magnet, 'and keeps its gate held');
+  ok(w.g[1].leds[2] === 'yellow', 'the other gate does not hear it', w.g[1].leds);
+  hold(w.sim, 0, 3500); w.sim.advanceBy(500);
+  ok(w.g[0].phase === 'idle' && w.g[0].role === G.ROLE_NONE, 'the gate with the audio fault neither starts nor becomes master');
+  hold(w.sim, 1, 700); w.sim.advanceBy(20000);
+  ok(drops(w).length === 1 && drops(w)[0].i === 1 && w.g[0].magnet, 'the other gate runs alone, this one stays held', drops(w));
 }
 
 // --- the light indicator link
@@ -321,7 +381,7 @@ const drops = (w) => w.events.filter((e) => e.type === 'dropped' && e.why === 'g
   const w = world({ seed: 11 });
   w.g[0].setPairing(null); w.sim.advanceBy(1500);
   ok(w.g[0].leds[1] === 'red', 'not paired: LED 2 red');
-  hold(w.sim, 0, 600);
+  master(w, 0); hold(w.sim, 0, 700);
   ok(until(w.sim, () => drops(w).length === 2, 20000), 'not paired: the gates still drop');
   w.sim.advanceBy(1000);
   ok(w.l[0].goCount === 0 && w.l[1].goCount === 1, 'not paired: its light stays dark, the other light runs', [w.l[0].goCount, w.l[1].goCount]);
@@ -330,7 +390,7 @@ const drops = (w) => w.events.filter((e) => e.type === 'dropped' && e.why === 'g
 { // paired with the other gate's light: the wrong light runs
   const w = world({ seed: 12 });
   w.g[0].setPairing(1); w.sim.advanceBy(1500);
-  hold(w.sim, 0, 600);
+  master(w, 0); hold(w.sim, 0, 700);
   until(w.sim, () => drops(w).length === 2, 20000); w.sim.advanceBy(1000);
   ok(w.l[0].goCount === 0 && w.l[1].goCount === 2, 'a mix-up: light 2 runs for both gates, light 1 never', [w.l[0].goCount, w.l[1].goCount]);
 }
@@ -338,8 +398,8 @@ const drops = (w) => w.events.filter((e) => e.type === 'dropped' && e.why === 'g
   const w = world({ seed: 13 });
   w.g[0].setPairing('wrong'); w.sim.advanceBy(5000);
   ok(w.g[0].leds[1] === 'red', 'unknown address: LED 2 red');
-  hold(w.sim, 0, 600);
-  until(w.sim, () => drops(w).length === 2, 20000); w.sim.advanceBy(300);
+  hold(w.sim, 0, 700);
+  until(w.sim, () => drops(w).length === 1, 20000); w.sim.advanceBy(300);
   ok(w.log.some((r) => r[0] === 0 && /go FAILED/.test(r[1])), 'the gate logs that go FAILED');
 }
 
@@ -356,10 +416,11 @@ const drops = (w) => w.events.filter((e) => e.type === 'dropped' && e.why === 'g
 }
 { // switched off in the middle of a run: it simply stops, the other gate carries on
   const w = world({ seed: 15 });
-  hold(w.sim, 0, 600); w.sim.advanceBy(2000);
+  master(w, 0);
+  hold(w.sim, 0, 700); w.sim.advanceBy(2000);
   w.sim.setGatePower(1, false);
   until(w.sim, () => drops(w).some((d) => d.i === 0), 20000);
-  ok(drops(w).length === 1 && drops(w)[0].i === 0, 'one gate dies mid-run: the other still drops, the dead one never does');
+  ok(drops(w).length === 1 && drops(w)[0].i === 0, 'the slave dies mid-run: the master still drops, the dead one never does');
 }
 
 // --- volume
@@ -374,49 +435,41 @@ const drops = (w) => w.events.filter((e) => e.type === 'dropped' && e.why === 'g
   w.sim.setGatePower(0, false); w.sim.setGatePower(0, true);
   ok(w.g[0].volume === 3, 'the volume is kept through a power cycle');
   w.sim.advanceBy(4000);
-  hold(w.sim, 0, 600);
+  hold(w.sim, 0, 700);
   w.sim.advanceBy(800);
   ok(w.audio.some((a) => a[1] === 0 && a[2] === 'ready' && a[3] === 3), 'the clip is played at that volume', w.audio);
 }
 
-// --- both pedals at the same moment
-function tieStats(runs, offset, loss, seed0) {
-  let both = 0, within10 = 0, over100 = 0, worst = 0, onlyOne = 0;
-  for (let r = 0; r < runs; r++) {
-    const w = world({ seed: seed0 + r, settle: 5200 });
-    w.sim.setBusLoss(loss || 0);
-    w.g[0].setPedal(true); if (offset === 0) w.g[1].setPedal(true); else w.sim.at(w.sim.now + 1 + offset, () => w.g[1].setPedal(true));   // the first look at the pedal is in the next millisecond
-    w.sim.advanceBy(CFG.FOOT_HOLD_MS + offset + 5);
-    w.g[0].setPedal(false); w.g[1].setPedal(false);
-    until(w.sim, () => drops(w).length === 2 || (w.g[0].phase === 'idle' && w.g[1].phase === 'idle' && w.sim.now > 6000 + w.g[0].bootAt + 900), 25000);
-    const d = drops(w);
-    if (d.length === 2) { both++; const sk = Math.abs(d[0].at - d[1].at); worst = Math.max(worst, sk); if (sk <= 10) within10++; if (sk > 100) over100++; }
-    else if (d.length === 1) onlyOne++;
-  }
-  return { both, within10, over100, worst, onlyOne };
-}
+// --- both pedals at the same moment: exactly one master
 {
-  const N = 600;
-  const a = tieStats(N, 0, 0, 100);
-  ok(a.both + a.onlyOne === N, 'tie at the same millisecond: every run ended', a);
-  // the C++ simulation of the same thing: about 19 % of exact ties leave the gates more than 100 ms apart
-  ok(a.over100 / N > 0.12 && a.over100 / N < 0.27, 'tie in the same millisecond: about 1 in 5 starts leaves the gates >100 ms apart (C++ sim: 19 %)', a.over100 / N);
-  ok(a.within10 / N > 0.68 && a.within10 / N < 0.9, 'tie in the same millisecond: about 79 % of starts agree within 10 ms (C++ sim: 79 %)', a.within10 / N);
-  const b = tieStats(300, 1, 0, 900);
-  ok(b.over100 === 0 && b.worst <= 100, 'pedals 1 ms apart: never more than 100 ms (C++ sim: 82 ms)', b);
-  const c = tieStats(400, 0, 30, 5000);
-  ok(c.both === 400 || c.onlyOne > 0, 'a tie with 30 % lost messages still ends', c);
+  let one = 0;
+  const N = 100;
+  for (let r = 0; r < N; r++) {
+    const w = world({ seed: 300 + r, settle: 5200 });
+    w.g[0].setPedal(true); w.g[1].setPedal(true);
+    w.sim.advanceBy(CFG.MASTER_HOLD_MS + 200);
+    w.g[0].setPedal(false); w.g[1].setPedal(false);
+    w.sim.advanceBy(2500);
+    if ([w.g[0].role, w.g[1].role].sort().join() === [G.ROLE_MASTER, G.ROLE_SLAVE].join()) one++;
+  }
+  ok(one === N, 'both held 3 s together: one master and one slave, every time', one);
 }
-{ // one pedal, noisy cable: C++ sim gives 8.9 % over 100 ms at 30 % loss
-  let over = 0, N = 600;
+// --- a noisy cable: the repeats keep the gates together, and a gate is never late: it stays held instead
+for (const loss of [5, 30]) {
+  let together = 0, slaveHeld = 0;
+  const N = 200;
   for (let r = 0; r < N; r++) {
     const w = world({ seed: 20000 + r, settle: 5200 });
-    w.sim.setBusLoss(30);
-    hold(w.sim, 0, 520);
-    until(w.sim, () => drops(w).length === 2 || w.sim.now > w.g[0].bootAt + 40000, 40000);
-    const d = drops(w); if (d.length === 2 && Math.abs(d[0].at - d[1].at) > 100) over++;
+    master(w, 0);
+    w.sim.setBusLoss(loss);
+    hold(w.sim, 0, 700);
+    w.sim.advanceBy(20000);
+    const d = drops(w);
+    if (d.length === 2 && Math.abs(d[0].at - d[1].at) <= 40) together++;
+    else if (d.length === 1 && d[0].i === 0 && w.g[1].magnet) slaveHeld++;
   }
-  ok(over / N > 0.04 && over / N < 0.16, 'one pedal, 30 % lost messages: about 9 % of starts leave the gates >100 ms apart (C++ sim: 8.9 %)', over / N);
+  ok(together + slaveHeld === N, `${loss} % lost messages: together, or the slave stays held, never late`, [together, slaveHeld]);
+  if (loss === 5) ok(together === N, '5 % lost messages: every start happens together', together);
 }
 
 console.log(fail ? 'FAILED' : 'ALL OK', pass + ' passed, ' + fail + ' failed');

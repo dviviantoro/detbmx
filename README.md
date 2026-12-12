@@ -4,7 +4,7 @@ Two products that work on their own and fit together on a BMX start hill:
 
 | | Gate controller | Timer set |
 |---|---|---|
-| What it does | Starts the run: a voice says "ready", a random 2 to 6 s wait, the gates drop together, the light towers run red, yellow, yellow, green and a "go" sounds | Times the run: ride through the first checkpoint and the clock starts, through the second and it stops, a big 7-segment display shows the time |
+| What it does | Starts the run: a voice says "ready", a random 2 to 6 s wait, the "go" tones play, the gates drop together and the light towers run red, yellow, yellow, green | Times the run: ride through the first checkpoint and the clock starts, through the second and it stops, a big 7-segment display shows the time |
 | Devices | 2 gate controllers and 2 light indicators (all ESP32-C3) | 1 display unit and 2 checkpoints (all ESP32-C3, the checkpoints with a VL53L0X) |
 | Link | RS-485 cable between the two controllers, ESP-NOW radio from each controller to its own light | ESP-NOW radio only |
 | Section | [Gate controller](#gate-controller) | [Timer set](#timer-set-7-segment-display--esp-now-checkpoints) |
@@ -16,7 +16,7 @@ Two products that work on their own and fit together on a BMX start hill:
 > 3. **Load programs**: a one-click installer for Chrome or Edge (Web Serial, no software to install).
 > 4. **Set up** and **Start/Race**: where to put things, what the lights and the display mean.
 >
-> The gate pages also **pair** each controller with its light indicator from the browser.
+> The gate pages also **pair** each controller with its light indicator from the browser. The **Lights** page explains every light, ring, sound and screen of both products: what it means and what to do.
 
 > **Status:** both products build, and the logic of each is ported to the in-browser simulators and checked against the real C++ headers from the command line (see [Tests and tools](#tests-and-tools)). Single devices have been tried on hardware with the bench tests (`*_test`): the gate controller, and on their new pins the light rings, the battery readings and the checkpoint's distance sensor. **The real programs, the two products as a whole, the browser installers, the pairing and the radio range have not been tested on hardware yet.**
 
@@ -30,7 +30,7 @@ Two products that work on their own and fit together on a BMX start hill:
 | `src/display/`, `src/checkpoint/`, `src/bittest/` | Timer set firmware: display unit, checkpoint and a segment-bit wiring check |
 | `src/display_test/` | Bench test of the display unit on its own: the 7-segment digits, the button and the battery |
 | `src/checkpoint_test/` | Bench test of one checkpoint on an ESP32-C3: the VL53L0X distance and the battery, no ESP-NOW |
-| `lib/gate_protocol/`, `lib/device_status/`, `lib/wav_file/` | Gate code shared by the controller, the light indicator and the host tests: messages, who starts the run, battery levels, the battery gauges, LEDs, pairing |
+| `lib/gate_protocol/`, `lib/device_status/`, `lib/wav_file/` | Gate code shared by the controller, the light indicator and the host tests: messages, the run controller with master and slave, battery levels, the battery gauges, LEDs, pairing |
 | `include/` | Timer set protocol and battery code |
 | `data/` | Voice clips of the gate controller (flashed to its LittleFS) |
 | `docs/` | The website: `index.html`, `assets/` (simulators, installer, translations), `firmware/` (ready-made images), `audio/`, `img/` |
@@ -42,10 +42,9 @@ Run from the repository root.
 
 ```bash
 # Gate controller set
-node tools/gate-test.js                    # the in-browser gate simulator against the real C++ headers (scenarios, a whole two-gate world, thousands of starts): 112 checks
-./tools/run-gate-host-tests.sh             # message formats, who starts, lost messages, master and slave, battery levels, MAC addresses (needs a C++17 compiler)
+node tools/gate-test.js                    # the in-browser gate simulator against the real C++ headers (scenarios, a whole two-gate world, thousands of starts): 119 checks
+./tools/run-gate-host-tests.sh             # message formats, master and slave, lost messages, battery levels and gauges, MAC addresses (needs a C++17 compiler)
 node --test tools/web_tests/serial_helper.test.mjs   # the browser's Web Serial helper (MAC reading, pairing) against a fake serial port
-./tools/run-gate-simulation.sh             # one start of the two controllers on the cable, on this computer (options: --pedal both --loss 30 --runs 1000 ...)
 
 # Timer set
 node tools/sim-test.js                     # the in-browser display simulator: 141 checks
@@ -62,19 +61,34 @@ After changing any firmware, rebuild its images. Otherwise the installer on the 
 
 ## Gate controller
 
-Two gates side by side on the start hill. Each gate is held up by an electromagnet and has a **controller** (the brain) and a **light indicator** (four LED rings on a stand). Either rider's pedal starts both gates.
+Two gates side by side on the start hill. Each gate is held up by an electromagnet and has a **controller** (the brain) and a **light indicator** (four LED rings on a stand). One controller is chosen as **master**, and its pedal starts both gates.
 
 ### How a run works
 
-1. **Hold a pedal for 0.5 s.** That controller becomes the master of this run (its third status light turns white). A tap does nothing. A pedal that stays down does nothing until it is released.
-2. The master picks a random wait of **2 to 6 s** and tells the other controller over the RS-485 cable.
-3. Both controllers play the **"ready" voice** (about 5.5 s) and wait for the random delay.
-4. **Go:** each controller releases its magnet (the gate drops), sends "go" by radio to its light indicator (rings light red, yellow, yellow, green, 100 ms apart) and plays the "go" sound. The two gates drop a few milliseconds apart.
-5. After **4 s** the magnet is energized again, so the gate can be lifted back and sticks. The lights go off 5 s after green.
+Once, after switching on:
 
-If both pedals are held at the same moment, the controller with the lower id keeps the start. Neither controller is a fixed master, and there is no gate number to set: both run the same firmware.
+1. **Hold one pedal for 3 s.** That controller becomes the **master** (third status light white) and says "I am master". One second after it has finished, the other says "I am slave" (blue). There is no gate number to set: every controller runs the same firmware.
 
-A controller whose sound clips cannot be read refuses to start a run (otherwise the gate would drop in silence) and says so with a blinking red third light. A controller that loses power or is reset drops its gate: **a gate held by a magnet falls whenever the magnet loses power.**
+Then, for every start:
+
+2. **Hold the master's pedal for 0.5 s.** The slave's pedal does nothing.
+3. Every controller plays the **"ready" voice** (about 5.5 s).
+4. The master waits a random **2 to 6 s**, then tells the others to go.
+5. **Go:** every controller plays the tones and, on the long one (0.86 s in), releases its magnet (the gate drops) and sends "go" by radio to **its own light indicator** (rings light red, yellow, yellow, green, 100 ms apart).
+6. After **4 s** the magnet is energized again, so the gate can be lifted back and sticks. The lights go off 5 s after green.
+
+| Situation | What a pedal does |
+|---|---|
+| A controller on its own (no other one on the cable) | Held 0.5 s: a run on this gate |
+| Others on the cable, no master yet | Let go after 0.5 to 3 s: a run on this gate only. Held 3 s: this controller is the master |
+| This controller is the master | Held 0.5 s: a run on every gate |
+| This controller is a slave | Nothing |
+
+**Leaving:** unplug a slave's RS-485 cable and after about 3.5 s it works on its own again; plugged back in, it follows the master again. The master stays the master until it is switched off, so to choose another one, switch it off and on, then hold the other pedal. Switching a master off frees its slaves after about 3.5 s.
+
+A slave drops only after it has played "ready" for that run: one that is plugged in or unplugged halfway stays held (one that was already told "go" releases and holds again by itself). A controller whose sound clips cannot be read refuses to start a run (otherwise the gate would drop in silence) and says so with a blinking red third light. A controller that loses power or is reset drops its gate: **a gate held by a magnet falls whenever the magnet loses power.**
+
+The rules are in [lib/gate_protocol/gate_run.h](lib/gate_protocol/gate_run.h), which has no hardware in it: the firmware, the host tests and the website's simulator follow the same ones.
 
 ```mermaid
 flowchart LR
@@ -95,12 +109,12 @@ flowchart LR
 
 | Colour | Light 1: battery | Light 2: light indicator | Light 3: gate |
 |---|---|---|---|
-| Green | 11.4 V or more | answering | ready, the other gate is heard |
-| Yellow | 10.8 V or more | | ready, the other gate is not heard |
+| Green | 11.4 V or more | answering | the other controller is heard, no master yet |
+| Yellow | 10.8 V or more | | no other controller heard |
 | Red | 10.2 V or more | not answering, or not paired | |
 | Blinking red | below 10.2 V | | sound fault: starts are disabled |
-| White | | | this gate started the run |
-| Blue | | | following the other gate's start |
+| White | | | master |
+| Blue | | | slave: follows the master |
 | Purple | no reading (below 5 V) | not checked yet | just switched on |
 
 At power-up the three lights show red, then green, then blue. The battery limits suit a 3S lithium-ion pack (12.6 V full); change `BAT_*` in [src/gate_controller/config.h](src/gate_controller/config.h) for another type. The light indicator runs its own test at power-up: ring 1 red, ring 2 yellow, ring 3 yellow, ring 4 green, then all off.
@@ -144,11 +158,10 @@ Signals marked (LS) go through the 4-channel logic level converter (the board is
 | GPIO4 | MOSFET gate, high holds the gate |
 | GPIO5, 6, 7 | I2S amplifier BCLK, DIN, LRC |
 | GPIO8 | 3 status LEDs data (LS channel 1, 2.2 kΩ pull-up from HV1 to 5 V). A boot pin: the converter's pull-up keeps it high while the board starts |
-| GPIO10 | RS-485 DI (LS channel 2) |
-| GPIO20 | RS-485 RO (LS channel 3) |
-| GPIO21 | RS-485 DE and RE, only for a module that does not switch direction itself (LS channel 4) |
+| GPIO20 | RS-485 RO, data out of the module (LS channel 3) |
+| GPIO21 | RS-485 DI, data into the module (LS channel 2) |
 
-The pedal and both volume buttons are pull-down: LOW at rest, HIGH when pressed. The pins for the pedal, volume buttons, magnet, amplifier and battery are the ones of [the bench test](#bench-test-of-one-controller-gate_controller_test), which has been tried on hardware. GPIO8 and GPIO10 are this program's own choice. The test has no status LEDs, and it sends to its RS-485 module on GPIO21, while this program still sends on GPIO10.
+The pedal and both volume buttons are pull-down: LOW at rest, HIGH when pressed. The pins are the ones of [the bench test](#bench-test-of-one-controller-gate_controller_test), which has been tried on hardware; GPIO8 is this program's own choice, the test has no status LEDs. The RS-485 module has to switch direction by itself (only TX and RX). A controller wired for an earlier version of this program sends on GPIO10: move that wire to GPIO21.
 
 **GPIO2 is a boot pin.** The ESP32-C3 datasheet says it does not decide the boot mode, but recommends pulling it up because of glitches. The volume down pull-down holds it LOW, and the board it was tried on starts normally. If a board does not start, disconnect the volume down wire and try again.
 
@@ -211,7 +224,7 @@ pio device monitor -e gate_controller_test    # every press and magnet change is
 
 The volume starts at 1, the quietest step, after every power-up or reset.
 
-Its pins are the real controller's (the table under Wiring above), without the status LEDs, and with the RS-485 module on GPIO20 and GPIO21:
+Its pins are the real controller's (the table under Wiring above), without the status LEDs:
 
 | ESP32-C3 pin | Connects to |
 |---|---|
@@ -281,9 +294,13 @@ Set in [src/gate_controller/config.h](src/gate_controller/config.h), [src/light_
 | Setting | Default | Meaning |
 |---|---|---|
 | `GATE_HOLD_LEVEL`, `GATE_DROP_LEVEL` | `HIGH`, `LOW` | Flip both if your MOSFET driver is inverted (the gate would be released while idle) |
-| `FOOT_HOLD_MS` | 500 | How long the pedal must be held |
-| `GATE_DROP_MS` | 4000 | How long the magnet stays released after "go" |
-| `RANDOM_DELAY_MIN_MS`, `RANDOM_DELAY_MAX_MS` | 2000, 6000 | The random wait (both controllers must agree) |
+| `FOOT_HOLD_MS` | 500 | How long the pedal must be held to start a run |
+| `MASTER_HOLD_MS` | 3000 | Held this long with another controller connected: this one is the master |
+| `SLAVE_AFTER_MS` | 1000 | A slave says "I am slave" this long after the master has finished |
+| `GATE_DROP_AT_MS` | 860 | Where the magnet releases in the "go" clip (its long tone). 0 = as the clip starts |
+| `GATE_DROP_MS` | 4000 | How long the magnet stays released |
+| `FOLLOW_TIMEOUT_MS` | 15000 | A slave gives up a run when the master's "go" never comes |
+| `RANDOM_DELAY_MIN_MS`, `RANDOM_DELAY_MAX_MS` | 2000, 6000 | The random wait, chosen by the master |
 | `VOLUME_MAX`, `VOLUME_DEFAULT` | 10, 7 | Volume steps; the level is saved |
 | `STATUS_LED_ORDER`, `LED_ORDER` | `NEO_GRB` | Change to `NEO_RGB` if red and green look swapped |
 | `STATUS_LED_BRIGHTNESS`, `LED_BRIGHTNESS` | 40, 100 | 0 to 255 |
@@ -305,7 +322,9 @@ Set in [src/gate_controller/config.h](src/gate_controller/config.h), [src/light_
 ### Known limits (gate controller)
 
 - Not tested on hardware: the firmware, the browser installers, the pairing and the radio range. The 3D model's sizes are exaggerated for visibility.
-- The two gates drop a few milliseconds apart (the start message takes time on the cable). The 3D page shows the skew the simulator calculates; it has not been measured on real gates.
+- The two gates drop a few milliseconds apart (the master's "go" takes time on the cable). The 3D page shows the skew the simulator calculates; it has not been measured on real gates.
+- Two gates start together only once a master is chosen. The choice is not saved: choose again after switching the master off.
+- If the RS-485 cable breaks, the slave is on its own after about 3.5 s and the gates no longer start together. Its third light turns from blue to yellow: look before each race.
 - No encryption or authentication on the radio or the cable.
 - The browser installer cannot change compile-time settings (such as the MOSFET polarity or LED order); use PlatformIO for those.
 - The original `countdown_timer` and `check_point` projects of the source repository are not part of this one.

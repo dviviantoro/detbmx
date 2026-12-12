@@ -126,4 +126,5 @@
   window.DetBMX.LedDisplay = LedDisplay;
   window.DetBMX.drawLedCanvas = drawLedCanvas;
   window.DetBMX.initMinis = initMinis;
+  window.DetBMX.parseMini = parseFrames;
 })();

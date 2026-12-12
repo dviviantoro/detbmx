@@ -6,12 +6,12 @@
 // Three WS2818 LEDs. README.md has the color table.
 
 enum class GateState : uint8_t {
-    AudioFault,       // starts disabled
-    RunningAsMaster,  // this gate's pedal started the run
-    RunningAsSlave,   // following the other gate's start
-    Ready,            // idle, other gate answering
-    ReadyAlone,       // idle, other gate not heard
-    Waiting,          // just powered up, nothing heard yet
+    AudioFault,   // blinking red: starts disabled
+    Master,       // white: the master (or a run from this gate's own pedal)
+    Slave,        // blue: follows the master
+    NoMaster,     // green: another controller is connected, nobody is master yet
+    Alone,        // yellow: no other controller heard
+    Waiting,      // purple: just powered up, nothing heard yet
 };
 
 struct Status {

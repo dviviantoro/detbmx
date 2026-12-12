@@ -4,16 +4,19 @@
 //
 //   c++ -std=c++17 -Ilib/gate_protocol tools/gate-check.cpp -o /tmp/gate-check && /tmp/gate-check < tools/gate-scenarios.txt
 //
-// Script lines (hex ids, decimal numbers; "now" is the millis() value passed in):
-//   new <name> <id>                         a StartCoordinator with this id
-//   master <name> <nonce> <delay> <now>     beginAsMaster
-//   start <name> <from> <nonce> <delay> <canYield 0|1> <now>    onStart
-//   ack <name> <from> <nonce>               onAck
-//   resend <name> <now>                     shouldResend
-//   finish <name>                           finish
-//   role <name>                             role
-//   parse <text>                            parseBus
-//   fmt presence <id> | fmt start <id> <delay> <nonce> | fmt ack <id> <nonce>
+// Script lines (hex ids, decimal numbers; "now" is the millis() value passed in). A controller prints what it does:
+// "<name> send ...", "<name> play ...", "<name> magnet hold|release", "<name> light", "<name> log ...".
+//   new <name> <id> <soundOk 0|1> <now>     a RunController with this id, begun at <now>
+//   pedal <name> <down 0|1> <now>           pedal
+//   line <name> <now> <text>                line (one RS-485 line)
+//   byte <name> <now>                       heardByte
+//   update <name> <now>                     update
+//   tick <name> <from> <to> <step>          update at every step from <from> to <to>
+//   sound <name> <playing 0|1>              what soundPlaying() answers
+//   random <name> <ms>                      what randomMs() answers (held inside the range asked for)
+//   state <name> <now>                      phase, role, connected, following
+//   fmt role <id> <role> <claim> | fmt run <id> <run> <step>
+//   parse <text>                            parseRole or parseRun
 //   lightgo <text>                          isLightGo (whole text, no terminating NUL)
 //   lightstatus <deciVolts> <level>         formatLightStatus
 //   lightcheck                              formatLightCheck
@@ -22,75 +25,94 @@
 //   view new|begin|own|ctrl|check|frame|checking <name> ...   a LightView (see the ops in tools/gate-scenarios.txt)
 //   # ...                                   comment, printed as it is so the two outputs line up
 #include <gate_protocol.h>
+#include <gate_run.h>
 #include <light_view.h>
-#include <start_coordinator.h>
 
 #include <cstdio>
 #include <iostream>
 #include <map>
+#include <memory>
 #include <sstream>
 #include <string>
 
-using gate::StartCoordinator;
+struct Board final : gate::RunIo {
+    std::string name;
+    gate::RunController run{*this};
+    bool playing = false;
+    uint32_t random = 4000;
+    explicit Board(const std::string &n) : name(n) {}
+    void send(const char *line) override { std::printf("%s send %s\n", name.c_str(), line); }
+    void play(gate::Sound s) override {
+        static const char *names[] = {"none", "ready", "go", "master", "slave"};
+        std::printf("%s play %s\n", name.c_str(), names[(int)s]);
+    }
+    bool soundPlaying() override { return playing; }
+    void magnet(bool hold) override { std::printf("%s magnet %s\n", name.c_str(), hold ? "hold" : "release"); }
+    void lightGo() override { std::printf("%s light\n", name.c_str()); }
+    uint32_t randomMs(uint32_t lo, uint32_t hi) override { return random < lo ? lo : random > hi ? hi : random; }
+    void log(const char *text) override { std::printf("%s log %s\n", name.c_str(), text); }
+};
 
 int main() {
-    std::map<std::string, StartCoordinator> coordinators;
+    std::map<std::string, std::unique_ptr<Board>> boards;
     std::map<std::string, gate::LightView> views;
     std::string line;
     while (std::getline(std::cin, line)) {
         if (!line.empty() && line.back() == '\r') line.pop_back();
         if (line.empty() || line[0] == '#') { std::puts(line.c_str()); continue; }
         std::istringstream in(line);
-        std::string op;
+        std::string op, name;
         in >> op;
 
         if (op == "new") {
-            std::string name, id;
-            in >> name >> id;
-            coordinators[name] = StartCoordinator((uint32_t)std::stoul(id, nullptr, 16));
-        } else if (op == "master") {
-            std::string name; unsigned long nonce, delay, now;
-            in >> name >> nonce >> delay >> now;
-            bool ok = coordinators[name].beginAsMaster((uint16_t)nonce, (uint32_t)delay, (uint32_t)now);
-            std::printf("master %s %s\n", name.c_str(), ok ? "ok" : "no");
-        } else if (op == "start") {
-            std::string name, from; unsigned long nonce, delay, yield, now;
-            in >> name >> from >> nonce >> delay >> yield >> now;
-            auto d = coordinators[name].onStart((uint32_t)std::stoul(from, nullptr, 16), (uint16_t)nonce, (uint32_t)delay, yield != 0, (uint32_t)now);
-            std::printf("start %s begin=%d delay=%lu ack=%d nonce=%u\n", name.c_str(), d.beginRun, (unsigned long)d.delayMs, d.sendAck, (unsigned)d.ackNonce);
-        } else if (op == "ack") {
-            std::string name, from; unsigned long nonce;
-            in >> name >> from >> nonce;
-            coordinators[name].onAck((uint32_t)std::stoul(from, nullptr, 16), (uint16_t)nonce);
-            std::printf("ack %s acked=%d\n", name.c_str(), coordinators[name].acked());
-        } else if (op == "resend") {
-            std::string name; unsigned long now;
-            in >> name >> now;
-            bool r = coordinators[name].shouldResend((uint32_t)now);
-            std::printf("resend %s %d sends=%u\n", name.c_str(), r, (unsigned)coordinators[name].sends());
-        } else if (op == "finish") {
-            std::string name;
-            in >> name;
-            coordinators[name].finish();
-            std::printf("finish %s role=%d\n", name.c_str(), (int)coordinators[name].role());
-        } else if (op == "role") {
-            std::string name;
-            in >> name;
-            std::printf("role %s %d\n", name.c_str(), (int)coordinators[name].role());
+            std::string id; unsigned sound; unsigned long now;
+            in >> name >> id >> sound >> now;
+            boards[name] = std::make_unique<Board>(name);
+            boards[name]->run.begin((uint32_t)std::stoul(id, nullptr, 16), sound != 0, gate::RunTiming{}, (uint32_t)now);
+        } else if (op == "pedal") {
+            unsigned down; unsigned long now; in >> name >> down >> now;
+            boards.at(name)->run.pedal(down != 0, (uint32_t)now);
+        } else if (op == "line") {
+            unsigned long now; std::string text; in >> name >> now >> text;
+            boards.at(name)->run.line(text.c_str(), (uint32_t)now);
+        } else if (op == "byte") {
+            unsigned long now; in >> name >> now;
+            boards.at(name)->run.heardByte((uint32_t)now);
+        } else if (op == "update") {
+            unsigned long now; in >> name >> now;
+            boards.at(name)->run.update((uint32_t)now);
+        } else if (op == "tick") {
+            unsigned long from, to, step; in >> name >> from >> to >> step;
+            for (unsigned long t = from; t <= to; t += step) boards.at(name)->run.update((uint32_t)t);
+        } else if (op == "sound") {
+            unsigned playing; in >> name >> playing;
+            boards.at(name)->playing = playing != 0;
+        } else if (op == "random") {
+            unsigned long ms; in >> name >> ms;
+            boards.at(name)->random = (uint32_t)ms;
+        } else if (op == "state") {
+            unsigned long now; in >> name >> now;
+            static const char *phases[] = {"idle", "ready", "wait", "go", "dropped"};
+            gate::RunController &c = boards.at(name)->run;
+            std::printf("state %s %s role=%d connected=%d following=%d\n", name.c_str(), phases[(int)c.phase()],
+                        (int)c.role(), c.connected((uint32_t)now), c.following());
+        } else if (op == "fmt") {
+            std::string what, id; unsigned long x = 0, y = 0; in >> what >> id >> x >> y;
+            char out[gate::MAX_MESSAGE];
+            uint32_t from = (uint32_t)std::stoul(id, nullptr, 16);
+            if (what == "role") gate::formatRole(out, sizeof out, from, (gate::BusRole)x, (uint32_t)y);
+            else gate::formatRun(out, sizeof out, from, (uint16_t)x, (gate::RunStep)y);
+            std::printf("fmt %s\n", out);
         } else if (op == "parse") {
             std::string text = line.size() > 6 ? line.substr(6) : "";
-            gate::BusMessage m;
-            if (!gate::parseBus(text.c_str(), m)) { std::puts("parse invalid"); continue; }
-            const char *kind = m.kind == gate::BusKind::Presence ? "Presence" : m.kind == gate::BusKind::Start ? "Start" : "Ack";
-            std::printf("parse %s from=%08lx delay=%lu nonce=%u\n", kind, (unsigned long)m.from, (unsigned long)m.delayMs, (unsigned)m.nonce);
-        } else if (op == "fmt") {
-            std::string what; in >> what;
-            char out[gate::MAX_MESSAGE];
-            std::string id; unsigned long delay = 0, nonce = 0;
-            if (what == "presence") { in >> id; gate::formatPresence(out, sizeof out, (uint32_t)std::stoul(id, nullptr, 16)); }
-            else if (what == "start") { in >> id >> delay >> nonce; gate::formatStart(out, sizeof out, (uint32_t)std::stoul(id, nullptr, 16), (uint32_t)delay, (uint16_t)nonce); }
-            else { in >> id >> nonce; gate::formatAck(out, sizeof out, (uint32_t)std::stoul(id, nullptr, 16), (uint16_t)nonce); }
-            std::printf("fmt %s\n", out);
+            gate::RoleMessage role; gate::RunMessage run;
+            if (gate::parseRole(text.c_str(), role)) {
+                std::printf("parse role from=%08lx role=%d claim=%lu\n", (unsigned long)role.from, (int)role.role, (unsigned long)role.claim);
+            } else if (gate::parseRun(text.c_str(), run)) {
+                std::printf("parse run from=%08lx run=%u step=%d\n", (unsigned long)run.from, (unsigned)run.run, (int)run.step);
+            } else {
+                std::puts("parse invalid");
+            }
         } else if (op == "lightgo") {
             std::string text = line.size() > 8 ? line.substr(8) : "";
             std::printf("lightgo %d\n", gate::isLightGo((const uint8_t *)text.data(), text.size()));
@@ -111,7 +133,7 @@ int main() {
             int mv, e, f; in >> mv >> e >> f;
             std::printf("gauge %u\n", (unsigned)gate::gaugeLeds(mv, e, f));
         } else if (op == "view") {
-            std::string sub, name; in >> sub >> name;
+            std::string sub; in >> sub >> name;
             gate::LightView &v = views[name];
             if (sub == "new") { v = gate::LightView(); }
             else if (sub == "begin") { unsigned long now; int e, f; in >> now >> e >> f; v.begin((uint32_t)now, e, f); }

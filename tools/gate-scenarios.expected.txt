@@ -2,20 +2,15 @@
 # A = the gate with the lower id, B = the other one.
 
 # --- message formats
-fmt bmx,0000002a,P,
-fmt bmx,deadbeef,P,
-fmt bmx,12345678,S,2000,0,
-fmt bmx,12345678,S,6000,65535,
-fmt bmx,1a2b3c4d,S,4321,17,
-fmt bmx,abcdef01,A,0,
-fmt bmx,5e6f7a8b,A,65535,
-parse Presence from=0000002a delay=0 nonce=0
-parse Presence from=deadbeef delay=0 nonce=0
-parse Start from=12345678 delay=2000 nonce=0
-parse Start from=12345678 delay=6000 nonce=65535
-parse Start from=12345678 delay=4321 nonce=17
-parse Ack from=abcdef01 delay=0 nonce=7
-parse Ack from=abcdef01 delay=0 nonce=65535
+fmt bmx,0000002a,R,0,0,
+fmt bmx,deadbeef,R,2,4294967295,
+fmt bmx,1a2b3c4d,R,1,7,
+fmt bmx,12345678,C,1,1,
+fmt bmx,abcdef01,C,65535,2,
+parse role from=0000002a role=1 claim=7
+parse role from=deadbeef role=2 claim=4294967295
+parse run from=0000002a run=7 step=1
+parse run from=0000002a run=65535 step=2
 parse invalid
 parse invalid
 parse invalid
@@ -39,98 +34,163 @@ parse invalid
 parse invalid
 parse invalid
 parse invalid
-parse invalid
-parse invalid
+
+# --- alone: half a second, voice, random wait, tones, release on the long one, held again
+A send bmx,1a2b3c4d,R,0,0,
+A log [PEDAL] let go too early
+state A idle role=0 connected=0 following=0
+A log [RUN] ready voice
+A play ready
+state A ready role=0 connected=0 following=0
+A send bmx,1a2b3c4d,R,0,0,
+A send bmx,1a2b3c4d,R,0,0,
+A send bmx,1a2b3c4d,R,0,0,
+A send bmx,1a2b3c4d,R,0,0,
+A send bmx,1a2b3c4d,R,0,0,
+A log [RUN] random wait 3000 ms
+state A wait role=0 connected=0 following=0
+A send bmx,1a2b3c4d,R,0,0,
+A log [RUN] go tones
+A play go
+state A go role=0 connected=0 following=0
+A magnet release
+A light
+A log [RUN] GO: gate released
+state A dropped role=0 connected=0 following=0
+A send bmx,1a2b3c4d,R,0,0,
+A magnet hold
+A log [RUN] finished, gate held again
+state A idle role=0 connected=0 following=0
+state A idle role=0 connected=0 following=0
+
+# --- a pedal held at power-up is ignored until it is let go; no sound: nothing at all
+state B idle role=0 connected=0 following=0
+B log [RUN] ready voice
+B play ready
+Q log [PEDAL] ignored: no sound, starts are disabled
+Q log [ROLE] SLAVE: controller 00000001 is the master
+Q log [RUN] no sound here, so the gate stays held: riders would get no warning
+state Q idle role=2 connected=1 following=0
+
+# --- two controllers: a short hold runs this gate on release, three seconds makes the master
+A send bmx,1a2b3c4d,R,0,0,
+A log [BUS] another controller is connected: hold the pedal 3 s to be the master
+A log [RUN] ready voice
+A play ready
+state A ready role=0 connected=1 following=0
+A send bmx,1a2b3c4d,R,0,0,
+A log [ROLE] MASTER: only this pedal starts runs now
+A play master
+A send bmx,1a2b3c4d,R,1,1,
+A log [BUS] another controller is connected
+A send bmx,1a2b3c4d,R,1,1,
+A send bmx,1a2b3c4d,R,1,1,
+state A idle role=1 connected=1 following=0
+
+# --- the master's run: ready, random wait, go; each step said three times
+A send bmx,1a2b3c4d,C,1,1,
+A log [RUN] ready voice
+A play ready
+A send bmx,1a2b3c4d,C,1,1,
+A send bmx,1a2b3c4d,C,1,1,
+A send bmx,1a2b3c4d,R,1,1,
+A log [RUN] random wait 2000 ms
+A send bmx,1a2b3c4d,R,1,1,
+A send bmx,1a2b3c4d,C,1,2,
+A log [RUN] go tones
+A play go
+A send bmx,1a2b3c4d,C,1,2,
+A send bmx,1a2b3c4d,C,1,2,
+A magnet release
+A light
+A log [RUN] GO: gate released
+A send bmx,1a2b3c4d,R,1,1,
+A log [BUS] no other controller heard
+A magnet hold
+A log [RUN] finished, gate held again
+state A idle role=1 connected=0 following=0
+
+# --- a slave: told the master, says so later, ignores its pedal, drops only after "ready"
+B send bmx,5e6f7a8b,R,0,0,
+B log [ROLE] SLAVE: controller 1a2b3c4d is the master
+B log [BUS] another controller is connected
+B log [PEDAL] ignored: this is a slave. Unplug the RS-485 cable to use it on its own
+B send bmx,5e6f7a8b,R,2,1,
+B play slave
+state B idle role=2 connected=1 following=0
+B log [RUN] the master's ready voice
+B play ready
+state B ready role=2 connected=1 following=1
+B send bmx,5e6f7a8b,R,2,1,
+B log [RUN] go tones
+B play go
+B send bmx,5e6f7a8b,R,2,1,
+B magnet release
+B light
+B log [RUN] GO: gate released
+B log [ROLE] the master is not heard any more: this controller is on its own again
+B send bmx,5e6f7a8b,R,0,1,
+B log [BUS] no other controller heard
+B magnet hold
+B log [RUN] finished, gate held again
+state B idle role=0 connected=0 following=0
+
+# --- unplugged halfway: the master is gone, the voice stops, the gate stays held
+B log [ROLE] SLAVE: controller 1a2b3c4d is the master
+B log [RUN] the master's ready voice
+B play ready
+B send bmx,5e6f7a8b,R,2,1,
+B log [BUS] another controller is connected
+B log [ROLE] the master is not heard any more: this controller is on its own again
+B play none
+B log [RUN] stopped, the master is gone: the gate stays held
+B log [BUS] no other controller heard
+state B idle role=0 connected=0 following=0
+
+# --- no "go": the run is given up
+B log [ROLE] SLAVE: controller 1a2b3c4d is the master
+B log [RUN] the master's ready voice
+B play ready
+B send bmx,5e6f7a8b,R,2,1,
+B log [BUS] another controller is connected
+B play none
+B log [RUN] stopped, no go from the master: the gate stays held
+state B idle role=2 connected=1 following=0
+
+# --- another master takes over: the newer claim wins, and a tie goes to the lower id
+B log [ROLE] SLAVE: controller 1a2b3c4d is the master
+B log [RUN] the master's ready voice
+B play ready
+B log [ROLE] SLAVE: controller 00000007 is the master
+B play none
+B log [RUN] stopped, another controller is the master: the gate stays held
+state B idle role=2 connected=1 following=0
+B log [ROLE] SLAVE: controller 00000006 is the master
+state B idle role=2 connected=1 following=0
+
+# --- the clock wrapping round, and waiting for a quiet cable
+A send bmx,1a2b3c4d,R,0,0,
+A log [RUN] ready voice
+A play ready
+state A ready role=0 connected=0 following=0
+A log [RUN] random wait 2000 ms
+A send bmx,1a2b3c4d,R,0,0,
+A log [RUN] go tones
+A play go
+A magnet release
+A light
+A log [RUN] GO: gate released
+A send bmx,1a2b3c4d,R,0,0,
+A magnet hold
+A log [RUN] finished, gate held again
+state A idle role=0 connected=0 following=0
+
 lightgo 1
 lightgo 1
 lightgo 0
 lightgo 0
 lightgo 0
 lightgo 0
-
-# --- one pedal: A is the master, B follows, A is told and stops repeating
-master A ok
-master A no
-resend A 1 sends=1
-resend A 0 sends=1
-resend A 1 sends=2
-start B begin=1 delay=3000 ack=1 nonce=100
-start B begin=0 delay=0 ack=1 nonce=100
-start A begin=0 delay=0 ack=0 nonce=0
-ack A acked=0
-ack A acked=1
-resend A 0 sends=2
-role A 1
-role B 2
-finish A role=0
-finish B role=0
-master A ok
-
-# --- the same message again: B only repeats its acknowledgement
-master A ok
-start B begin=1 delay=4000 ack=1 nonce=7
-start B begin=0 delay=0 ack=1 nonce=7
-start B begin=0 delay=0 ack=0 nonce=0
-start B begin=0 delay=0 ack=1 nonce=7
-start B begin=0 delay=0 ack=0 nonce=0
-
-# --- a lost acknowledgement: A repeats until MAX_SENDS
-master A ok
-resend A 1 sends=1
-resend A 1 sends=2
-resend A 1 sends=3
-resend A 1 sends=4
-resend A 1 sends=5
-resend A 1 sends=6
-resend A 1 sends=7
-resend A 1 sends=8
-resend A 0 sends=8
-resend A 0 sends=8
-ack A acked=1
-resend A 0 sends=8
-
-# --- both pedals: the lower id stays master, the higher one gives way
-master A ok
-master B ok
-start A begin=0 delay=0 ack=0 nonce=0
-start B begin=1 delay=3000 ack=1 nonce=11
-role A 1
-role B 2
-ack A acked=1
-resend A 0 sends=0
-
-# --- both pedals, but the gate that would give way has already reached GO
-master A ok
-master B ok
-start B begin=0 delay=0 ack=0 nonce=0
-start A begin=0 delay=0 ack=0 nonce=0
-role A 1
-role B 1
-
-# --- a master that is already running ignores a start from a LOWER id when it can no longer yield (canYield 0, after GO)
-master B ok
-start B begin=0 delay=0 ack=0 nonce=0
-role B 1
-
-# --- an echo of its own message is ignored
-master A ok
-start A begin=0 delay=0 ack=0 nonce=0
-role A 1
-
-# --- millis() wraps around
-master A ok
-resend A 1 sends=1
-resend A 0 sends=1
-resend A 1 sends=2
-resend A 0 sends=2
-resend A 0 sends=2
-resend A 1 sends=3
-
-# --- an ack from itself or with a wrong nonce does not count
-master A ok
-ack A acked=0
-ack A acked=0
-ack A acked=1
 
 # --- the battery in the controller's link check, and the check on request
 lightstatus bmx_light,0,117,4,

@@ -599,7 +599,7 @@
     var holdTags = pedals.map(function (p) {
       var tg = addTag('hold', function () { return tmpV.set(PEDAL_POS[p.i].x, H + 0.34, PEDAL_POS[p.i].z + 0.12); }, function () {
         var held = sim.gates[p.i].pedalHeldMs() / 1000;
-        return t('g_tagHold', { s: held.toFixed(1), total: (CFG.FOOT_HOLD_MS / 1000).toFixed(1) });
+        return t('g_tagHold', { s: held.toFixed(1), total: (sim.gates[p.i].pedalGoalMs() / 1000).toFixed(1) });
       });
       tg.el.hidden = true;
       return tg;

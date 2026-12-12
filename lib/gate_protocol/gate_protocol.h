@@ -9,11 +9,8 @@
 //                                     2 low, 3 medium, 4 good. The shorter "bmx_light,0," is a plain link check.
 //   "bmx_light,2,"                    show the batteries on the rings now (both volume buttons held on the controller)
 //
-// RS-485, between the two gate controllers. <id> is the sender, 8 hex digits:
-//   "bmx,<id>,P,"                     presence, about once a second
-//   "bmx,<id>,S,<delay ms>,<nonce>,"  start a run with this random delay
-//   "bmx,<id>,A,<nonce>,"             the other gate follows that start
-// (gate_role.h adds the master/slave message of the bench test.)
+// RS-485, between the gate controllers (gate_role.h): who is master, and the steps of the master's run.
+// gate_run.h is what a controller does with them.
 
 #include <stddef.h>
 #include <stdint.h>
@@ -105,69 +102,6 @@ inline bool parseLight(const uint8_t *data, size_t len, LightMessage &out) {
             break;
         }
         default: return false;
-    }
-    out = m;
-    return true;
-}
-
-// --- controller <-> controller -------------------------------------------------
-
-enum class BusKind : uint8_t { Invalid, Presence, Start, Ack };
-
-struct BusMessage {
-    BusKind  kind = BusKind::Invalid;
-    uint32_t from = 0;
-    uint32_t delayMs = 0;     // Start only
-    uint16_t nonce = 0;       // Start and Ack
-};
-
-inline int formatPresence(char *out, size_t cap, uint32_t id) {
-    return snprintf(out, cap, "bmx,%08lx,P,", (unsigned long)id);
-}
-
-inline int formatStart(char *out, size_t cap, uint32_t id, uint32_t delayMs, uint16_t nonce) {
-    return snprintf(out, cap, "bmx,%08lx,S,%lu,%u,", (unsigned long)id, (unsigned long)delayMs, (unsigned)nonce);
-}
-
-inline int formatAck(char *out, size_t cap, uint32_t id, uint16_t nonce) {
-    return snprintf(out, cap, "bmx,%08lx,A,%u,", (unsigned long)id, (unsigned)nonce);
-}
-
-
-// Parses one RS-485 line (without the line ending). Echoes of our own messages
-// are valid; the caller compares `from` with its own id.
-inline bool parseBus(const char *line, BusMessage &out) {
-    if (strncmp(line, "bmx,", 4) != 0) return false;
-    const char *p = line + 4;
-
-    uint32_t id = 0;
-    if (!detail::takeId(p, id)) return false;
-    if (p[0] != ',' || p[1] == '\0' || p[2] != ',') return false;
-    char kind = p[1];
-    p += 3;
-
-    BusMessage m;
-    m.from = id;
-    unsigned long v = 0;
-    switch (kind) {
-        case 'P':
-            if (*p != '\0') return false;
-            m.kind = BusKind::Presence;
-            break;
-        case 'S':
-            if (!detail::takeNumber(p, RANDOM_DELAY_MAX_MS, v) || v < RANDOM_DELAY_MIN_MS) return false;
-            m.delayMs = (uint32_t)v;
-            if (!detail::takeNumber(p, 65535, v) || *p != '\0') return false;
-            m.nonce = (uint16_t)v;
-            m.kind = BusKind::Start;
-            break;
-        case 'A':
-            if (!detail::takeNumber(p, 65535, v) || *p != '\0') return false;
-            m.nonce = (uint16_t)v;
-            m.kind = BusKind::Ack;
-            break;
-        default:
-            return false;
     }
     out = m;
     return true;
