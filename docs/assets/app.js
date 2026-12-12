@@ -86,7 +86,7 @@
 
   // Battery -> resistor -> middle point -> resistor -> GND, middle point to a pin.
   function meterDiagram(boardName, pin, n0, r1, r2, pinText) {
-    r1 = r1 || '100 kΩ'; r2 = r2 || '100 kΩ';
+    r1 = r1 || '100 kΩ'; r2 = r2 || '18 kΩ';
     var s = '<svg viewBox="0 0 640 350" aria-hidden="true">';
     var line = function (x1, y1, x2, y2, c) { return '<path class="w" stroke="' + COL[c] + '" d="M' + x1 + ',' + y1 + ' L' + x2 + ',' + y2 + '"/>'; };
     s += line(150, 43, 150, 80, 'red') + line(150, 150, 150, 222, 'purple') + line(150, 296, 150, 318, 'ink') + line(150, 186, 400, 186, 'blue');

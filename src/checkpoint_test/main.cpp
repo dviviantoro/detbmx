@@ -19,13 +19,12 @@
 #include <Arduino.h>
 #include <Wire.h>
 #include <VL53L0X.h>
-#include <battery.h>   // include/battery.h: the ADC reading and the discharge curve of one lithium-ion cell
+#include <battery.h>   // include/battery.h, shared with the real checkpoint and the display unit
 
 constexpr uint8_t  PIN_SDA = 8;
 constexpr uint8_t  PIN_SCL = 9;
 constexpr uint8_t  PIN_BATTERY = 0;           // ADC1
 constexpr float    BATTERY_DIVIDER_RATIO = 6.5556f; // (100k + 18k) / 18k; if the voltage differs from a multimeter, change it here
-constexpr uint8_t  BATTERY_CELLS = 3;               // 3S pack: the percent is read from the voltage of one cell
 constexpr uint16_t BATTERY_PRESENT_MV = 5000;       // below this there is no battery (USB only or no divider)
 
 constexpr bool     LONG_RANGE_MODE = true;    // as src/checkpoint/main.cpp
@@ -107,7 +106,7 @@ void reportBattery() {
     if (mv < BATTERY_PRESENT_MV) {
         Serial.printf("[BATTERY] no reading: GPIO%u sees %u mV (USB only, or the divider is not connected)\n", PIN_BATTERY, pinMv);
     } else {
-        Serial.printf("[BATTERY] %.2f V, %u %% (GPIO%u sees %u mV)\n", mv / 1000.0f, batteryPercentFromMv(mv / BATTERY_CELLS), PIN_BATTERY, pinMv);
+        Serial.printf("[BATTERY] %.2f V, %u %% (GPIO%u sees %u mV)\n", mv / 1000.0f, batteryPercentFromMv(mv), PIN_BATTERY, pinMv);
     }
 }
 

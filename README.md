@@ -516,7 +516,7 @@ The packet is 1 byte larger than before the ready check was added, so **flash th
  |  GPIO 22 (SCL)  |------------>| SCL              |
  +-----------------+             +------------------+
         |
-      USB 5 V (or battery pack)
+      USB 5 V (or the 3S pack through a 5 V buck converter)
 ```
 
 - Point the sensor across the path at a wall, post or reflector on the opposite side, **1.5 to 2 m away**: the display only calls a checkpoint ready inside that window. The runner breaks the beam and the reading drops.
@@ -535,7 +535,7 @@ Checks a distance sensor and a battery divider on their own, without a timer or 
 | GPIO9 (SCL) | VL53L0X SCL |
 | GPIO0 | battery divider for the 3S pack (12.6 V full), the same as the gate controller: battery + → 100 kΩ → this pin → 18 kΩ → GND, with 100 nF across the 18 kΩ (1.92 V at 12.6 V) |
 
-> This is **not** the 100 kΩ + 100 kΩ divider of [Battery monitoring](#battery-monitoring), which is for a single cell. With a 12.6 V pack that one would put 6.3 V on the pin and can damage the board.
+The divider is the one every device of the timer set uses, see [Battery monitoring](#battery-monitoring).
 
 ```bash
 pio run -e checkpoint_test -t upload --upload-port <port>
@@ -554,18 +554,20 @@ If the sensor does not answer, the test scans the I2C bus once, retries every 2 
 
 #### Battery monitoring
 
-All three devices use the same circuit, a divider from the battery to one ADC pin:
+Every device runs from a **3-cell lithium-ion pack (12.6 V full)** and measures it through the same divider into one ADC pin:
 
 ```
-  Battery +  ----[ R1 100k ]----+----[ R2 100k ]---- GND
+  Battery +  ----[ R1 100k ]----+----[ R2 18k ]---- GND        100 nF across R2
                                 |
                            ADC pin  (display: GPIO 0, checkpoint: GPIO 34)
 ```
 
-- The ESP32 pins only accept about 3.3 V, so the divider halves the cell voltage (4.2 V becomes 2.1 V). The firmware multiplies it back using `BATTERY_DIVIDER_RATIO` = (R1 + R2) / R2. Change it if you use different resistors.
-- This assumes a **single Li-ion / LiPo cell** (4.2 V full, 3.3 V empty). Percent comes from a typical discharge curve in [include/battery.h](include/battery.h), so treat it as approximate. For other chemistries or cell counts, change the table and divider.
+- **Do not use 100k + 100k.** With a 12.6 V pack that puts 6.3 V on the pin, which can damage the board. With 100k + 18k the pin sees 1.92 V.
+- The firmware multiplies the pin voltage back using `BATTERY_DIVIDER_RATIO` = (R1 + R2) / R2 = 6.5556. Change it if you use different resistors, or to match a multimeter reading.
+- The percent is that of the average cell: pack voltage / 3 on a typical discharge curve in [include/battery.h](include/battery.h), so treat it as approximate. "Low" (15 %) is about 11.15 V for the pack. For other chemistries or cell counts, change `BATTERY_CELLS`, the table and the divider.
+- **The boards cannot run from 12.6 V.** Power each one from its pack through a step-down (buck) converter set to 5 V, into the 5V / VIN pin, and charge the pack with a 3-cell charger.
 - Use an **ADC1** pin on the ESP32 checkpoint (GPIO 32 to 39). ADC2 pins stop working while Wi-Fi/ESP-NOW is on.
-- The divider draws about 20 µA with 100k + 100k. Use larger resistors if standby current matters.
+- The divider draws about 0.1 mA all the time, so disconnect the pack when the timer is put away.
 - The display shows 0 % when powered from USB only with no battery connected, or when the pin floats. That is expected until the battery is wired.
 
 #### Display segment mapping (measured, for reference)
@@ -654,7 +656,7 @@ The port on macOS looks like `/dev/cu.usbmodemXXXX`. Do not use `/dev/cu.Bluetoo
 | `DOT_BLINK_MS` | display | 400 | Time the dot stays on, and then off |
 | `BATTERY_ADC_PIN` | display | 0 | ADC pin for the divider |
 | `BATTERY_ADC_PIN` | checkpoint | 34 | ADC pin for the divider (ADC1 only) |
-| `BATTERY_DIVIDER_RATIO` | both | 2.0 | (R1 + R2) / R2 |
+| `BATTERY_DIVIDER_RATIO` | both | 6.5556 | (R1 + R2) / R2 = (100 kΩ + 18 kΩ) / 18 kΩ, for the 3S pack |
 | `STATUS_INTERVAL_MS` | [protocol.h](include/protocol.h) | 1000 | How often a checkpoint sends its heartbeat |
 | `ESPNOW_CHANNEL` | [protocol.h](include/protocol.h) | 1 | Must be the same on all devices |
 

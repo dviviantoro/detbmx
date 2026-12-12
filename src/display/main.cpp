@@ -74,7 +74,7 @@
 
 // ---------- Battery of this display unit (see include/battery.h) ----------
 #define BATTERY_ADC_PIN        0      // ESP32-C3 ADC1 pin (GPIO 0-4)
-#define BATTERY_DIVIDER_RATIO  2.0f   // (R1 + R2) / R2, e.g. 100k + 100k
+#define BATTERY_DIVIDER_RATIO  6.5556f // (R1 + R2) / R2 = (100k + 18k) / 18k, for the 3S pack
 
 // Logical segment bits used in the font: a=0 b=1 c=2 d=3 e=4 f=5 g=6 dp=7
 const uint8_t FONT[10] = {0x3F, 0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0x07, 0x7F, 0x6F};

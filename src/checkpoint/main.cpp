@@ -40,9 +40,9 @@
 #define REARM_MS          500    // minimum time between two triggers
 #define SEND_REPEATS      3      // each trigger is sent several times (the display ignores the repeats)
 
-// Battery: 1-cell Li-ion through a divider to an ADC1 pin (see include/battery.h)
+// Battery: 3S lithium-ion pack (12.6 V full) through a divider to an ADC1 pin (see include/battery.h)
 #define BATTERY_ADC_PIN        34     // input-only ADC1 pin on the ESP32
-#define BATTERY_DIVIDER_RATIO  2.0f   // (R1 + R2) / R2, e.g. 100k + 100k
+#define BATTERY_DIVIDER_RATIO  6.5556f // (R1 + R2) / R2 = (100k + 18k) / 18k
 
 VL53L0X sensor;
 const uint8_t BROADCAST[6] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};

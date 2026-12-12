@@ -1,17 +1,22 @@
 #pragma once
 #include <Arduino.h>
 
-// Battery monitoring for a 1-cell Li-ion / LiPo through a resistor divider on an ADC pin.
+// Battery monitoring for the 3-cell lithium-ion pack (12.6 V full) every device runs from, through a resistor
+// divider on an ADC pin.
 //
-//   Battery + ----[ R1 ]----+----[ R2 ]---- GND        ADC pin is connected to the middle.
-//                           |
-//                      ADC pin                         Ratio = (R1 + R2) / R2  (100k + 100k -> 2.0)
+//   Battery + ----[ R1 100k ]----+----[ R2 18k ]---- GND        ADC pin is connected to the middle,
+//                                |                              with 100 nF across R2.
+//                           ADC pin                             Ratio = (R1 + R2) / R2 = 6.5556
 //
-// The divider keeps the ADC voltage below about 2.1 V when the cell is full (4.2 V).
+// The pin sees 1.92 V when the pack is full (12.6 V). Never use 100k + 100k with this pack: that puts 6.3 V on the pin.
 // On an ESP32 use an ADC1 pin (GPIO 32-39) because ADC2 does not work while Wi-Fi/ESP-NOW is on.
 
-// Voltage (mV) -> percent, typical 1S Li-ion discharge curve, linear between points.
-inline uint8_t batteryPercentFromMv(uint16_t mv) {
+constexpr uint8_t BATTERY_CELLS = 3;
+
+// Pack voltage (mV) -> percent: the typical discharge curve of one Li-ion cell, linear between points, applied to the
+// average cell (pack voltage / BATTERY_CELLS).
+inline uint8_t batteryPercentFromMv(uint16_t packMv) {
+  const uint16_t mv = packMv / BATTERY_CELLS;
   static const uint16_t V[] = {3300, 3600, 3700, 3750, 3800, 3850, 3900, 4000, 4100, 4200};
   static const uint8_t  P[] = {   0,    5,   12,   25,   40,   55,   63,   80,   90,  100};
   const int n = sizeof(V) / sizeof(V[0]);

@@ -54,7 +54,9 @@
   // include/battery.h
   var BAT_V = [3300, 3600, 3700, 3750, 3800, 3850, 3900, 4000, 4100, 4200];
   var BAT_P = [0, 5, 12, 25, 40, 55, 63, 80, 90, 100];
-  function batteryPercentFromMv(mv) {
+  var BAT_CELLS = 3;                          // 3S pack: the curve is of one cell
+  function batteryPercentFromMv(packMv) {
+    var mv = Math.floor(packMv / BAT_CELLS);
     var n = BAT_V.length;
     if (mv <= BAT_V[0]) return 0;
     if (mv >= BAT_V[n - 1]) return 100;
@@ -84,10 +86,10 @@
     this._id = 0;
     this.onLog = opts.onLog || function () {};
     this.lossPct = 0;                       // % of radio packets that never arrive
-    this.ownMv = 3900;                      // battery of the display unit
+    this.ownMv = 11700;                      // battery of the display unit
     this.cps = [
-      this._newCp('A', [0x24, 0x6F, 0x28, 0xB1, 0x3C, 0x9E], 4200),
-      this._newCp('B', [0x24, 0x6F, 0x28, 0xA4, 0x71, 0x5C], 3800)
+      this._newCp('A', [0x24, 0x6F, 0x28, 0xB1, 0x3C, 0x9E], 12600),
+      this._newCp('B', [0x24, 0x6F, 0x28, 0xA4, 0x71, 0x5C], 11400)
     ];
     this.pinLow = false;                    // physical button level
     this.reboot();

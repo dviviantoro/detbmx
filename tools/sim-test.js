@@ -50,9 +50,9 @@ for (let d = 0; d < 4; d++) for (let v = 0; v < 256; v++) {
 ok(rt, 'toHardware round-trips for all 256 patterns on all 4 digits');
 
 // ---- 2. battery curve ----
-eq([4200, 4100, 4000, 3900, 3800, 3750, 3700, 3600, 3300, 3000, 4300].map(C.batteryPercentFromMv),
+eq([12600, 12300, 12000, 11700, 11400, 11250, 11100, 10800, 9900, 9000, 12900].map(C.batteryPercentFromMv),
    [100, 90, 80, 63, 40, 25, 12, 5, 0, 0, 100], 'battery curve at the table points');
-eq(C.batteryPercentFromMv(3720), 17, 'battery curve interpolates (3720 mV -> 17 %)');
+eq(C.batteryPercentFromMv(11160), 17, 'battery curve interpolates (11160 mV pack = 3720 mV per cell -> 17 %)');
 
 // ---- 3. boot + lamp test ----
 {
@@ -78,7 +78,7 @@ eq(C.batteryPercentFromMv(3720), 17, 'battery curve interpolates (3720 mV -> 17 
   const link = []; s.page = '';
   for (let i = 0; i < 700; i++) { s.advanceTo(s.now + 16); if (s.page === 'link') { link.push(frameText(s)); break; } }
   eq(link[0], [FONT[1], SEG.O, FONT[2], SEG.O].map((b) => b.toString(16).padStart(2, '0')).join(' '), 'link page shows 1o2o');
-  // battery page of A (4200 mV = 100 % -> "b0:FU" style, FU)
+  // battery page of A (12600 mV = 100 % -> "b0:FU" style, FU)
   let fu = null;
   for (let i = 0; i < 800; i++) { s.advanceTo(s.now + 16); if (s.page === 'bat1') { fu = s.frame.slice(); break; } }
   eq(fu, [SEG.B, FONT[1] | 0x80, SEG.F | 0x80, SEG.U], 'checkpoint 1 at 4.20 V shows b1:FU');
@@ -180,7 +180,7 @@ eq(C.batteryPercentFromMv(3720), 17, 'battery curve interpolates (3720 mV -> 17 
   ok(!s.connected(1), 'disconnected after 3.5 s without packets');
   s.setCpPower(1, true); run(s, 2500);
   ok(s.connected(1), 'reconnects after power-up');
-  s.cps[0].mv = 3600; // 5 %
+  s.cps[0].mv = 10800; // 5 %
   let blinkSeen = new Set();
   run(s, 3000);
   for (let i = 0; i < 11000 / 16; i++) { s.advanceTo(s.now + 16); if (s.page === 'bat1') blinkSeen.add(frameText(s)); }
@@ -225,7 +225,7 @@ function blinks(seen) { return seen.has(0) && seen.has(1); }
 {
   // healthy system: no dot forced anywhere on the link page / battery pages
   const s = mk(); bootWithCheckpoints(s);
-  s.cps[0].mv = 4200; s.cps[1].mv = 4200; s.ownMv = 4200; run(s, 4000);
+  s.cps[0].mv = 12600; s.cps[1].mv = 12600; s.ownMv = 12600; run(s, 4000);
   const dot0 = dotsOver(s, 0, 9600), dot3 = dotsOver(s, 3, 9600);
   ok(!dot0.has(1) || !blinks(dot0), 'healthy: first dot does not blink');
   ok(!blinks(dot3), 'healthy: last dot does not blink');
@@ -233,7 +233,7 @@ function blinks(seen) { return seen.has(0) && seen.has(1); }
 {
   // checkpoint 1 low -> first dot blinks, others do not
   const s = mk(); bootWithCheckpoints(s);
-  s.cps[0].mv = 3600; run(s, 3000);                         // 5 %, heartbeat delivers it
+  s.cps[0].mv = 10800; run(s, 3000);                         // 5 %, heartbeat delivers it
   ok(s.lowCp[0] && !s.lowCp[1] && !s.lowOwn, 'only checkpoint 1 is flagged low');
   // watch the link page (no dots of its own) so only the indicator can set a dp
   let link = new Set(), d1 = new Set(), d3 = new Set(), d2 = new Set();
@@ -247,14 +247,14 @@ function blinks(seen) { return seen.has(0) && seen.has(1); }
 {
   // checkpoint 2 low -> second dot; display low -> last dot
   const s = mk(); bootWithCheckpoints(s);
-  s.cps[1].mv = 3600; run(s, 3000);
+  s.cps[1].mv = 10800; run(s, 3000);
   let link = new Set(), other = new Set();
   for (let i = 0; i < 12000 / 16; i++) { s.advanceTo(s.now + 16); if (s.page === 'link') { link.add((s.frame[1] & DP) ? 1 : 0); other.add((s.frame[0] & DP) | (s.frame[3] & DP)); } }
   ok(blinks(link), 'checkpoint 2 low: second dot blinks');
   eq([...other], [0], 'checkpoint 2 low: first and last dots stay off');
 
   const t = mk(); bootWithCheckpoints(t);
-  t.ownMv = 3600; run(t, 4000);
+  t.ownMv = 10800; run(t, 4000);
   let l2 = new Set(), o2 = new Set();
   for (let i = 0; i < 12000 / 16; i++) { t.advanceTo(t.now + 16); if (t.page === 'link') { l2.add((t.frame[3] & DP) ? 1 : 0); o2.add((t.frame[0] & DP) | (t.frame[1] & DP) | (t.frame[2] & DP)); } }
   ok(blinks(l2), 'display low: last dot blinks');
@@ -263,7 +263,7 @@ function blinks(seen) { return seen.has(0) && seen.has(1); }
 {
   // dot 3 is never used, even with all three low
   const s = mk(); bootWithCheckpoints(s);
-  s.cps[0].mv = 3600; s.cps[1].mv = 3600; s.ownMv = 3600; run(s, 4000);
+  s.cps[0].mv = 10800; s.cps[1].mv = 10800; s.ownMv = 10800; run(s, 4000);
   let d3 = new Set(), all = new Set();
   for (let i = 0; i < 12000 / 16; i++) { s.advanceTo(s.now + 16); if (s.page === 'link') { d3.add((s.frame[2] & DP) ? 1 : 0); all.add(blinks(new Set())) } }
   eq([...d3], [0], 'all three low: dot 3 is never lit by the indicator');
@@ -273,7 +273,7 @@ function blinks(seen) { return seen.has(0) && seen.has(1); }
 {
   // visible while running and while stopped, not only on the status pages
   const s = mk(); bootWithCheckpoints(s);
-  s.ownMv = 3600; run(s, 4000);
+  s.ownMv = 10800; run(s, 4000);
   s.cross(0); run(s, 800);
   eq(s.state, C.ST_RUNNING, 'race running');
   ok(blinks(dotsOver(s, 3, 2000)), 'display low: last dot blinks while the timer runs');
@@ -284,7 +284,7 @@ function blinks(seen) { return seen.has(0) && seen.has(1); }
 {
   // checkpoint 2's dot is also the decimal point / colon: it blinks there too (documented side effect)
   const s = mk(); bootWithCheckpoints(s);
-  s.cps[1].mv = 3600; run(s, 3000);
+  s.cps[1].mv = 10800; run(s, 3000);
   s.cross(0); run(s, 800);
   ok(blinks(dotsOver(s, 1, 2000)), 'checkpoint 2 low: the decimal point / colon dot blinks while running');
   ok(Math.floor(s.elapsedMs() / 1000) >= 0 && s.frame[0] !== 0, 'time digits are still shown');
@@ -292,21 +292,21 @@ function blinks(seen) { return seen.has(0) && seen.has(1); }
 {
   // hysteresis: a flag set below 15 % only clears at 18 % or more
   const s = mk(); bootWithCheckpoints(s);
-  s.cps[0].mv = 4000; run(s, 3000);
+  s.cps[0].mv = 12000; run(s, 3000);
   eq(s.lowCp[0], false, 'hysteresis: starts not low (80 %)');
-  s.cps[0].mv = 3720; run(s, 3000);                          // 17 %: inside the band, was not low
-  eq([s.lowCp[0], C.batteryPercentFromMv(3720)], [false, 17], 'hysteresis: 17 % does not raise the flag');
-  s.cps[0].mv = 3600; run(s, 3000);
+  s.cps[0].mv = 11160; run(s, 3000);                          // 17 %: inside the band, was not low
+  eq([s.lowCp[0], C.batteryPercentFromMv(11160)], [false, 17], 'hysteresis: 17 % does not raise the flag');
+  s.cps[0].mv = 10800; run(s, 3000);
   eq(s.lowCp[0], true, 'hysteresis: 5 % raises the flag');
-  s.cps[0].mv = 3720; run(s, 3000);                          // 17 %: inside the band, was low
+  s.cps[0].mv = 11160; run(s, 3000);                          // 17 %: inside the band, was low
   eq(s.lowCp[0], true, 'hysteresis: 17 % keeps an existing flag');
-  s.cps[0].mv = 3730; run(s, 3000);                          // 19 %
-  eq([s.lowCp[0], C.batteryPercentFromMv(3730)], [false, 19], 'hysteresis: 19 % clears the flag');
+  s.cps[0].mv = 11190; run(s, 3000);                          // 19 %
+  eq([s.lowCp[0], C.batteryPercentFromMv(11190)], [false, 19], 'hysteresis: 19 % clears the flag');
 }
 {
   // a checkpoint that stops talking shows no stale dot
   const s = mk(); bootWithCheckpoints(s);
-  s.cps[0].mv = 3600; run(s, 3000);
+  s.cps[0].mv = 10800; run(s, 3000);
   eq(s.lowCp[0], true, 'checkpoint 1 flagged low');
   s.setCpPower(0, false); run(s, 4500);
   eq(s.lowCp[0], false, 'checkpoint 1 off for 4.5 s: flag cleared (no fresh reading)');
@@ -315,10 +315,10 @@ function blinks(seen) { return seen.has(0) && seen.has(1); }
 }
 {
   // lamp test is untouched, and the same slot follows the order heard (dot 1 = whoever is checkpoint 1)
-  const s = mk(); s.ownMv = 3600;
+  const s = mk(); s.ownMv = 10800;
   run(s, 800);
   eq(s.frame, [255, 255, 255, 255], 'lamp test: all on, indicator does not alter it');
-  const r = mk(); r.cps[1].mv = 3600;
+  const r = mk(); r.cps[1].mv = 10800;
   r.setCpPower(1, true); r.at(r.now + 300, () => r.setCpPower(0, true));    // B heard first
   run(r, 6000);
   eq([r.sources[0].label, r.lowCp[0], r.lowCp[1]], ['B', true, false], 'dot 1 follows checkpoint 1 = the first one heard, even if that is B');
@@ -449,7 +449,7 @@ const phaseOff = (now) => Math.floor(now / IDLE.READY_BLINK_MS) % 2 === 1;
   s.setCpPower(0, false); run(s, 5000);
   eq(s.sensorState(0), 'offline', 'checkpoint 1 gone');
   // an old trigger packet arrives first (no idle distance in it)
-  s._handleEvent({ mac: s.cps[0].mac, label: 'A', type: 1, seq: 99, t: s.now, mv: 4200, pct: 100, dist: 900, flags: 0 });
+  s._handleEvent({ mac: s.cps[0].mac, label: 'A', type: 1, seq: 99, t: s.now, mv: 12600, pct: 100, dist: 900, flags: 0 });
   eq(s.sensorState(0), 'range', 'reconnect through a trigger packet: not ready until a heartbeat reports the idle distance');
 }
 
@@ -484,7 +484,7 @@ const phaseOff = (now) => Math.floor(now / IDLE.READY_BLINK_MS) % 2 === 1;
 }
 
 { // low-battery dot and the not-ready blink coexist
-  const s = mk(); s.cps[0].mv = 3600; bootWithCheckpoints(s);
+  const s = mk(); s.cps[0].mv = 10800; bootWithCheckpoints(s);
   s.setIdleMm(0, 1000); run(s, 3000);
   eq([s.lowCp[0], s.sensorState(0)], [true, 'range'], 'checkpoint 1 low battery and not ready');
   const smp = sample(s, 6000);
