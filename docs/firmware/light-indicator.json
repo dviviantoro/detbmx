@@ -1,11 +1,11 @@
 {
   "name": "DetBMX light indicator",
-  "version": "2026.12.12-b1fe11b",
+  "version": "2026.12.12-be1ffe9",
   "new_install_prompt_erase": false,
   "new_install_improv_wait_time": 0,
   "builds": [
     {
-      "chipFamily": "ESP8266",
+      "chipFamily": "ESP32-C3",
       "parts": [
         {
           "path": "light-indicator/firmware.bin",
