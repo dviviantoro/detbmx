@@ -25,7 +25,7 @@ Two products that work on their own and fit together on a BMX start hill:
 | Path | What is in it |
 |---|---|
 | `src/gate_controller/`, `src/light_indicator/` | Gate firmware: controller and light indicator |
-| `src/gate_controller_test/` | Bench test of one controller: pedal, volume buttons, magnet, DAC and battery |
+| `src/gate_controller_test/` | Bench test of the controller: pedal, volume buttons, magnet, DAC, battery and master/slave over RS-485 |
 | `src/light_indicator_test/` | Bench test of the four LED rings (counted from the bottom) and the battery reading, on an ESP32-C3 |
 | `src/display/`, `src/checkpoint/`, `src/bittest/` | Timer set firmware: display unit, checkpoint and a segment-bit wiring check |
 | `src/display_test/` | Bench test of the display unit on its own: the 7-segment digits, the button and the battery |
@@ -43,7 +43,7 @@ Run from the repository root.
 ```bash
 # Gate controller set
 node tools/gate-test.js                    # the in-browser gate simulator against the real C++ headers (scenarios, a whole two-gate world, thousands of starts): 112 checks
-./tools/run-gate-host-tests.sh             # message formats, who starts, lost messages, battery levels, MAC addresses (needs a C++17 compiler)
+./tools/run-gate-host-tests.sh             # message formats, who starts, lost messages, master and slave, battery levels, MAC addresses (needs a C++17 compiler)
 node --test tools/web_tests/serial_helper.test.mjs   # the browser's Web Serial helper (MAC reading, pairing) against a fake serial port
 ./tools/run-gate-simulation.sh             # one start of the two controllers on the cable, on this computer (options: --pedal both --loss 30 --runs 1000 ...)
 
@@ -148,7 +148,7 @@ Signals marked (LS) go through the 4-channel logic level converter (the board is
 | GPIO20 | RS-485 RO (LS channel 3) |
 | GPIO21 | RS-485 DE and RE, only for a module that does not switch direction itself (LS channel 4) |
 
-The pedal and both volume buttons are pull-down: LOW at rest, HIGH when pressed. The pins for the pedal, volume buttons, magnet, amplifier and battery are the ones of [the bench test](#bench-test-of-one-controller-gate_controller_test), which has been tried on hardware. GPIO8 and GPIO10 are this program's own choice: the test has no status LEDs and no RS-485.
+The pedal and both volume buttons are pull-down: LOW at rest, HIGH when pressed. The pins for the pedal, volume buttons, magnet, amplifier and battery are the ones of [the bench test](#bench-test-of-one-controller-gate_controller_test), which has been tried on hardware. GPIO8 and GPIO10 are this program's own choice. The test has no status LEDs, and it sends to its RS-485 module on GPIO21, while this program still sends on GPIO10.
 
 **GPIO2 is a boot pin.** The ESP32-C3 datasheet says it does not decide the boot mode, but recommends pulling it up because of glitches. The volume down pull-down holds it LOW, and the board it was tried on starts normally. If a board does not start, disconnect the volume down wire and try again.
 
@@ -189,7 +189,7 @@ pio device monitor -b 115200 --port <port>
 
 ### Bench test of one controller (`gate_controller_test`)
 
-A single program to try the pedal, the volume buttons, the magnet, the sound and the battery reading. No light indicator, ESP-NOW or RS-485.
+A single program to try the pedal, the volume buttons, the magnet, the sound, the battery reading and the RS-485 link between controllers. No light indicator or ESP-NOW.
 
 ```bash
 pio run -e gate_controller_test -t uploadfs   # voice clips, once
@@ -203,10 +203,12 @@ pio device monitor -e gate_controller_test    # every press and magnet change is
 | Press volume up | One step louder (up to 10), with a tone higher than the last |
 | Press volume down | One step quieter (down to 1), with a tone lower than the last |
 | Do nothing | The serial monitor prints the battery voltage and its level (good, medium, low, critical) every 5 s, and at once when the level changes |
+| With another controller on the RS-485 bus: hold the pedal 3 s | This controller is the **master** and says so. All others are **slaves** and say so 1 s after the master has finished |
+| With another controller on the RS-485 bus: let the pedal go after 0.5 to 3 s | The same run as above |
 
 The volume starts at 1, the quietest step, after every power-up or reset.
 
-Its pins are the real controller's (the table under Wiring above), minus the status LEDs and RS-485:
+Its pins are the real controller's (the table under Wiring above), without the status LEDs, and with the RS-485 module on GPIO20 and GPIO21:
 
 | ESP32-C3 pin | Connects to |
 |---|---|
@@ -216,8 +218,14 @@ Its pins are the real controller's (the table under Wiring above), minus the sta
 | GPIO3 | volume up button to 3V3 |
 | GPIO4 | MOSFET of the magnet (HIGH = held, LOW = released) |
 | GPIO5, 6, 7 | DAC BCK, DIN, LCK |
+| GPIO20 | data **out** of the RS-485 module (RO) |
+| GPIO21 | data **in** of the RS-485 module (DI) |
 
 All three buttons are pull-down: the pin is LOW at rest and HIGH when pressed.
+
+**RS-485:** use a module that switches direction by itself (only TX and RX). Between the controllers join A to A, B to B and ground to ground. A module with a MAX485 chip needs 5 V, and then its data out is 5 V too: bring it to GPIO20 through the level converter or a divider. A MAX3485 module runs from 3V3 and connects directly. Modules label their TXD and RXD pins in different ways, so if nothing is heard, swap the two wires.
+
+**Master and slave:** nobody has a role at power-up. The master is whoever's pedal was held 3 s last (both at once: still only one of them), and a controller switched on later learns the role from the others. While another controller is connected, a run starts when the pedal is let go, not after 0.5 s, so that holding on can mean something else. Alone, nothing changes. So far the roles only do the announcement: each pedal still runs its own gate. Without a connection, check the module's power, the TX and RX wires and the A and B wires. The monitor prints every 10 s how many bytes have arrived.
 
 **Battery:** the test uses the controller's own battery code with the levels of a 3S pack. Compare the printed voltage with a multimeter and set `BAT_CALIBRATION` to multimeter volts divided by printed volts. The magnet is a load, so the voltage reads a little lower while it holds. Without a battery (USB only) the log says "no reading".
 

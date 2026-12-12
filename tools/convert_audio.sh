@@ -15,4 +15,5 @@ convert() {
 convert bmx-gate-ready.mp3 ready.wav    # "ready" voice, before the random delay
 convert bmx-gate-go.mp3    go.wav       # "go" beep, when the gate drops
 convert i_am_master.mp3    master.wav   # announced when this controller becomes master
+convert i_am_slave.mp3     slave.wav    # announced when another controller becomes master
 

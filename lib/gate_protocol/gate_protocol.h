@@ -13,6 +13,7 @@
 //   "bmx,<id>,P,"                     presence, about once a second
 //   "bmx,<id>,S,<delay ms>,<nonce>,"  start a run with this random delay
 //   "bmx,<id>,A,<nonce>,"             the other gate follows that start
+// (gate_role.h adds the master/slave message of the bench test.)
 
 #include <stddef.h>
 #include <stdint.h>
@@ -37,6 +38,21 @@ inline bool takeNumber(const char *&p, unsigned long maxValue, unsigned long &va
     value = strtoul(p, &end, 10);
     if (*end != ',' || value > maxValue) return false;
     p = end + 1;
+    return true;
+}
+// Reads a controller id: exactly 8 hex digits.
+inline bool takeId(const char *&p, uint32_t &id) {
+    uint32_t value = 0;
+    for (int i = 0; i < 8; i++, p++) {
+        char c = *p;
+        uint32_t digit;
+        if (c >= '0' && c <= '9') digit = c - '0';
+        else if (c >= 'a' && c <= 'f') digit = c - 'a' + 10;
+        else if (c >= 'A' && c <= 'F') digit = c - 'A' + 10;
+        else return false;
+        value = (value << 4) | digit;
+    }
+    id = value;
     return true;
 }
 }  // namespace detail
@@ -125,16 +141,8 @@ inline bool parseBus(const char *line, BusMessage &out) {
     const char *p = line + 4;
 
     uint32_t id = 0;
-    for (int i = 0; i < 8; i++, p++) {
-        char c = *p;
-        uint32_t digit;
-        if (c >= '0' && c <= '9') digit = c - '0';
-        else if (c >= 'a' && c <= 'f') digit = c - 'a' + 10;
-        else if (c >= 'A' && c <= 'F') digit = c - 'A' + 10;
-        else return false;
-        id = (id << 4) | digit;
-    }
-    if (p[0] != ',' || p[2] != ',') return false;
+    if (!detail::takeId(p, id)) return false;
+    if (p[0] != ',' || p[1] == '\0' || p[2] != ',') return false;
     char kind = p[1];
     p += 3;
 

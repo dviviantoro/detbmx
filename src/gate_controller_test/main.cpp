@@ -1,12 +1,17 @@
-// Bench test of one gate controller: pedal, two volume buttons, magnet MOSFET, I2S DAC and battery.
-// No light indicator, no ESP-NOW, no RS-485.
+// Bench test of the gate controller: pedal, two volume buttons, magnet MOSFET, I2S DAC, battery,
+// and the RS-485 link between controllers. No light indicator, no ESP-NOW.
 //
 //   Pedal held 0.5 s : "ready" voice, random wait, "go" tones. The magnet releases on the long
 //                      fourth tone and holds again 4 s later.
+//   With another controller on the RS-485 bus:
+//     pedal let go after 0.5 to 3 s : the same run
+//     pedal held 3 s                : this one is the master and says so, the others are slaves and
+//                                     say so 1 s after the master has finished
 //   Volume up / down : one step louder / quieter, with a short tone higher / lower than the last.
 //   Battery          : the voltage of a 3S pack on GPIO0 (through a divider) is printed every 5 s.
 //
-// The pins are the real controller's (src/gate_controller/config.h), without its status LEDs and RS-485.
+// The pins are the real controller's (src/gate_controller/config.h), without its status LEDs, and with
+// the RS-485 module (automatic direction) on GPIO20 and GPIO21.
 // The magnet is powered from the start, and releases during a run. Keep riders off the gate.
 //
 //   pio run -e gate_controller_test -t uploadfs    voice clips from data/ (once)
@@ -18,6 +23,8 @@
 #include <LittleFS.h>
 #include <math.h>
 #include <battery_monitor.h>   // the controller's own battery code, from lib/device_status
+#include <gate_role.h>         // master or slave, from lib/gate_protocol
+#include <node_id.h>
 #include <wav_file.h>
 
 namespace {
@@ -31,6 +38,8 @@ constexpr int PIN_MAGNET   = 4;   // MOSFET
 constexpr int PIN_BCK      = 5;   // DAC bit clock
 constexpr int PIN_DIN      = 6;   // DAC data
 constexpr int PIN_LCK      = 7;   // DAC word select
+constexpr int PIN_RS485_RX = 20;  // from the RS-485 module (its data out)
+constexpr int PIN_RS485_TX = 21;  // to the RS-485 module (its data in)
 
 // ---------------------------------------------------------------- how it is wired
 constexpr int BUTTON_PRESSED = HIGH;   // all three buttons are pull-down: pressing connects the pin to 3V3
@@ -39,6 +48,8 @@ constexpr int MAGNET_DROP  = LOW;
 
 // ---------------------------------------------------------------- timing and volume
 constexpr uint32_t FOOT_HOLD_MS = 500;
+constexpr uint32_t MASTER_HOLD_MS = 3000;  // held this long with another controller connected: be the master
+constexpr uint32_t SLAVE_AFTER_MS = 1000;  // a slave speaks this long after the master has finished
 constexpr uint32_t DEBOUNCE_MS  = 30;
 constexpr uint32_t WAIT_MIN_MS  = 2000;   // random wait between "ready" and the tones
 constexpr uint32_t WAIT_MAX_MS  = 6000;
@@ -48,6 +59,14 @@ constexpr uint32_t DROP_MS      = 4000;   // how long the magnet stays off
 constexpr int VOLUME_MIN     = 1;         // never mute: every press should be heard
 constexpr int VOLUME_MAX     = 10;
 constexpr int VOLUME_DEFAULT = VOLUME_MIN;   // every power-up starts at the quietest step
+
+// ---------------------------------------------------------------- RS-485
+constexpr uint32_t ROLE_SEND_MS      = 1000;   // "I am here" and my role, this often
+constexpr int      CLAIM_REPEATS     = 2;      // a new master says it twice more, in case of a collision
+constexpr uint32_t CLAIM_REPEAT_MS   = 50;
+constexpr uint32_t BUS_QUIET_MS      = 3;      // wait this long after a received byte before sending
+constexpr uint32_t BUS_MAX_DEFER_MS  = 50;     // ...but not longer than this
+constexpr uint32_t BUS_ALONE_LOG_MS  = 10000;
 
 // ---------------------------------------------------------------- battery
 // 3S lithium-ion pack (12.6 V full):   battery + --- 100k ---+--- 18k --- GND      100 nF across the 18k
@@ -198,6 +217,87 @@ void updateRace(uint32_t now) {
     }
 }
 
+// ---------------------------------------------------------------- master and slave
+gate::RoleTracker roles;
+uint32_t masterClipMs = 0;       // length of master.wav, measured at start-up
+bool     slaveClipDue = false;
+uint32_t slaveClipAt = 0;
+uint32_t roleSendAt = 0;
+int      claimRepeats = 0;
+uint32_t lastRxAt = 0;
+uint32_t rxBytes = 0;
+
+void becomeMaster(uint32_t now) {
+    if (race != Race::Idle) {
+        Serial.println("[ROLE] not during a run");
+        return;
+    }
+    if (!roles.claim(now)) return;
+    Serial.println("[ROLE] MASTER: pedal held, telling the others");
+    slaveClipDue = false;
+    if (i2sOk && clipsOk) playClip("/master.wav");
+    roleSendAt = now;            // tell them at once
+    claimRepeats = CLAIM_REPEATS;
+}
+
+void handleLine(const char *line, uint32_t now) {
+    gate::RoleMessage m;
+    if (!gate::parseRole(line, m) || !roles.onMessage(m, now)) return;
+    Serial.printf("[ROLE] SLAVE: controller %08lx is the master\n", (unsigned long)m.from);
+    slaveClipDue = true;         // the master started speaking just now
+    slaveClipAt = now + masterClipMs + SLAVE_AFTER_MS;
+}
+
+void updateBus(uint32_t now) {
+    static char line[gate::MAX_MESSAGE];
+    static size_t len = 0;
+    while (Serial1.available() > 0) {
+        int c = Serial1.read();
+        lastRxAt = now;
+        rxBytes++;
+        if (c == '\n') {
+            line[len] = '\0';
+            len = 0;
+            handleLine(line, now);
+        } else if (c >= ' ' && c <= '~') {      // drops the stray bytes of a direction switch
+            if (len < sizeof(line) - 1) line[len++] = (char)c;
+            else len = 0;
+        }
+    }
+
+    if ((int32_t)(now - roleSendAt) >= 0 && (now - lastRxAt >= BUS_QUIET_MS || now - roleSendAt >= BUS_MAX_DEFER_MS)) {
+        char msg[gate::MAX_MESSAGE];
+        roles.format(msg, sizeof(msg));
+        Serial1.print("\n");                    // ends whatever noise the receivers have collected
+        Serial1.println(msg);
+        Serial1.flush();
+        if (claimRepeats > 0) {
+            claimRepeats--;
+            roleSendAt = now + CLAIM_REPEAT_MS;
+        } else {
+            roleSendAt = now + ROLE_SEND_MS + random(0, 200);   // random, so two boards drift apart
+        }
+    }
+
+    static bool wasConnected = false;
+    static uint32_t aloneLogAt = BUS_ALONE_LOG_MS;
+    bool connected = roles.connected(now);
+    if (connected != wasConnected) {
+        wasConnected = connected;
+        Serial.println(connected ? "[BUS] another controller is connected: hold the pedal 3 s to be the master"
+                                 : "[BUS] no other controller heard");
+    }
+    if (!connected && (int32_t)(now - aloneLogAt) >= 0) {
+        aloneLogAt = now + BUS_ALONE_LOG_MS;
+        Serial.printf("[BUS] no other controller heard, %lu bytes received so far\n", (unsigned long)rxBytes);
+    }
+
+    if (slaveClipDue && (int32_t)(now - slaveClipAt) >= 0 && race == Race::Idle) {
+        slaveClipDue = false;
+        if (i2sOk && clipsOk) playClip("/slave.wav");
+    }
+}
+
 // ---------------------------------------------------------------- buttons
 struct Button {
     int  pin;
@@ -234,6 +334,8 @@ Button volDown(PIN_VOL_DOWN, BUTTON_PRESSED);
 uint32_t footDownAt = 0;
 bool     footUsed = true;     // true = this press has already been handled
 
+// Alone, holding the pedal for FOOT_HOLD_MS starts a run. With another controller on the bus a run
+// starts when the pedal is let go, so that keeping it down until MASTER_HOLD_MS can mean something else.
 void updatePedal(uint32_t now) {
     bool wasDown = foot.down;
     if (foot.pressed(now)) {
@@ -241,13 +343,16 @@ void updatePedal(uint32_t now) {
         footUsed = false;
         Serial.println("[PEDAL] down");
     }
+    bool connected = roles.connected(now);
     if (wasDown && !foot.down && !footUsed) {
         footUsed = true;
-        Serial.printf("[PEDAL] let go too early, hold it %lu ms\n", (unsigned long)FOOT_HOLD_MS);
+        if (connected && now - footDownAt >= FOOT_HOLD_MS) startRace();
+        else Serial.printf("[PEDAL] let go too early, hold it %lu ms\n", (unsigned long)FOOT_HOLD_MS);
     }
-    if (foot.down && !footUsed && now - footDownAt >= FOOT_HOLD_MS) {
+    if (foot.down && !footUsed && now - footDownAt >= (connected ? MASTER_HOLD_MS : FOOT_HOLD_MS)) {
         footUsed = true;
-        startRace();
+        if (connected) becomeMaster(now);
+        else startRace();
     }
 }
 
@@ -256,7 +361,8 @@ void changeVolume(int step) {
     bool atEnd = next == volume;
     volume = next;
     uint32_t hz = 300 + 100 * volume;          // 400 Hz at volume 1 up to 1300 Hz at volume 10
-    if (race == Race::Idle) playTone(hz);      // during a run only the loudness changes
+    // During a run or an announcement only the loudness changes.
+    if (race == Race::Idle && source != Source::Clip) playTone(hz);
     Serial.printf("[VOLUME] %s %d/%d, tone %lu Hz%s\n", step > 0 ? "up" : "down", volume, VOLUME_MAX,
                   (unsigned long)hz, atEnd ? " (already at the end)" : "");
 }
@@ -298,6 +404,9 @@ void setup() {
     digitalWrite(PIN_MAGNET, MAGNET_HOLD);
 
     Serial.begin(115200);
+#if ARDUINO_USB_CDC_ON_BOOT
+    Serial.setTxTimeoutMs(0);   // never let logging stall the bus or the sound when no PC is reading
+#endif
     delay(1500);    // give the USB serial monitor time to connect
     Serial.println("\n[TEST] gate controller test: pedal GPIO1, volume down GPIO2, volume up GPIO3,");
     Serial.println("[TEST] magnet GPIO4, DAC BCK GPIO5, DIN GPIO6, LCK GPIO7, battery GPIO0. The magnet is ON.");
@@ -313,7 +422,10 @@ void setup() {
     i2sOk = i2s.begin(I2S_MODE_STD, SAMPLE_RATE, I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_STEREO);
     if (!i2sOk) Serial.println("[TEST] I2S did not start: check the DAC pins");
 
-    clipsOk = LittleFS.begin(false) && openClip("/ready.wav") > 0 && openClip("/go.wav") > 0;
+    clipsOk = LittleFS.begin(false) && openClip("/ready.wav") > 0 && openClip("/go.wav") > 0 &&
+              openClip("/slave.wav") > 0;
+    masterClipMs = clipsOk ? openClip("/master.wav") * 1000 / SAMPLE_RATE : 0;
+    clipsOk = clipsOk && masterClipMs > 0;
     if (!clipsOk) Serial.println("[TEST] no voice clips. Run: pio run -e gate_controller_test -t uploadfs");
 
     battery.begin({PIN_BATTERY, BAT_DIVIDER_RATIO, BAT_CALIBRATION,
@@ -321,12 +433,17 @@ void setup() {
     Serial.printf("[BATTERY] divider %.0fk + %.0fk, ratio %.3f\n", BAT_R_TOP_K, BAT_R_BOTTOM_K, BAT_DIVIDER_RATIO);
     reportBattery(millis());
 
+    Serial1.begin(gate::RS485_BAUD, SERIAL_8N1, PIN_RS485_RX, PIN_RS485_TX);
+    roles = gate::RoleTracker(nodeId());
+    Serial.printf("[BUS] RS-485 on RX GPIO20, TX GPIO21, this controller is %08lx\n", (unsigned long)nodeId());
+
     playTone(300 + 100 * volume);    // "I am alive"
     Serial.printf("[TEST] ready, volume %d/%d. Hold the pedal to start.\n", volume, VOLUME_MAX);
 }
 
 void loop() {
     uint32_t now = millis();
+    updateBus(now);
     updatePedal(now);
     if (volUp.pressed(now)) changeVolume(+1);
     if (volDown.pressed(now)) changeVolume(-1);

@@ -1,5 +1,5 @@
 // Checks of the gate controller set's hardware-free logic, run on a computer: tools/run-gate-host-tests.sh
-// (message formats, who starts, lost messages, simultaneous pedals, battery levels, MAC addresses)
+// (message formats, who starts, lost messages, simultaneous pedals, master and slave, battery levels, MAC addresses)
 #include <assert.h>
 #include <stdio.h>
 #include <stdint.h>
@@ -7,6 +7,7 @@
 #include <initializer_list>
 
 #include <gate_protocol.h>
+#include <gate_role.h>
 #include <light_view.h>
 #include <start_coordinator.h>
 #include <battery_level.h>
@@ -289,7 +290,87 @@ static void macAddress() {
     }
 }
 
+// ---------------------------------------------------------------------------------
+// Master and slave: which controller on the bus is in charge
+// ---------------------------------------------------------------------------------
+
+// Puts `from`'s message on the bus; true when it made `to` a slave of a new claim.
+static bool deliver(const gate::RoleTracker &from, gate::RoleTracker &to, uint32_t now) {
+    char line[gate::MAX_MESSAGE];
+    gate::RoleMessage m;
+    from.format(line, sizeof line);
+    assert(gate::parseRole(line, m));
+    return to.onMessage(m, now);
+}
+
+static void roleMessages() {
+    using namespace gate;
+    char m[MAX_MESSAGE]; RoleMessage out;
+    formatRole(m, sizeof m, 0x2A, BusRole::Master, 7);
+    assert(!strcmp(m, "bmx,0000002a,R,1,7,"));
+    assert(parseRole(m, out) && out.from == 0x2A && out.role == BusRole::Master && out.claim == 7);
+    assert(parseRole("bmx,DEADBEEF,R,2,4294967295,", out) && out.from == 0xDEADBEEF && out.role == BusRole::Slave);
+    for (const char *b : {"", "bmx,", "bmx,12345678,P,", "bmx,1234567,R,1,1,", "bmx,12345678,R,3,1,", "bmx,12345678,R,1,",
+                          "bmx,12345678,R,1,1", "bmx,12345678,R,1,1,x", "bmx,12345678,R,,1,", "bmx,12345678,R,1,-1,",
+                          "xbmx,12345678,R,1,1,"})
+        assert(!parseRole(b, out));
+}
+
+static void busRole() {
+    using namespace gate;
+    {   // alone on the bus: holding the pedal does not make a master
+        RoleTracker a(1);
+        assert(a.role() == BusRole::None && !a.connected(1000) && !a.claim(1000) && a.role() == BusRole::None);
+        char line[MAX_MESSAGE]; RoleMessage echo;                  // its own echo is not another controller
+        a.format(line, sizeof line);
+        assert(parseRole(line, echo) && !a.onMessage(echo, 1000) && !a.connected(1000));
+    }
+    {   // the controller whose pedal is held becomes master, the others become slaves, each told once
+        RoleTracker a(1), b(2), c(3);
+        assert(!deliver(a, b, 100) && !deliver(b, a, 100) && !deliver(c, b, 100));
+        assert(b.connected(100) && b.claim(200) && b.role() == BusRole::Master && b.masterId() == 2);
+        assert(deliver(b, a, 201) && a.role() == BusRole::Slave && a.masterId() == 2);
+        assert(deliver(b, c, 201) && c.role() == BusRole::Slave);
+        assert(!deliver(b, a, 1200));                              // the same claim again changes nothing
+        assert(!deliver(a, b, 1200) && b.role() == BusRole::Master);
+
+        assert(a.claim(1300) && a.role() == BusRole::Master);      // another pedal held later takes over
+        assert(deliver(a, b, 1301) && b.role() == BusRole::Slave && b.masterId() == 1);
+        assert(deliver(a, c, 1301) && c.masterId() == 1);
+        assert(a.claim(5000) == false);                            // nothing heard for a while: alone again
+        deliver(b, a, 5000);
+        assert(a.claim(5001) && deliver(a, b, 5002));              // held again: the slaves are told again
+    }
+    {   // both pedals at the same moment: one master, the lower id
+        RoleTracker a(1), b(2);
+        deliver(a, b, 100); deliver(b, a, 100);
+        assert(a.claim(200) && b.claim(200));
+        assert(!deliver(b, a, 201) && a.role() == BusRole::Master);
+        assert(deliver(a, b, 201) && b.role() == BusRole::Slave && b.masterId() == 1);
+    }
+    {   // a controller switched on later learns who the master is
+        RoleTracker a(1), b(2), late(3);
+        deliver(a, b, 100); deliver(b, a, 100);
+        a.claim(200); deliver(a, b, 201);
+        assert(deliver(a, late, 900) && late.role() == BusRole::Slave && late.masterId() == 1);
+    }
+    {   // the master restarts and is held again: the slaves still follow the newer claim
+        RoleTracker a(1), b(2);
+        deliver(a, b, 100); deliver(b, a, 100);
+        a.claim(200); deliver(a, b, 201);
+        b.claim(300); deliver(b, a, 301);
+        RoleTracker restarted(2);
+        assert(!deliver(a, restarted, 400) && restarted.role() == BusRole::None);
+        assert(restarted.claim(500) && deliver(restarted, a, 501) && a.masterId() == 2);
+    }
+    {   // silence disconnects, also across the clock wrapping round
+        RoleTracker a(1), b(2);
+        deliver(b, a, 0xFFFFFF00u);
+        assert(a.connected(100) && !a.connected(0xFFFFFF00u + ROLE_PEER_TIMEOUT_MS));
+    }
+}
+
 int main() {
-    gateProtocol(); startCoordinator(); battery(); lightMessages(); lightView(); macAddress();
+    gateProtocol(); startCoordinator(); battery(); lightMessages(); lightView(); macAddress(); roleMessages(); busRole();
     puts("all gate host checks passed");
 }
