@@ -58,6 +58,7 @@ constexpr float BAT_PRESENT_V     = 5.0f;     // below this there is no battery 
 constexpr int   BAT_EMPTY_MV      = 10200;    // the gauge: one LED at this voltage...
 constexpr int   BAT_FULL_MV       = 12600;    // ...and all twelve at this one
 constexpr uint32_t BATTERY_LOG_MS = 5000;
+constexpr uint32_t NO_READING_LOG_MS = 2000;
 constexpr uint32_t GAUGE_MS       = 8000;     // how long the battery pattern runs
 constexpr uint8_t  GAUGE_RING     = 1;        // counted from the bottom: ring 2, the light indicator's own battery
 
@@ -103,12 +104,18 @@ const char *levelName(BatteryLevel level) {
 // Prints the voltage every BATTERY_LOG_MS, and at once when the level changes.
 void reportBattery(uint32_t now) {
     BatteryLevel level = battery.level();
-    if (batteryShown && level == shownLevel && now - shownAt < BATTERY_LOG_MS) return;
+    // Without a reading the log is faster, so a loose wire can be seen while it is wiggled.
+    uint32_t every = level == BatteryLevel::Unknown ? NO_READING_LOG_MS : BATTERY_LOG_MS;
+    if (batteryShown && level == shownLevel && now - shownAt < every) return;
     batteryShown = true;
     shownLevel = level;
     shownAt = now;
     if (level == BatteryLevel::Unknown) {
-        Serial.println("[BATTERY] no reading (under 5 V): USB only, or the divider is not connected to GPIO0");
+        uint32_t sum = 0;
+        for (int i = 0; i < 16; i++) sum += analogReadMilliVolts(PIN_BATTERY);
+        Serial.printf("[BATTERY] no reading: GPIO0 sees %u mV, a 12.6 V pack gives about 1900 mV "
+                      "(needs 760 mV or more). USB only, a loose wire on GPIO0 or no common ground\n",
+                      (unsigned)(sum / 16));
     } else {
         Serial.printf("[BATTERY] %.2f V, %s\n", battery.volts(), levelName(level));
     }

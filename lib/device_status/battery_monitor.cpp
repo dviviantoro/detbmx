@@ -13,6 +13,7 @@ float BatteryMonitor::readVolts() const {
 
 void BatteryMonitor::begin(const BatteryConfig &config) {
     cfg_ = config;
+    analogReadMilliVolts(cfg_.pin);   // the first read makes the pin an analog input; only then can its attenuation be set
     analogSetPinAttenuation(cfg_.pin, ADC_11db);
     volts_ = readVolts();
     level_ = nextBatteryLevel(BatteryLevel::Unknown, volts_, cfg_.limits);
