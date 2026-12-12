@@ -533,7 +533,9 @@ Checks a distance sensor and a battery divider on their own, without a timer or 
 | 3V3, GND | VL53L0X VIN and GND |
 | GPIO8 (SDA) | VL53L0X SDA |
 | GPIO9 (SCL) | VL53L0X SCL |
-| GPIO0 | battery divider, the same as the display unit: battery + → 100 kΩ → this pin → 100 kΩ → GND (2.1 V at 4.2 V) |
+| GPIO0 | battery divider for the 3S pack (12.6 V full), the same as the gate controller: battery + → 100 kΩ → this pin → 18 kΩ → GND, with 100 nF across the 18 kΩ (1.92 V at 12.6 V) |
+
+> This is **not** the 100 kΩ + 100 kΩ divider of [Battery monitoring](#battery-monitoring), which is for a single cell. With a 12.6 V pack that one would put 6.3 V on the pin and can damage the board.
 
 ```bash
 pio run -e checkpoint_test -t upload --upload-port <port>
@@ -544,8 +546,8 @@ pio device monitor -b 115200 --port <port>
 |---|---|
 | `[DIST] 1523 mm (smallest 1519, largest 1527, 8 readings)` | Every 250 ms: the average distance and the spread of the readings in that time. Wave a hand in front of the sensor and the number drops |
 | `[DIST] nothing in range` | The target is too far, too dark or not facing the sensor |
-| `[BATTERY] 3.97 V, 81 % (GPIO0 sees 1985 mV)` | Every 2 s: the cell voltage and percent from [include/battery.h](include/battery.h), and the millivolts at the pin. Compare the voltage with a multimeter; if it differs, change `BATTERY_DIVIDER_RATIO` in the test (and in [src/checkpoint/main.cpp](src/checkpoint/main.cpp)) |
-| `[BATTERY] no reading` | Under 2.5 V: USB only, or the divider is not connected to GPIO0 |
+| `[BATTERY] 11.62 V, 58 % (GPIO0 sees 1772 mV)` | Every 2 s: the pack voltage, the percent (the voltage of one cell on the curve in [include/battery.h](include/battery.h)) and the millivolts at the pin. Compare the voltage with a multimeter; if it differs, change `BATTERY_DIVIDER_RATIO` in the test |
+| `[BATTERY] no reading` | Under 5 V: USB only, or the divider is not connected to GPIO0 |
 | `[I2C] devices found: 0x29` | The sensor is on the bus. `none` means a wrong or loose SDA, SCL, 3.3 V or GND wire |
 
 If the sensor does not answer, the test scans the I2C bus once, retries every 2 s and keeps logging the battery.

@@ -3,11 +3,14 @@
 //
 //   [DIST]    the distance: the average of the last 250 ms with the smallest and largest reading, so you see
 //             how much it wobbles. "nothing in range" when the target is too far or too dark.
-//   [BATTERY] the 1-cell Li-ion voltage and percent every 2 s, with the millivolts the ADC pin sees.
+//   [BATTERY] the voltage and percent of the 3S lithium-ion pack (12.6 V full) every 2 s, with the millivolts
+//             the ADC pin sees.
 //
 // Wiring (3.3 V logic):
 //   VL53L0X  VIN -> 3V3, GND -> GND, SDA -> GPIO8, SCL -> GPIO9
-//   battery + --- 100k ---+--- 100k --- GND      the middle point to GPIO0 (2.1 V at 4.2 V, the same as the display unit)
+//   battery + --- 100k ---+--- 18k --- GND      100 nF across the 18k, the middle point to GPIO0 (1.92 V at 12.6 V),
+//                                              the same divider as the gate controller. Never 100k + 100k here:
+//                                              that puts 6.3 V on the pin.
 //
 // The sensor is set up exactly like src/checkpoint/main.cpp (long-range profile, 33 ms per reading), so the
 // numbers are the ones the real checkpoint would see. Point it at a light, flat target 1.5 to 2 m away: that is
@@ -16,13 +19,14 @@
 #include <Arduino.h>
 #include <Wire.h>
 #include <VL53L0X.h>
-#include <battery.h>   // include/battery.h, shared with the real checkpoint and the display unit
+#include <battery.h>   // include/battery.h: the ADC reading and the discharge curve of one lithium-ion cell
 
 constexpr uint8_t  PIN_SDA = 8;
 constexpr uint8_t  PIN_SCL = 9;
 constexpr uint8_t  PIN_BATTERY = 0;           // ADC1
-constexpr float    BATTERY_DIVIDER_RATIO = 2.0f;   // (R1 + R2) / R2; if the voltage differs from a multimeter, change it here
-constexpr uint16_t BATTERY_PRESENT_MV = 2500;      // below this there is no battery (USB only or no divider)
+constexpr float    BATTERY_DIVIDER_RATIO = 6.5556f; // (100k + 18k) / 18k; if the voltage differs from a multimeter, change it here
+constexpr uint8_t  BATTERY_CELLS = 3;               // 3S pack: the percent is read from the voltage of one cell
+constexpr uint16_t BATTERY_PRESENT_MV = 5000;       // below this there is no battery (USB only or no divider)
 
 constexpr bool     LONG_RANGE_MODE = true;    // as src/checkpoint/main.cpp
 constexpr uint32_t TIMING_BUDGET_US = 33000;
@@ -103,7 +107,7 @@ void reportBattery() {
     if (mv < BATTERY_PRESENT_MV) {
         Serial.printf("[BATTERY] no reading: GPIO%u sees %u mV (USB only, or the divider is not connected)\n", PIN_BATTERY, pinMv);
     } else {
-        Serial.printf("[BATTERY] %.2f V, %u %% (GPIO%u sees %u mV)\n", mv / 1000.0f, batteryPercentFromMv(mv), PIN_BATTERY, pinMv);
+        Serial.printf("[BATTERY] %.2f V, %u %% (GPIO%u sees %u mV)\n", mv / 1000.0f, batteryPercentFromMv(mv / BATTERY_CELLS), PIN_BATTERY, pinMv);
     }
 }
 
