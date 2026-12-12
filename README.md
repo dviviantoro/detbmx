@@ -28,6 +28,7 @@ Two products that work on their own and fit together on a BMX start hill:
 | `src/gate_controller_test/` | Bench test of one controller: pedal, volume buttons, magnet, DAC and battery |
 | `src/light_indicator_test/` | Bench test of the four LED rings (counted from the bottom) and the battery reading, on an ESP32-C3 |
 | `src/display/`, `src/checkpoint/`, `src/bittest/` | Timer set firmware: display unit, checkpoint and a segment-bit wiring check |
+| `src/display_test/` | Bench test of the display unit on its own: the 7-segment digits, the button and the battery |
 | `src/checkpoint_test/` | Bench test of one checkpoint on an ESP32-C3: the VL53L0X distance and the battery, no ESP-NOW |
 | `lib/gate_protocol/`, `lib/device_status/`, `lib/wav_file/` | Gate code shared by the controller, the light indicator and the host tests: messages, who starts the run, battery levels, the battery gauges, LEDs, pairing |
 | `include/` | Timer set protocol and battery code |
@@ -504,6 +505,33 @@ The packet is 1 byte larger than before the ready check was added, so **flash th
 - The **grounds must be connected** between the ESP32 and the display board.
 - Signal pin labels vary between boards, so match by function (data, clock, latch), not by name.
 - GPIO 3 is used for the button. You can change `BUTTON_PIN` in [src/display/main.cpp](src/display/main.cpp).
+
+#### Bench test of the display unit (`display_test`)
+
+Checks the display board, the button and the battery divider without any checkpoint or ESP-NOW. The wiring is that of the display unit above, except that **the battery is on GPIO1** (the real display firmware reads GPIO0):
+
+| ESP32-C3 pin | Connects to |
+|---|---|
+| GPIO4, GPIO5, GPIO6 | DATA, CLK, LATCH of the driver board, with a common GND |
+| GPIO3 | button to GND |
+| GPIO1 | battery divider for the 3S pack: battery + → 100 kΩ → this pin → 18 kΩ → GND, with 100 nF across the 18 kΩ (1.92 V at 12.6 V) |
+
+```bash
+pio run -e display_test -t upload --upload-port <port>
+pio device monitor -b 115200 --port <port>
+```
+
+The patterns run one after another. A press of the button skips to the next one. In the serial monitor, type 1 to 5 to repeat one and `a` to run all again.
+
+| Pattern | What it shows | What it finds |
+|---|---|---|
+| 1 `all` | Every segment and dot | Dead segments, a weak power supply |
+| 2 `digits` | 0 to 9 on all digits | Wrong or missing segments |
+| 3 `segments` | A to G and the dot, one at a time, named on the serial monitor | A different wiring order (`HW_BIT`). Digit 3 is upside down, so its dot is at the top |
+| 4 `places` | 1, 2, 3, 4 one place at a time from the left, then `1234` | The digit order |
+| 5 `battery` | The pack voltage (`10.6U`), then the percent as the real display shows it (`b0:04`) | The divider. `----` means no reading |
+
+The serial monitor also prints the voltage, the percent and the millivolts GPIO1 sees every 5 s. Compare the voltage with a multimeter; if it differs, change `BATTERY_DIVIDER_RATIO`.
 
 #### Checkpoint (ESP32 + VL53L0X)
 
