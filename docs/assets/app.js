@@ -146,7 +146,7 @@
     $('wires-display').innerHTML =
       pinBlock('d', 1, t('wDisp'), t('wDispNote'), t('wDispPower'), 'ESP32-C3', ['4', '5', '6', 'GND'], dispBox, ['DATA', 'CLK', 'LATCH', 'GND'], [
         { n: 1, l: 0, r: 0, c: 'blue' }, { n: 2, l: 1, r: 1, c: 'amber' }, { n: 3, l: 2, r: 2, c: 'green' }, { n: 4, l: 3, r: 3, c: 'ink' }]) +
-      pinBlock('d', 2, t('wBtn'), t('wBtnNote'), '', 'ESP32-C3', ['3', 'GND'], t('wBoxBtn'), [t('leg1'), t('leg2')], [
+      pinBlock('d', 2, t('wBtn'), t('wBtnNote'), '', 'ESP32-C3', ['0', 'GND'], t('wBoxBtn'), [t('leg1'), t('leg2')], [
         { n: 5, l: 0, r: 0, c: 'purple' }, { n: 6, l: 1, r: 1, c: 'ink' }]) +
       meterBlock('d', 3, 'ESP32-C3', '1', 7);
     $('wires-cp').innerHTML =

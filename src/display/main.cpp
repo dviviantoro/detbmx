@@ -51,7 +51,7 @@
 #define PIN_DATA   4
 #define PIN_CLK    5
 #define PIN_LATCH  6
-#define BUTTON_PIN 3          // button between this pin and GND (internal pull-up used)
+#define BUTTON_PIN 0          // button between this pin and GND (internal pull-up used)
 
 // ---------- Display settings ----------
 #define SEG_ACTIVE_HIGH     true

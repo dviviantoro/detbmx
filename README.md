@@ -537,7 +537,7 @@ The packet grew when fields were added, so **flash the display and both checkpoi
                                  | V+  <---- external supply           |
    Button                        +-------------------------------------+
  +-----------+
- |   GPIO 3  |---[ button ]--- GND      (internal pull-up, no resistor needed)
+ |   GPIO 0  |---[ button ]--- GND      (internal pull-up, no resistor needed)
  +-----------+
 ```
 
@@ -545,7 +545,7 @@ The packet grew when fields were added, so **flash the display and both checkpoi
 - The display needs its **own power supply**. A display this large cannot be powered from the ESP32. Check the voltage printed on the driver board.
 - The **grounds must be connected** between the ESP32 and the display board.
 - Signal pin labels vary between boards, so match by function (data, clock, latch), not by name.
-- GPIO 3 is used for the button. You can change `BUTTON_PIN` in [src/display/main.cpp](src/display/main.cpp).
+- GPIO 0 is used for the button. You can change `BUTTON_PIN` in [src/display/main.cpp](src/display/main.cpp).
 - A push button with 4 legs has them joined in pairs. Wire two **diagonally opposite** legs: two legs of the same pair are always connected, and the display then sees the button held down all the time.
 
 #### Bench test of the display unit (`display_test`)
@@ -555,7 +555,7 @@ Checks the display board, the button and the battery divider without any checkpo
 | ESP32-C3 pin | Connects to |
 |---|---|
 | GPIO4, GPIO5, GPIO6 | DATA, CLK, LATCH of the driver board, with a common GND |
-| GPIO3 | button to GND |
+| GPIO0 | button to GND |
 | GPIO1 | battery divider for the 3S pack: battery + → 100 kΩ → this pin → 18 kΩ → GND, with 100 nF across the 18 kΩ (1.92 V at 12.6 V) |
 
 ```bash
@@ -796,7 +796,7 @@ The checkpoint prints `TRIGGER seq=... distance=... baseline=... limit=...` on i
 | Display is dark | Display board not powered, grounds not shared, or DATA/CLK/LATCH on the wrong pins |
 | Digits scrambled or segments wrong | Check `HW_BIT`, `MSB_FIRST` and `SEG_ACTIVE_HIGH` |
 | Digits appear right-to-left | Toggle `REVERSE_DIGITS` |
-| The button does not reset | Connect the display in the website's console and press it. No `button:` line: check that one wire goes to GPIO 3 and the other to **GND** (not 3V3), and the contact. `already pressed at start`: the two wires are on legs that are always joined. `released after` and `reset -> ready`, then `START by ...`: the button works, and something passed a checkpoint right after |
+| The button does not reset | Connect the display in the website's console and press it. No `button:` line: check that one wire goes to GPIO 0 and the other to **GND** (not 3V3), and the contact. `already pressed at start`: the two wires are on legs that are always joined. `released after` and `reset -> ready`, then `START by ...`: the button works, and something passed a checkpoint right after |
 | Checkpoint prints "VL53L0X not found - check wiring (retrying)", display shows `E` | I2C wiring, wrong SDA/SCL pins, or no 3.3 V on the sensor. The checkpoint keeps retrying, no restart needed |
 | Display blinks and the link screen shows `r` | No board in place. Hold it still for 5 s; read the end of the checkpoint's `status` lines. Too far or nothing seen: re-aim, move the board closer, or change the range. Under bright light the long-range profile may not reach 1.8 m |
 | Whole display blinks | No checkpoint has been heard yet (power them) or neither is ready; see the link screen |

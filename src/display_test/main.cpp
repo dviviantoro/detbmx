@@ -3,7 +3,7 @@
 //
 // Wiring (as the real display unit):
 //   74HC595 driver board  DATA -> GPIO4, CLK -> GPIO5, LATCH -> GPIO6, GND common with the ESP32
-//   button                GPIO3 to GND (internal pull-up)
+//   button                GPIO0 to GND (internal pull-up)
 //   battery (3S, 12.6 V)  battery + --- 100k ---+--- 18k --- GND, 100 nF across the 18k, the middle point to GPIO1
 //                         (1.92 V at 12.6 V; never 100k + 100k with this pack)
 //
@@ -23,7 +23,7 @@
 constexpr uint8_t PIN_DATA = 4;
 constexpr uint8_t PIN_CLK = 5;
 constexpr uint8_t PIN_LATCH = 6;
-constexpr uint8_t PIN_BUTTON = 3;
+constexpr uint8_t PIN_BUTTON = 0;
 constexpr uint8_t PIN_BATTERY = 1;                      // ADC1, as src/display/main.cpp
 constexpr float    BATTERY_DIVIDER_RATIO = 6.5556f;     // (100k + 18k) / 18k; if the voltage differs from a multimeter, change it here
 constexpr uint16_t BATTERY_PRESENT_MV = 5000;           // below this there is no battery (USB only or no divider)
