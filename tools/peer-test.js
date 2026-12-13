@@ -36,10 +36,27 @@ const mac = '7C:DF:A1:00:42:18';
 const img = Peer.buildImage(mac);
 ok(img.length === 4096, 'image is 4096 bytes');
 ok(img[0] === 0x44 && img[1] === 0x42 && img[2] === 0x4D && img[3] === 0x58, 'magic DBMX');
-ok(img.slice(12).every(b => b === 0xFF), 'rest of the image is erased flash');
-let threw = false;
-try { Peer.buildImage('nonsense'); } catch (e) { threw = true; }
-ok(threw, 'refuses an invalid address');
+ok(img[4] === 2, 'record version 2');
+ok(img.slice(17).every(b => b === 0xFF), 'rest of the image is erased flash');
+const throws = f => { try { f(); return false; } catch (e) { return true; } };
+ok(throws(() => Peer.buildImage('nonsense')), 'refuses an invalid address');
+
+// ---- settings: board range in cm, trigger share in percent ----
+ok(JSON.stringify(Peer.DEFAULTS) === '{"minCm":30,"maxCm":180,"pct":70}', 'defaults: 30 to 180 cm, 70 %');
+ok(Peer.checkSettings(Peer.DEFAULTS) === null, 'the defaults are accepted');
+ok(Peer.checkSettings({ minCm: '60', maxCm: ' 90 ', pct: '50' }) === null, 'text from a form field is accepted');
+ok(Peer.checkSettings({ minCm: 200, maxCm: 150, pct: 70 }) === 'order', 'the smaller distance must come first');
+ok(Peer.checkSettings({ minCm: 150, maxCm: 150, pct: 70 }) === 'order', 'an empty range is refused');
+ok(Peer.checkSettings({ minCm: 9, maxCm: 200, pct: 70 }) === 'range', 'closer than the sensor can be set');
+ok(Peer.checkSettings({ minCm: 150, maxCm: 251, pct: 70 }) === 'range', 'farther than the sensor reaches');
+ok(Peer.checkSettings({ minCm: 150, maxCm: 200, pct: 9 }) === 'pct', 'percent too small');
+ok(Peer.checkSettings({ minCm: 150, maxCm: 200, pct: 96 }) === 'pct', 'percent too large');
+for (const bad of ['', 'abc', 70.5, NaN, null, undefined]) {
+  ok(Peer.checkSettings({ minCm: 150, maxCm: 200, pct: bad }) === 'number', 'not a whole number: ' + String(bad));
+}
+ok(throws(() => Peer.buildImage(mac, { minCm: 200, maxCm: 150, pct: 70 })), 'no image from settings that are refused');
+ok(Peer.setCommand({ minCm: '60', maxCm: '90', pct: '50' }) === 'set 60 90 50', 'the same settings as a USB command');
+ok(throws(() => Peer.setCommand({ minCm: 1, maxCm: 90, pct: 50 })), 'no command from settings that are refused');
 
 // ---- C++ side: same bytes accepted by the firmware's own struct and check ----
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'detbmx-peer-'));
@@ -49,6 +66,29 @@ const build = cp.spawnSync(cxx, ['-std=c++11', '-Wall', '-o', exe, path.join(__d
 if (build.status !== 0) {
   console.log('SKIPPED C++ cross-check (no compiler?): ' + (build.stderr || build.error));
 } else {
+  const limits = cp.spawnSync(exe, ['--limits'], { encoding: 'utf8' }).stdout.trim();
+  const L = Peer.LIMITS, D = Peer.DEFAULTS;
+  ok(limits === [D.minCm * 10, D.maxCm * 10, D.pct, L.minCm * 10, L.maxCm * 10, L.pctMin, L.pctMax].join(' '),
+     'defaults and limits agree with protocol.h (' + limits + ')');
+  const read = bytes => {
+    const f = path.join(dir, 'image.bin');
+    fs.writeFileSync(f, Buffer.from(bytes));
+    const r = cp.spawnSync(exe, [f], { encoding: 'utf8' });
+    return { status: r.status, lines: r.stdout.trim().split('\n') };
+  };
+  ok(read(img).lines[2] === '300 1800 70', 'without settings the firmware reads the defaults');
+  for (const [settings, want] of [[{ minCm: 60, maxCm: 90, pct: 50 }, '600 900 50'],
+                                  [{ minCm: 10, maxCm: 250, pct: 10 }, '100 2500 10'],
+                                  [{ minCm: '249', maxCm: '250', pct: '95' }, '2490 2500 95']]) {
+    const r = read(Peer.buildImage(mac, settings));
+    ok(r.status === 0 && r.lines[0] === mac && r.lines[2] === want, 'firmware reads the settings ' + want + ' (' + r.lines + ')');
+  }
+  // the record older pages wrote (address only, version 1) is still accepted
+  const old = Buffer.alloc(4096, 0xFF);
+  old.set([0x44, 0x42, 0x4D, 0x58, 1, 0x7C, 0xDF, 0xA1, 0x00, 0x42, 0x18], 0);
+  old[11] = old.slice(4, 11).reduce((x, b) => x ^ b, 0xA5);
+  ok(read(old).lines[0] === mac && read(old).lines[2] === '300 1800 70', 'an address-only record still works, with the defaults');
+
   for (const m of ['7C:DF:A1:00:42:18', '24:6F:28:B1:3C:9E', '02:00:00:00:00:01', 'FC:FF:FF:FF:FF:FE']) {
     const f = path.join(dir, 'peer.bin');
     fs.writeFileSync(f, Buffer.from(Peer.buildImage(m)));
@@ -62,6 +102,9 @@ if (build.status !== 0) {
   const f2 = path.join(dir, 'bad.bin');
   fs.writeFileSync(f2, bad);
   ok(cp.spawnSync(exe, [f2], { encoding: 'utf8' }).status === 1, 'firmware rejects a corrupted image');
+  const badSetting = Buffer.from(Peer.buildImage(mac));
+  badSetting[11] ^= 0x04;
+  ok(read(badSetting).status === 1, 'and one with a corrupted setting');
   // an erased partition (never registered) must be rejected too
   const blank = path.join(dir, 'blank.bin');
   fs.writeFileSync(blank, Buffer.alloc(4096, 0xFF));

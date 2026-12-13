@@ -23,7 +23,7 @@ function mk() {
 function bootWithCheckpoints(sim) {
   sim.setCpPower(0, true);
   sim.at(sim.now + 400, () => sim.setCpPower(1, true));
-  run(sim, 6000);
+  run(sim, 8000);                       // a checkpoint is ready after its board has been still for 5 s
 }
 function frameText(sim) { return sim.frame.map((b) => b.toString(16).padStart(2, '0')).join(' '); }
 
@@ -73,25 +73,27 @@ eq(C.batteryPercentFromMv(11160), 17, 'battery curve interpolates (11160 mV pack
   ok(seen.has('link') && seen.has('bat0') && seen.has('bat1') && seen.has('bat2') && seen.has('ready'), 'all five status pages appear when both checkpoints are up: ' + [...seen].join(','));
   eq(s.connected(0) && s.connected(1), true, 'both checkpoints connected');
   eq(s.sources[0].label + s.sources[1].label, 'AB', 'checkpoint numbering follows the order first heard (A then B)');
-  eq(frames.ready, [FONT[0], FONT[0] | 0x80, FONT[0], FONT[0]].map((b) => b.toString(16).padStart(2, '0')).join(' '), "ready page shows 00.00");
+  eq(frames.ready, [0, FONT[0] | 0x80, FONT[0], FONT[0]].map((b) => b.toString(16).padStart(2, '0')).join(' '), "ready page shows 0.00, no zero in front");
   // link page
   const link = []; s.page = '';
   for (let i = 0; i < 700; i++) { s.advanceTo(s.now + 16); if (s.page === 'link') { link.push(frameText(s)); break; } }
   eq(link[0], [FONT[1], SEG.O, FONT[2], SEG.O].map((b) => b.toString(16).padStart(2, '0')).join(' '), 'link page shows 1o2o');
-  // battery page of A (12600 mV = 100 % -> "b0:FU" style, FU)
-  let fu = null;
-  for (let i = 0; i < 800; i++) { s.advanceTo(s.now + 16); if (s.page === 'bat1') { fu = s.frame.slice(); break; } }
-  eq(fu, [SEG.B, FONT[1] | 0x80, SEG.F | 0x80, SEG.U], 'checkpoint 1 at 4.20 V shows b1:FU');
+  // battery page of A (12600 mV = 100 %, shown as 99: two places)
+  let full = null;
+  for (let i = 0; i < 800; i++) { s.advanceTo(s.now + 16); if (s.page === 'bat1') { full = s.frame.slice(); break; } }
+  eq(full, [SEG.B, FONT[1] | 0x80, FONT[9] | 0x80, FONT[9]], 'checkpoint 1 at 4.20 V shows b1:99');
 }
 
-// ---- 5. only one checkpoint -> battery page only for the connected one ----
+// ---- 5. only one checkpoint -> the other battery page shows "--" ----
 {
   const s = mk();
   s.setCpPower(0, true);
-  const seen = new Set();
-  for (let i = 0; i < 12000 / 16; i++) { s.advanceTo(s.now + 16); seen.add(s.page); }
+  const seen = new Set(); let off = null;
+  run(s, 8000);
+  for (let i = 0; i < 12000 / 16; i++) { s.advanceTo(s.now + 16); seen.add(s.page); if (s.page === 'bat2' && s.frame[3]) off = s.frame.slice(); }
   ok(seen.has('ready'), 'the start-time page is always part of the cycle');
-  ok(seen.has('bat1') && !seen.has('bat2'), 'battery page only for the connected checkpoint');
+  ok(seen.has('bat1') && seen.has('bat2'), 'all three battery pages are shown');
+  eq(off, [SEG.B, FONT[2] | 0x80, SEG.MINUS | 0x80, SEG.MINUS], 'a checkpoint that is not connected shows b2:--');
 }
 
 // ---- 6. a race: start on A, finish on B ----
@@ -109,7 +111,7 @@ eq(C.batteryPercentFromMv(11160), 17, 'battery curve interpolates (11160 mV pack
   const f = s.frame;
   eq(f[1] & 0x80, 0x80, 'under 100 s shows SS.hh with the dot on digit 2');
   const secs = Math.floor(t / 1000), hh = Math.floor((t % 1000) / 10);
-  eq([f[0], f[1] & 0x7F, f[2], f[3]], [FONT[Math.floor(secs / 10)], FONT[secs % 10], FONT[Math.floor(hh / 10)], FONT[hh % 10]], 'frozen frame equals SS.hh of the elapsed time');
+  eq([f[0], f[1] & 0x7F, f[2], f[3]], [secs < 10 ? 0 : FONT[Math.floor(secs / 10)], FONT[secs % 10], FONT[Math.floor(hh / 10)], FONT[hh % 10]], 'frozen frame equals SS.hh of the elapsed time');
   const before = s.frame.slice(); run(s, 3000);
   eq(s.frame, before, 'result stays on the display');
   // swapped roles: reset, B starts, A finishes
@@ -124,6 +126,16 @@ eq(C.batteryPercentFromMv(11160), 17, 'battery curve interpolates (11160 mV pack
   const s = mk(); bootWithCheckpoints(s);
   s.cross(0); run(s, 1000); s.cross(0); run(s, 1000);
   eq(s.state, C.ST_RUNNING, 'the starting checkpoint firing again is ignored');
+}
+
+{ // no zero in front of the time
+  const s = mk(); bootWithCheckpoints(s);
+  s.cross(0); run(s, 5300);
+  eq([s.frame[0], s.frame[1]], [0, FONT[5] | 0x80], 'after 5 s it shows 5.xx, not 05.xx');
+  run(s, 7000);
+  eq([s.frame[0], s.frame[1]], [FONT[1], FONT[2] | 0x80], 'from 10 s both places are used');
+  run(s, 88500, 100);
+  eq([s.frame[0], s.frame[1]], [0, FONT[1] | 0x80], 'after 100 s it shows 1:40, not 01:40');
 }
 
 // ---- 8. finish too soon after start is ignored ----
@@ -164,7 +176,7 @@ eq(C.batteryPercentFromMv(11160), 17, 'battery curve interpolates (11160 mV pack
   eq(s.mode, C.MODE_COUNTDOWN, 'countdown mode');
   s.cross(0); run(s, 500);
   const f = s.frame;
-  eq([f[0], f[1], f[2], f[3]], [FONT[0], FONT[5] | 0x80, FONT[0] | 0x80, FONT[0]], 'countdown starts at 05:00 with colon');
+  eq([f[0], f[1], f[2], f[3]], [0, FONT[5] | 0x80, FONT[0] | 0x80, FONT[0]], 'countdown starts at 5:00 with colon, no zero in front');
   run(s, 299500 - 500 + 600, 100);
   ok(s.timeUp && s.state === C.ST_STOPPED, 'countdown ends with time-up');
   const blink = new Set(); for (let i = 0; i < 100; i++) { run(s, 50); blink.add(frameText(s)); }
@@ -193,7 +205,7 @@ eq(C.batteryPercentFromMv(11160), 17, 'battery curve interpolates (11160 mV pack
   ok(!s.connected(0) && !s.connected(1), '100 % loss: nothing connects');
   s.lossPct = 60; let starts = 0, tries = 400;
   for (let i = 0; i < tries; i++) {
-    const t = mk(); t.lossPct = 60; t.setCpPower(0, true); t.advanceTo(2600);
+    const t = mk(); t.lossPct = 60; t.setCpPower(0, true); run(t, 8000, 100);
     t.cross(0); t.advanceTo(t.now + 50);
     if (t.state === C.ST_RUNNING) starts++;
   }
@@ -208,12 +220,28 @@ eq(C.batteryPercentFromMv(11160), 17, 'battery curve interpolates (11160 mV pack
   s.reboot(); s.cps[0].gen++; s.cps[1].gen++; // restart heartbeat chains staggered B first
   s.cps[0].on = false; s.cps[1].on = false;
   s.setCpPower(1, true); s.at(s.now + 300, () => s.setCpPower(0, true));
-  run(s, 6000);
+  run(s, 8000);
   eq(s.sources[0].label, 'B', 'after a reboot the first one heard (B) becomes checkpoint 1');
 }
 
 
-// ---- 14. low-battery dots ----
+// ---- 13b. battery pages: 0-99, no leading zero, "--" without a battery ----
+{
+  const s = mk(); bootWithCheckpoints(s);
+  const page = (name) => { for (let i = 0; i < 1500; i++) { s.advanceTo(s.now + 16); if (s.page === name && s.frame[0]) return s.frame.slice(); } return null; };
+  s.ownMv = 10800; run(s, 3000);
+  eq(page('bat0'), [SEG.B, FONT[0] | 0x80, 0x80, FONT[5]], 'display at 5 % shows b0: 5');
+  s.ownMv = 0; run(s, 3000);
+  eq(page('bat0'), [SEG.B, FONT[0] | 0x80, SEG.MINUS | 0x80, SEG.MINUS], 'no battery on the display shows b0:--');
+  eq(C.CFG.LOW_BATTERY_DOTS, false, 'low-battery dots are switched off');
+  s.cps[0].mv = 10800; s.cps[1].mv = 10800; s.ownMv = 10800; run(s, 4000);
+  let dot = false;
+  for (let i = 0; i < 12000 / 16; i++) { s.advanceTo(s.now + 16); if (s.page === 'link' && ((s.frame[0] | s.frame[1] | s.frame[3]) & 0x80)) dot = true; }
+  ok(!dot, 'all three batteries low: no dot blinks');
+}
+
+// ---- 14. low-battery dots (an option, off by default) ----
+C.CFG.LOW_BATTERY_DOTS = true;
 const DP = 0x80;
 function dotsOver(sim, digit, ms, step = 16) {   // set of dp states seen on `digit`
   const seen = new Set();
@@ -287,7 +315,7 @@ function blinks(seen) { return seen.has(0) && seen.has(1); }
   s.cps[1].mv = 10800; run(s, 3000);
   s.cross(0); run(s, 800);
   ok(blinks(dotsOver(s, 1, 2000)), 'checkpoint 2 low: the decimal point / colon dot blinks while running');
-  ok(Math.floor(s.elapsedMs() / 1000) >= 0 && s.frame[0] !== 0, 'time digits are still shown');
+  ok(Math.floor(s.elapsedMs() / 1000) >= 0 && s.frame[1] !== 0 && s.frame[3] !== 0, 'time digits are still shown');
 }
 {
   // hysteresis: a flag set below 15 % only clears at 18 % or more
@@ -325,7 +353,7 @@ function blinks(seen) { return seen.has(0) && seen.has(1); }
 }
 
 
-// ================= readiness indicator: idle distance 1.5 - 2 m, sensor available, online =================
+// ================= readiness: a board standing still 30 - 180 cm away, sensor available, online =================
 const hx = (a) => a.map((b) => b.toString(16).padStart(2, '0')).join(' ');
 const IDLE = C.CFG;
 // sample the display for `ms`, return [{now, page, f}]
@@ -336,6 +364,18 @@ function sample(sim, ms) {
 }
 const blank = (f, a, b) => f[a] === 0 && f[b] === 0;          // both digits of a half are dark (dots too)
 const phaseOff = (now) => Math.floor(now / IDLE.READY_BLINK_MS) % 2 === 1;
+const settle = (sim) => run(sim, 9000);                       // long enough to end and to regain "ready"
+
+{ // ready only after 5 s of standing still
+  const s = mk();
+  s.setCpPower(0, true); run(s, 4000);
+  eq(s.sensorState(0), 'range', 'after 4 s a checkpoint is not ready yet');
+  eq(s.cross(0), false, 'and reports no crossing');
+  run(s, 3000);
+  eq(s.sensorState(0), 'ready', 'after 5 s of standing still it is ready');
+  eq(s.cross(0), true, 'and reports crossings');
+  ok(s.logs.some((m) => /^READY: normal distance 1750 mm, triggers below 1225 mm/.test(m)), 'its log says so');
+}
 
 { // both ready: nothing blinks, link page 1o2o
   const s = mk(); bootWithCheckpoints(s);
@@ -346,10 +386,10 @@ const phaseOff = (now) => Math.floor(now / IDLE.READY_BLINK_MS) % 2 === 1;
   eq(hx(link.f), hx([FONT[1], SEG.O, FONT[2], SEG.O]), 'ready system: link page 1o2o');
 }
 
-{ // checkpoint 1 idle distance too short -> digits 1-2 blink, digits 3-4 steady
+{ // checkpoint 1's board too far -> digits 1-2 blink, digits 3-4 steady
   const s = mk(); bootWithCheckpoints(s);
-  s.setIdleMm(0, 1200); run(s, 1500);
-  eq([s.sensorState(0), s.sensorState(1)], ['range', 'ready'], 'idle 1.2 m: checkpoint 1 not ready, 2 ready');
+  s.setIdleMm(0, 2400); settle(s);
+  eq([s.sensorState(0), s.sensorState(1)], ['range', 'ready'], 'board at 2.4 m: checkpoint 1 not ready, 2 ready');
   const smp = sample(s, 10000);
   ok(smp.every((x) => !blank(x.f, 2, 3)), 'checkpoint 1 not ready: digits 3-4 never blink');
   const offs = smp.filter((x) => phaseOff(x.now)), ons = smp.filter((x) => !phaseOff(x.now));
@@ -358,48 +398,35 @@ const phaseOff = (now) => Math.floor(now / IDLE.READY_BLINK_MS) % 2 === 1;
   const frac = offs.length / smp.length;
   ok(frac > 0.45 && frac < 0.55, 'blink duty cycle is about 50 % (' + frac.toFixed(2) + ')');
   const link = ons.find((x) => x.page === 'link');
-  eq(hx(link.f), hx([FONT[1], SEG.R, FONT[2], SEG.O]), "link page says 1r2o (r = out of range)");
-  ok(s.logs.some((m) => /checkpoint 1: NOT READY, idle distance 1200 mm is outside 1500-2000 mm/.test(m)), 'serial log says why: idle 1200 mm outside 1500-2000');
-  // it also happens on the ready page: 00.00 with the first two digits blinking
+  eq(hx(link.f), hx([FONT[1], SEG.R, FONT[2], SEG.O]), "link page says 1r2o (r = board not in place)");
+  ok(s.logs.some((m) => /checkpoint 1: NOT READY, board not in place: idle 2400 mm \(wanted 300-1800 mm, still for 5 s\)/.test(m)), 'serial log of the display says why');
+  // it also happens on the ready page: 0.00 with the first two places blinking
   const rp = smp.filter((x) => x.page === 'ready');
-  ok(rp.some((x) => hx(x.f) === hx([FONT[0], FONT[0] | 0x80, FONT[0], FONT[0]])) && rp.some((x) => blank(x.f, 0, 1)), 'start-time page blinks its first two digits');
-  // back in range -> steady
-  s.setIdleMm(0, 1800); run(s, 1500);
-  eq(s.sensorState(0), 'ready', 'back to 1.8 m: ready again');
+  ok(rp.some((x) => hx(x.f) === hx([0, FONT[0] | 0x80, FONT[0], FONT[0]])) && rp.some((x) => blank(x.f, 0, 1)), 'start-time page blinks its first two digits');
+  s.setIdleMm(0, 1500); settle(s);
+  eq(s.sensorState(0), 'ready', 'board back at 1.5 m and still: ready again');
   ok(sample(s, 4000).every((x) => !blank(x.f, 0, 1)), 'blinking stops once ready');
+  s.setIdleMm(1, 8190); settle(s);
+  eq(s.sensorState(1), 'range', 'no board at all (8190) is not ready either');
 }
 
-{ // checkpoint 2 too far -> digits 3-4 blink
-  const s = mk(); bootWithCheckpoints(s);
-  s.setIdleMm(1, 2400); run(s, 1500);
-  eq(s.sensorState(1), 'range', 'idle 2.4 m: checkpoint 2 not ready');
-  const smp = sample(s, 10000);
-  ok(smp.every((x) => !blank(x.f, 0, 1)), 'checkpoint 2 not ready: digits 1-2 never blink');
-  ok(smp.filter((x) => phaseOff(x.now)).every((x) => blank(x.f, 2, 3)), 'checkpoint 2 not ready: digits 3-4 dark in every blink-off phase');
-  const link = smp.find((x) => x.page === 'link' && !phaseOff(x.now));
-  eq(hx(link.f), hx([FONT[1], SEG.O, FONT[2], SEG.R]), 'link page says 1o2r');
-  s.setIdleMm(1, 8190); run(s, 1500);
-  eq(s.sensorState(1), 'range', 'nothing in range (8190) is not ready either');
+{ // the range, with its 5 cm of slack at both ends
+  for (const [mm, state] of [[230, 'range'], [260, 'ready'], [1840, 'ready'], [1870, 'range']]) {
+    const s = mk(); s.setIdleMm(0, mm); bootWithCheckpoints(s);
+    eq(s.sensorState(0), state, 'board at ' + mm + ' mm');
+  }
 }
 
-{ // window edges and hysteresis
+{ // a board that moves a little is fine; one that is moved ends "ready" until it is still again
   const s = mk(); bootWithCheckpoints(s);
   const st = () => s.sensorState(0);
-  const set = (mm) => { s.setIdleMm(0, mm); run(s, 1300); };
-  set(1500); eq(st(), 'ready', 'exactly 1500 mm is ready');
-  set(2000); eq(st(), 'ready', 'exactly 2000 mm is ready');
-  set(1750); set(1460); eq(st(), 'ready', 'hysteresis: ready at 1750, a dip to 1460 mm (40 below) stays ready');
-  set(1449); eq(st(), 'range', 'hysteresis: 1449 mm (51 below) is not ready');
-  set(1480); eq(st(), 'range', 'once not ready, 1480 mm is not enough (needs >= 1500)');
-  set(1500); eq(st(), 'ready', 'once not ready, 1500 mm is ready again');
-  set(2040); eq(st(), 'ready', 'hysteresis at the top: 2040 mm stays ready');
-  set(2051); eq(st(), 'range', 'hysteresis at the top: 2051 mm is not ready');
-  set(2020); eq(st(), 'range', 'once not ready, 2020 mm is not enough (needs <= 2000)');
-  set(2000); eq(st(), 'ready', 'once not ready, 2000 mm is ready again');
-  // a reading that wobbles around the lower edge does not flicker the display
-  set(1750); let flips = 0, prev = st();
-  for (let k = 0; k < 20; k++) { set(k % 2 ? 1490 : 1510); if (st() !== prev) { flips++; prev = st(); } }
-  eq(flips, 0, 'wobbling 1490 / 1510 mm around the edge never flips the state (' + flips + ' flips)');
+  s.setIdleMm(0, 1800); run(s, 4000); eq(st(), 'ready', 'moved by 5 cm: still ready');
+  s.setIdleMm(0, 1000); run(s, 3500); eq(st(), 'range', 'moved by 80 cm: not ready within a few seconds');
+  run(s, 6000); eq(st(), 'ready', 'ready again once it has been still at the new place');
+  let moving = mk(); moving.setCpPower(0, true);
+  let everReady = false;
+  for (let k = 0; k < 16; k++) { moving.setIdleMm(0, k % 2 ? 1000 : 1200); run(moving, 1000); everReady = everReady || moving.sensorState(0) === 'ready'; }
+  ok(!everReady, 'a board that keeps moving is never ready');
 }
 
 { // sensor unplugged
@@ -419,8 +446,8 @@ const phaseOff = (now) => Math.floor(now / IDLE.READY_BLINK_MS) % 2 === 1;
   eq(s.connected(0), true, 'the checkpoint is still connected (link ok), only its sensor is missing');
   s.setSensor(0, true); run(s, 1000);
   eq(s.sensorState(0), 'fault', 'a re-plugged sensor is found at the next retry, not instantly');
-  run(s, 3500);
-  eq(s.sensorState(0), 'ready', 'sensor plugged in again: ready after the retry');
+  run(s, 8000);
+  eq(s.sensorState(0), 'ready', 'sensor plugged in again: ready after the retry and 5 s of standing still');
   ok(sample(s, 4000).every((x) => !blank(x.f, 0, 1)), 'blinking stops after the sensor is back');
 }
 
@@ -444,38 +471,38 @@ const phaseOff = (now) => Math.floor(now / IDLE.READY_BLINK_MS) % 2 === 1;
   ok(ns.filter((x) => phaseOff(x.now)).every((x) => blank(x.f, 0, 1) && blank(x.f, 2, 3)), 'no checkpoint ever heard: the whole display blinks');
 }
 
-{ // a checkpoint that returns is not ready until its heartbeat proves the distance
+{ // the display goes by what the checkpoint says about itself
   const s = mk(); bootWithCheckpoints(s);
   s.setCpPower(0, false); run(s, 5000);
   eq(s.sensorState(0), 'offline', 'checkpoint 1 gone');
-  // an old trigger packet arrives first (no idle distance in it)
-  s._handleEvent({ mac: s.cps[0].mac, label: 'A', type: 1, seq: 99, t: s.now, mv: 12600, pct: 100, dist: 900, flags: 0 });
-  eq(s.sensorState(0), 'range', 'reconnect through a trigger packet: not ready until a heartbeat reports the idle distance');
+  s._handleEvent({ mac: s.cps[0].mac, label: 'A', type: 2, seq: 0, t: s.now, mv: 12600, pct: 100, dist: 1750, flags: 0 });
+  eq(s.sensorState(0), 'range', 'back, but it does not say ready: not ready');
+  s.setCpPower(0, true); run(s, 3000);
+  eq(s.sensorState(0), 'range', 'just switched on: not ready');
+  run(s, 4000);
+  eq(s.sensorState(0), 'ready', 'ready after 5 s');
 }
 
-{ // an indicator, not a lock: a trigger still starts the timer, and a running race does not blink
+{ // a running race does not blink, and a checkpoint that loses its board cannot finish it
   const s = mk(); bootWithCheckpoints(s);
-  s.setIdleMm(0, 1000); run(s, 1500);
-  ok(s.sensorState(0) !== 'ready', 'checkpoint 1 not ready before the start');
-  eq(s.cross(0), true, 'checkpoint 1 can still trigger while not ready');
+  eq(s.cross(0), true, 'start');
   run(s, 500);
-  eq(s.state, C.ST_RUNNING, 'the race starts even though checkpoint 1 was not ready');
-  const smp = sample(s, 3000);
-  ok(smp.every((x) => x.f.every((b) => b !== 0)), 'running stopwatch: no digit blinks away');
-  s.setIdleMm(1, 800); s.setSensor(1, false); run(s, 4000);
-  ok(sample(s, 2000).every((x) => x.f.every((b) => b !== 0)), 'a checkpoint failing during the race does not blank the time');
-  eq(s.cross(1), false, 'checkpoint 2 lost its sensor, it cannot finish the race');
-  s.setSensor(1, true); run(s, 4500);
+  eq(s.state, C.ST_RUNNING, 'the race runs');
+  s.setIdleMm(1, 2400); run(s, 4000);
+  ok(sample(s, 2000).every((x) => x.f.slice(1).every((b) => b !== 0)), 'a checkpoint losing its board during the race does not blank the time');
+  eq(s.cross(1), false, 'and it cannot finish the race');
+  s.setIdleMm(1, 1750); run(s, 9000);
   s.cross(1); run(s, 500);
-  eq(s.state, C.ST_STOPPED, 'checkpoint 2 recovered and stops the timer');
+  eq(s.state, C.ST_STOPPED, 'board back: it stops the timer');
   ok(sample(s, 3000).every((x) => x.f.every((b) => b !== 0)), 'stopped result does not blink');
+  s.setIdleMm(0, 2400); run(s, 4000);
   s.shortPress(); run(s, 400);
   ok(sample(s, 3000).some((x) => blank(x.f, 0, 1)), 'after reset the not-ready half blinks again');
 }
 
 { // banner and test mode are untouched
   const s = mk(); bootWithCheckpoints(s);
-  s.setIdleMm(0, 1000); s.setIdleMm(1, 1000); run(s, 1500);
+  s.setIdleMm(0, 2400); s.setIdleMm(1, 2400); run(s, 4000);
   s.longPress(); run(s, 1700);
   const b = sample(s, 900).filter((x) => x.page === 'banner');
   ok(b.length > 0 && b.every((x) => x.f[2] === SEG.P && x.f[3] === FONT[2]), 'mode banner P2 is not blanked by the indicator');
@@ -485,7 +512,7 @@ const phaseOff = (now) => Math.floor(now / IDLE.READY_BLINK_MS) % 2 === 1;
 
 { // low-battery dot and the not-ready blink coexist
   const s = mk(); s.cps[0].mv = 10800; bootWithCheckpoints(s);
-  s.setIdleMm(0, 1000); run(s, 3000);
+  s.setIdleMm(0, 2400); run(s, 4000);
   eq([s.lowCp[0], s.sensorState(0)], [true, 'range'], 'checkpoint 1 low battery and not ready');
   const smp = sample(s, 6000);
   ok(smp.some((x) => x.f[0] === 0x80), 'the dot of digit 1 is visible while its digits are dark');
@@ -495,9 +522,20 @@ const phaseOff = (now) => Math.floor(now / IDLE.READY_BLINK_MS) % 2 === 1;
 { // the indicator can be switched off
   const s = mk(); bootWithCheckpoints(s);
   IDLE.READY_INDICATOR = false;
-  s.setIdleMm(0, 1000); s.setSensor(1, false); run(s, 4000);
+  s.setIdleMm(0, 2400); s.setSensor(1, false); run(s, 4000);
   ok(sample(s, 6000).every((x) => !blank(x.f, 0, 1) && !blank(x.f, 2, 3)), 'READY_INDICATOR false: nothing blinks');
   IDLE.READY_INDICATOR = true;
+}
+
+{ // the 3D model: a board carried somewhere else by dragging is not a rider
+  const s = mk(); bootWithCheckpoints(s);
+  s.carried(0, 1800);
+  eq(s.sensorState(0), 'ready', 'put back almost where it was: still ready');
+  s.carried(0, 900); run(s, 1100);
+  eq(s.sensorState(0), 'range', 'carried 85 cm closer: not ready');
+  eq(s.cross(0), false, 'and it cannot start the timer');
+  s.setIdleMm(0, 900); run(s, 7000);
+  eq([s.sensorState(0), s.cross(0)], ['ready', true], 'still for 5 s at the new place: ready, and a rider counts');
 }
 
 console.log(fails ? '\n' + fails + ' FAILED' : '\nall passed');

@@ -3,7 +3,7 @@
 //
 // Wiring (as the real display unit):
 //   74HC595 driver board  DATA -> GPIO4, CLK -> GPIO5, LATCH -> GPIO6, GND common with the ESP32
-//   button                GPIO3 to GND (internal pull-up)
+//   button                3V3 to GPIO0, 10 k from GPIO0 to GND
 //   battery (3S, 12.6 V)  battery + --- 100k ---+--- 18k --- GND, 100 nF across the 18k, the middle point to GPIO1
 //                         (1.92 V at 12.6 V; never 100k + 100k with this pack)
 //
@@ -13,7 +13,7 @@
 //   2  digits    0 to 9 on all four digits
 //   3  segments  one segment at a time (A to G, then the dot) on all digits, to check the wiring order
 //   4  places    1, 2, 3, 4 one place at a time from the left, then "1234"
-//   5  battery   the pack voltage ("10.6U") and the percent the way the real display shows it ("b0:04")
+//   5  battery   the pack voltage ("10.6U") and the percent the way the real display shows it ("b0: 4")
 //
 // The driver settings and the segment mapping below are the ones of src/display/main.cpp (measured on the real
 // display): digit 3 is mounted upside down, so its dot sits at the top and makes the colon with digit 2's dot.
@@ -23,7 +23,7 @@
 constexpr uint8_t PIN_DATA = 4;
 constexpr uint8_t PIN_CLK = 5;
 constexpr uint8_t PIN_LATCH = 6;
-constexpr uint8_t PIN_BUTTON = 3;
+constexpr uint8_t PIN_BUTTON = 0;
 constexpr uint8_t PIN_BATTERY = 1;                      // ADC1, as src/display/main.cpp
 constexpr float    BATTERY_DIVIDER_RATIO = 6.5556f;     // (100k + 18k) / 18k; if the voltage differs from a multimeter, change it here
 constexpr uint16_t BATTERY_PRESENT_MV = 5000;           // below this there is no battery (USB only or no divider)
@@ -42,7 +42,6 @@ constexpr uint8_t ROTATED_DIGITS_MASK = 0x04;           // digit 3 (index 2) is 
 const uint8_t FONT[10] = {0x3F, 0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0x07, 0x7F, 0x6F};
 const uint8_t SEG_DP = 0x80;
 const uint8_t SEG_B = 0x7C;       // lowercase b
-const uint8_t SEG_F = 0x71;
 const uint8_t SEG_U = 0x3E;
 const uint8_t SEG_MINUS = 0x40;
 // Hardware bit for each logical segment (a b c d e f g dp):
@@ -127,15 +126,15 @@ void showVolts() {
     show(tenths >= 100 ? FONT[tenths / 100 % 10] : 0, FONT[tenths / 10 % 10] | SEG_DP, FONT[tenths % 10], SEG_U);
 }
 
-// The battery screen of the real display: "b0:85", "FU" for 100 %.
+// The battery screen of the real display: "b0:85", 0 to 99, no zero in front.
 void showPercent() {
     if (!batteryPresent()) {
         show(SEG_B, FONT[0] | SEG_DP, SEG_MINUS | SEG_DP, SEG_MINUS);
         return;
     }
     uint8_t pct = batteryPercentFromMv(batteryMv);
-    if (pct >= 100) show(SEG_B, FONT[0] | SEG_DP, SEG_F | SEG_DP, SEG_U);
-    else show(SEG_B, FONT[0] | SEG_DP, FONT[pct / 10] | SEG_DP, FONT[pct % 10]);
+    if (pct > 99) pct = 99;
+    show(SEG_B, FONT[0] | SEG_DP, (pct / 10 ? FONT[pct / 10] : 0) | SEG_DP, FONT[pct % 10]);
 }
 
 // ---------------------------------------------------------------- button
@@ -145,7 +144,7 @@ uint32_t buttonChangedMs = 0;
 bool     skipRequested = false;
 
 void updateButton(uint32_t now) {
-    bool raw = digitalRead(PIN_BUTTON) == LOW;
+    bool raw = digitalRead(PIN_BUTTON) == HIGH;
     if (raw != buttonRaw) {
         buttonRaw = raw;
         buttonChangedMs = now;
@@ -235,7 +234,7 @@ void setup() {
     pinMode(PIN_DATA, OUTPUT);
     pinMode(PIN_CLK, OUTPUT);
     pinMode(PIN_LATCH, OUTPUT);
-    pinMode(PIN_BUTTON, INPUT_PULLUP);
+    pinMode(PIN_BUTTON, INPUT_PULLDOWN);
     show(0, 0, 0, 0);      // the driver powers up with random segments
     Serial.begin(115200);
 #if ARDUINO_USB_CDC_ON_BOOT

@@ -1,7 +1,7 @@
 /*
- * Registering a checkpoint to its timer.
+ * Registering a checkpoint to its timer, and its settings.
  *
- * The checkpoint program reads the timer's address from a small flash area called "peer"
+ * The checkpoint program reads the timer's address and its settings from a small flash area called "peer"
  * (see include/protocol.h: PeerConfig, PEER_FLASH_OFFSET). This file builds the 4 KB image for that area.
  * No DOM in here, so Node can test it (tools/peer-test.js also compiles protocol.h to prove both sides agree).
  */
@@ -13,7 +13,10 @@
 
   var PEER_FLASH_OFFSET = 0x150000;   // include/protocol.h, partitions_checkpoint.csv
   var PEER_SIZE = 0x1000;
-  var PEER_VERSION = 1;
+  var PEER_VERSION = 2;
+  // Settings as the page shows them: distance to the board in cm, trigger share in percent (protocol.h: the same in mm)
+  var DEFAULTS = { minCm: 30, maxCm: 180, pct: 70 };
+  var LIMITS = { minCm: 10, maxCm: 250, pctMin: 10, pctMax: 95 };
 
   // "7c:df-a1 00:42:18" -> [0x7C,0xDF,0xA1,0x00,0x42,0x18], or null if it is not exactly 12 hex digits
   // or not a real device address (all zero, or the group/broadcast bit set).
@@ -31,23 +34,49 @@
     return bytes.map(function (b) { return (b < 16 ? '0' : '') + b.toString(16).toUpperCase(); }).join(':');
   }
 
-  // Same rule as peerCheck() in include/protocol.h
-  function check(bytes) {
-    var x = PEER_VERSION ^ 0xA5;
-    for (var i = 0; i < 6; i++) x ^= bytes[i];
-    return x & 0xFF;
+  function whole(v) {
+    if (typeof v === 'string') v = /^\s*\d+\s*$/.test(v) ? Number(v) : NaN;
+    return typeof v === 'number' && Number.isInteger(v) ? v : null;
   }
 
-  // The 4096 bytes to write at PEER_FLASH_OFFSET: "DBMX", version, 6 address bytes, check byte, then 0xFF.
-  function buildImage(mac) {
+  // null = fine, else why not: 'number' (not a whole number), 'range' (distance the sensor cannot do),
+  // 'order' (smaller distance not first), 'pct'
+  function checkSettings(s) {
+    var min = whole(s.minCm), max = whole(s.maxCm), pct = whole(s.pct);
+    if (min === null || max === null || pct === null) return 'number';
+    if (min < LIMITS.minCm || max > LIMITS.maxCm) return 'range';
+    if (min >= max) return 'order';
+    if (pct < LIMITS.pctMin || pct > LIMITS.pctMax) return 'pct';
+    return null;
+  }
+
+  function accepted(s) {
+    s = s || DEFAULTS;
+    if (checkSettings(s)) throw new Error('not valid settings');
+    return { minCm: Number(s.minCm), maxCm: Number(s.maxCm), pct: Number(s.pct) };
+  }
+
+  // The same settings typed into a running checkpoint over USB
+  function setCommand(settings) {
+    var s = accepted(settings);
+    return 'set ' + s.minCm + ' ' + s.maxCm + ' ' + s.pct;
+  }
+
+  // The 4096 bytes to write at PEER_FLASH_OFFSET: "DBMX", version, 6 address bytes, percent, board min and
+  // max in mm (low byte first), check byte, then 0xFF.
+  function buildImage(mac, settings) {
     var bytes = typeof mac === 'string' ? parseMac(mac) : mac;
     if (!bytes || bytes.length !== 6) throw new Error('not a valid address');
+    var s = accepted(settings), min = s.minCm * 10, max = s.maxCm * 10;
     var img = new Uint8Array(PEER_SIZE);
     img.fill(0xFF);
     img.set([0x44, 0x42, 0x4D, 0x58], 0);   // "DBMX"
     img[4] = PEER_VERSION;
     img.set(bytes, 5);
-    img[11] = check(bytes);
+    img.set([s.pct, min & 0xFF, min >> 8, max & 0xFF, max >> 8], 11);
+    var x = 0xA5;                           // peerCheck() in include/protocol.h
+    for (var i = 4; i < 16; i++) x ^= img[i];
+    img[16] = x;
     return img;
   }
 
@@ -71,7 +100,8 @@
   }
 
   return {
-    PEER_FLASH_OFFSET: PEER_FLASH_OFFSET, PEER_SIZE: PEER_SIZE,
+    PEER_FLASH_OFFSET: PEER_FLASH_OFFSET, PEER_SIZE: PEER_SIZE, DEFAULTS: DEFAULTS, LIMITS: LIMITS,
+    checkSettings: checkSettings, setCommand: setCommand,
     parseMac: parseMac, formatMac: formatMac, buildImage: buildImage, buildManifest: buildManifest, findAddress: findAddress
   };
 });

@@ -1,6 +1,6 @@
 // Checks docs/assets/serial-helper.js without hardware: a fake Web Serial port plays
 // the part of the boards, using the same messages the firmware prints.
-// Run:  node --test tools/web_tests/
+// Run:  node --test tools/web_tests/*.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
 import { ReadableStream, WritableStream } from "node:stream/web";

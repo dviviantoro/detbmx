@@ -83,12 +83,11 @@
     sg_below: ["below {v} V", "di bawah {v} V"],
 
     // ---------------- timer set ----------------
-    sg_tReadyIntro: ["Before a race the display shows these screens one after another. <b>Ready</b> means nothing blinks, no dot blinks, and both checkpoints show <b>o</b>.",
-                     "Sebelum balapan layar menampilkan layar-layar ini bergantian. <b>Siap</b> artinya tidak ada yang berkedip, tidak ada titik berkedip, dan kedua pos menunjukkan <b>o</b>."],
+    sg_tReadyIntro: ["Before a race the display shows these screens one after another. <b>Ready</b> means nothing blinks and both checkpoints show <b>o</b>.", "Sebelum balapan layar menampilkan layar-layar ini bergantian. <b>Siap</b> artinya tidak ada yang berkedip dan kedua pos menunjukkan <b>o</b>."],
     sg_c_link: ["Checkpoint 1 and 2: both ready (o).", "Pos 1 dan 2: keduanya siap (o)."],
     sg_c_b0: ["Battery of the display unit: 85 %.", "Baterai unit layar: 85 %."],
     sg_c_b1: ["Battery of checkpoint 1: 90 %.", "Baterai pos 1: 90 %."],
-    sg_c_b2: ["Battery of checkpoint 2: full (FU).", "Baterai pos 2: penuh (FU)."],
+    sg_c_b2: ["Battery of checkpoint 2: 99 % (full).", "Baterai pos 2: 99 % (penuh)."],
     sg_c_time: ["Waiting at zero. Ride!", "Menunggu di nol. Gas!"],
 
     sg_scrTitle: ["Screen by screen", "Layar demi layar"],
@@ -96,13 +95,13 @@
     sg_d_ok: ["<b>o</b> checkpoint ready.", "<b>o</b> pos siap."],
     sg_d_off: ["<b>-</b> no signal for 3.5 s: off, flat or out of range.", "<b>-</b> tidak ada sinyal 3,5 dtk: mati, habis, atau di luar jangkauan."],
     sg_d_fault: ["<b>E</b> its distance sensor does not work: check its wires.", "<b>E</b> sensor jaraknya tidak berfungsi: periksa kabelnya."],
-    sg_d_range: ["<b>r</b> what it looks at is not 1.5 to 2 m away: aim it again.", "<b>r</b> benda yang dilihatnya tidak 1,5 sampai 2 m: arahkan ulang."],
-    sg_d_bat: ["<b>b0:85</b> battery: 0 = display unit, 1 and 2 = checkpoints; 85 %. <b>FU</b> = full. The page blinks below 15 % (about 11.1 V).", "<b>b0:85</b> baterai: 0 = unit layar, 1 dan 2 = pos; 85 %. <b>FU</b> = penuh. Layar ini berkedip di bawah 15 % (sekitar 11,1 V)."],
+    sg_d_range: ["<b>r</b> no board in place: hold it still for 5 s, 30 cm to 1.8 m away (or inside the range you set).", "<b>r</b> papan belum pas: tahan supaya diam 5 dtk, sejauh 30 cm sampai 1,8 m (atau di dalam rentang yang kamu atur)."],
+    sg_d_bat: ["<b>b0:85</b> battery: 0 = display unit, 1 and 2 = checkpoints; 85 % (0 to 99). <b>--</b> = no reading (checkpoint off, or no battery). The screen blinks below 15 % (about 11.1 V).", "<b>b0:85</b> baterai: 0 = unit layar, 1 dan 2 = pos; 85 % (0 sampai 99). <b>--</b> = tidak terbaca (pos mati, atau tidak ada baterai). Layar ini berkedip di bawah 15 % (sekitar 11,1 V)."],
     sg_d_zero: ["<b>Ready</b>, stopwatch mode.", "<b>Siap</b>, mode stopwatch."],
     sg_d_count: ["<b>Ready</b>, countdown mode: 5 minutes.", "<b>Siap</b>, mode hitung mundur: 5 menit."],
     sg_d_run: ["<b>Running</b> or <b>finished</b> (it stops): seconds and hundredths.", "<b>Berjalan</b> atau <b>selesai</b> (berhenti): detik dan perseratus."],
     sg_d_long: ["From 100 s on: minutes and seconds.", "Mulai 100 dtk: menit dan detik."],
-    sg_d_up: ["<b>Blinking 00.00</b>: the countdown is over.", "<b>00.00 berkedip</b>: hitung mundur selesai."],
+    sg_d_up: ["<b>Blinking 0.00</b>: the countdown is over.", "<b>0.00 berkedip</b>: hitung mundur selesai."],
     sg_d_mode: ["<b>P1 / P2 / P3</b>: the mode you just chose: stopwatch, countdown, test.", "<b>P1 / P2 / P3</b>: mode yang baru dipilih: stopwatch, hitung mundur, tes."],
     sg_d_test: ["<b>Test mode</b>: all digits count 0 to 9.", "<b>Mode tes</b>: semua angka menghitung 0 sampai 9."],
 
@@ -110,14 +109,8 @@
     sg_h_left: ["Left half: checkpoint 1.", "Separuh kiri: pos 1."],
     sg_h_right: ["Right half: checkpoint 2.", "Separuh kanan: pos 2."],
     sg_h_both: ["Everything blinks: both.", "Semua berkedip: keduanya."],
-    sg_h_note: ["It blinks on every screen before a race until the checkpoint is ready. A trigger still starts the timer, so fix it first.",
-                "Berkedip di semua layar sebelum balapan sampai pos siap. Sensor yang terpicu tetap memulai timer, jadi perbaiki dulu."],
-
-    sg_dotTitle: ["A blinking dot: low battery", "Titik berkedip: baterai hampir habis"],
-    sg_dot1: ["1st dot: checkpoint 1.", "Titik ke-1: pos 1."],
-    sg_dot2: ["2nd dot (it is also the colon): checkpoint 2.", "Titik ke-2 (juga titik dua): pos 2."],
-    sg_dot4: ["Last dot: the display unit.", "Titik terakhir: unit layar."],
-    sg_dot_note: ["Below 15 %. It shows on every screen, also during a race. Charge after the run.", "Di bawah 15 %. Muncul di semua layar, juga saat balapan. Isi setelah lari."],
+    sg_h_note: ["It blinks on every screen before a race until the checkpoint is ready. Until then it cannot start or stop the timer, so fix it first.",
+                "Berkedip di semua layar sebelum balapan sampai pos siap. Sebelum itu pos tidak bisa memulai atau menghentikan waktu, jadi perbaiki dulu."],
 
     sg_tMore: ["The button and the checkpoints", "Tombol dan pos"],
     sg_btn: ["<b>Press</b> the button: reset to ready. <b>Hold 1.5 s</b>: next mode.", "<b>Tekan</b> tombol: kembali siap. <b>Tahan 1,5 dtk</b>: mode berikutnya."],

@@ -4,6 +4,8 @@
 #include <algorithm>
 #include <deque>
 #include <functional>
+#include <random>
+#include <string>
 #include <vector>
 #include "Arduino.h"
 #include "WiFi.h"
@@ -43,9 +45,15 @@ struct Board {
   std::deque<Reading> script;    // readings to give first, before it goes back to `distance`
   uint8_t status = 11;           // of the last reading
   double sawRider = -1;          // world time of the first reading that saw somebody
+  double noiseMm = 0;            // how much its readings jump (standard deviation)
+  int failEvery = 0;             // every n-th reading is marked as failed, as in daylight
+  int readings = 0;
   uint8_t mac[6] = {};
   uint8_t protocols = 0;         // set by esp_wifi_set_protocol
   int rateMode = 0, rate_ = 0;   // set by esp_now_set_peer_rate_config
+  std::string out, in;           // its serial port: what it printed, what was typed to it
+  int txWaitMs = 100;            // the library's defaults for the log port
+  size_t txBuffer = 256;
 };
 static Board boards[BOARDS];
 static BoardId running = DISPLAY;
@@ -54,6 +62,7 @@ static esp_now_recv_cb_t displayReceive = nullptr;
 
 struct Packet { double at; int from; std::vector<uint8_t> data; };
 static std::vector<Packet> air;
+static uint8_t flash[BOARDS][4096];   // the "peer" area of each board
 
 // How late a packet arrives, in ms. The base is the shortest possible travel time, the same for every
 // packet; a test adds more for the packets it wants to be late.
@@ -61,19 +70,51 @@ static const double BASE_DELAY = 4;
 static std::function<double(int from, const CheckpointPacket &)> lateness;
 
 uint32_t millis() { return (uint32_t)((world - boards[running].bootAt) * boards[running].rate); }
+// The display's button connects its pin to 3V3; a resistor holds the pin at GND while it is not pressed.
+static bool buttonHeld = false;
+static uint32_t dividerMv[3] = {1900, 1900, 1900};   // what each board's battery pin reads
+uint32_t analogReadMilliVolts(int) { return dividerMv[running]; }
+int digitalRead(int pin) {
+  if (running == DISPLAY && pin == BUTTON_PIN) return buttonHeld ? HIGH : LOW;
+  return HIGH;
+}
 void delay(uint32_t ms) { world += ms; }
 HostSerial Serial;
 HostWiFi WiFi;
 HostWire Wire;
 HostEsp ESP;
 void HostSerial::printf(const char *format, ...) {
-  if (!getenv("TIMER_TEST_LOG")) return;
   static const char *NAMES[BOARDS] = {"display", "cp1    ", "cp2    "};
+  char text[400];
   va_list args;
   va_start(args, format);
-  ::printf("%8.0f %s| ", world, NAMES[running]);
-  vprintf(format, args);
+  vsnprintf(text, sizeof(text), format, args);
   va_end(args);
+  boards[running].out += text;
+  if (getenv("TIMER_TEST_LOG")) ::printf("%8.0f %s| %s", world, NAMES[running], text);
+}
+void HostSerial::setTxTimeoutMs(int ms) { boards[running].txWaitMs = ms; }
+size_t HostSerial::setTxBufferSize(size_t bytes) { return boards[running].txBuffer = bytes; }
+int HostSerial::available() { return (int)boards[running].in.size(); }
+int HostSerial::read() {
+  if (boards[running].in.empty()) return -1;
+  const char c = boards[running].in.front();
+  boards[running].in.erase(0, 1);
+  return c;
+}
+static const esp_partition_t PEER_AREA = {4096};
+const esp_partition_t *esp_partition_find_first(int, int, const char *) { return &PEER_AREA; }
+esp_err_t esp_partition_read(const esp_partition_t *, size_t offset, void *out, size_t length) {
+  memcpy(out, flash[running] + offset, length);
+  return ESP_OK;
+}
+esp_err_t esp_partition_erase_range(const esp_partition_t *, size_t offset, size_t length) {
+  memset(flash[running] + offset, 0xFF, length);
+  return ESP_OK;
+}
+esp_err_t esp_partition_write(const esp_partition_t *, size_t offset, const void *data, size_t length) {
+  memcpy(flash[running] + offset, data, length);
+  return ESP_OK;
 }
 std::string HostWiFi::macAddress() { return "AA:BB:CC:00:00:00"; }
 esp_err_t esp_wifi_set_protocol(int, uint8_t protocols) { boards[running].protocols = protocols; return ESP_OK; }
@@ -95,6 +136,12 @@ uint16_t VL53L0X::readRangeContinuousMillimeters() {
   Board &b = boards[running];
   Reading r = {b.distance, (uint8_t)(b.distance >= 8000 ? 4 : 11)};
   if (!b.script.empty()) { r = b.script.front(); b.script.pop_front(); }
+  else if (b.noiseMm > 0 && r.mm < 8000) {
+    static std::mt19937 random(1);      // the same numbers every run
+    std::normal_distribution<double> jump(0, b.noiseMm);
+    r.mm = (uint16_t)std::max(30.0, r.mm + jump(random));
+  }
+  if (b.failEvery && ++b.readings % b.failEvery == 0) r = FAILED;
   b.status = r.status;
   if (r.status == 11 && r.mm < 1000 && b.sawRider < 0) b.sawRider = world;
   return r.mm;
@@ -142,8 +189,8 @@ static void boot(BoardId id, double at, double ppm, uint16_t idle = 1750) {
   world = at;
   running = id;
   if (id == DISPLAY) display::setup();
-  else if (id == CP1) first::setup();
-  else second::setup();
+  else if (id == CP1) { first::lastTriggerMs = first::lastStatusMs = 0; first::setup(); }     // a restart
+  else { second::lastTriggerMs = second::lastStatusMs = 0; second::setup(); }               // clears these
   b.nextLoop = world + 1;
 }
 
@@ -155,6 +202,89 @@ static void cross(BoardId id, double at) {
   boards[id].distance = 500;
   runUntil(at + 300);
   boards[id].distance = idle;
+}
+
+// Something stands at `mm` in front of checkpoint `id` for 0.3 s. True if the checkpoint reported a crossing.
+static bool seen(BoardId id, uint16_t mm) {
+  uint16_t &seq = id == CP1 ? first::seq : second::seq;
+  const uint16_t before = seq, idle = boards[id].distance;
+  boards[id].distance = mm;
+  runUntil(world + 300);
+  boards[id].distance = idle;
+  runUntil(world + 900);
+  return seq != before;
+}
+
+// What the display says about checkpoint 1 or 2 (slot 0 or 1).
+static bool isReady(int slot) {
+  return display::sensorState(slot, display::sources[slot].lastSeen) == display::SS_READY;
+}
+
+// Switch a checkpoint on with its board at `mm`, and wait long enough for it to be ready.
+static void bootAndWait(BoardId id, uint16_t mm, double wait = 8000) {
+  boot(id, world + 100, id == CP1 ? +30 : -30, mm);
+  runUntil(world + wait);
+}
+
+// Put the board of a running checkpoint somewhere else.
+static void moveBoard(BoardId id, uint16_t mm, double wait = 10000) {
+  boards[id].distance = mm;
+  runUntil(world + wait);
+}
+
+// Type a line into a board's serial port.
+static void type(BoardId id, const char *line) {
+  boards[id].in += line;
+  boards[id].in += '\n';
+  runUntil(world + 200);
+}
+
+// The address record the website writes at install time, laid out by hand: this pins the format.
+// Version 1 (before there were settings) is the address alone; version 2 adds the settings.
+static void install(BoardId id, int version, uint8_t percent = 0, uint16_t minMm = 0, uint16_t maxMm = 0) {
+  uint8_t r[17] = {'D', 'B', 'M', 'X', (uint8_t)version, 0xAA, 0xBB, 0xCC, 0, 0, 0, percent,
+                   (uint8_t)minMm, (uint8_t)(minMm >> 8), (uint8_t)maxMm, (uint8_t)(maxMm >> 8), 0};
+  const int end = version == 1 ? 11 : 16;    // where the check byte goes
+  uint8_t check = 0xA5;
+  for (int i = 4; i < end; i++) check ^= r[i];
+  r[end] = check;
+  memset(flash[id], 0xFF, sizeof(flash[id]));
+  memcpy(flash[id], r, end + 1);
+}
+
+static bool said(BoardId id, const char *text) { return boards[id].out.find(text) != std::string::npos; }
+
+// Press the display's button for `ms`, then let go.
+static void press(double ms) {
+  buttonHeld = true;
+  runUntil(world + ms);
+  buttonHeld = false;
+  runUntil(world + 100);
+}
+
+// The four digits as they are shown: a blank place is a space, a lit dot follows its digit.
+static std::string digits() {
+  std::string text;
+  for (int i = 0; i < 4; i++) {
+    const uint8_t v = display::frame[i] & 0x7F;
+    char c = v ? '?' : ' ';
+    for (int n = 0; n < 10; n++)
+      if (display::FONT[n] == v) c = (char)('0' + n);
+    if (v == display::SEG_B) c = 'b';
+    if (v == display::SEG_MINUS) c = '-';
+    text += c;
+    if (display::frame[i] & 0x80) text += '.';
+  }
+  return text;
+}
+
+// Watch the ready screens for a whole round: is `text` among them?
+static bool showsSoon(const std::string &text) {
+  for (int i = 0; i < 150; i++) {
+    runUntil(world + 100);
+    if (digits() == text) return true;
+  }
+  return false;
 }
 
 // ======================= checks =======================
@@ -184,12 +314,15 @@ static void report(const char *what, double error, double allowed) {
 }
 
 int main() {
+  memset(flash, 0xFF, sizeof(flash));
   boot(DISPLAY, 0, 0);
   boot(CP1, 500, +30);       // switched on at different moments, crystals that differ
   boot(CP2, 7300, -30);
   runUntil(30000);
   check(display::sensorState(0, display::sources[0].lastSeen) == display::SS_READY &&
         display::sensorState(1, display::sources[1].lastSeen) == display::SS_READY, "both checkpoints are ready");
+  check(boards[DISPLAY].txWaitMs == 0 && boards[DISPLAY].txBuffer >= 1024,
+        "the display never waits for a computer to read its log, and a whole report fits its buffer");
 
   check((boards[DISPLAY].protocols & WIFI_PROTOCOL_LR) && (boards[CP1].protocols & WIFI_PROTOCOL_LR) &&
         (boards[CP2].protocols & WIFI_PROTOCOL_LR), "all three boards listen in long range mode");
@@ -222,11 +355,11 @@ int main() {
   report("a long race, 4 minutes", race(120000, 240000), 15);
 
   boot(CP2, world + 100, -30);       // checkpoint 2 restarts: its clock starts from 0 again
-  runUntil(world + 4000);
+  runUntil(world + 8000);
   report("after checkpoint 2 restarted", race(world + 1000, 5000), 5);
 
-  boot(CP1, world + 100, +30);       // and checkpoint 1, with its first trigger soon after
-  runUntil(world + 2500);
+  boot(CP1, world + 100, +30);       // and checkpoint 1, with its first trigger soon after it is ready
+  runUntil(world + 7000);
   report("right after checkpoint 1 restarted", race(world + 500, 5000), 12);
 
   // ---- readings the sensor itself marks as failed ----
@@ -245,14 +378,203 @@ int main() {
   runUntil(world + 1500);
   check(first::seq == again + 1, "a rider is still seen when some of the readings fail in between");
 
-  boot(CP2, world + 100, -30, 8190);         // nothing behind the beam at all
+  bootAndWait(CP2, 8190);                    // nothing behind the beam at all
+  check(!isReady(1), "without a board a checkpoint is not ready");
+  check(!seen(CP2, 500), "and it reports no crossing");
+
+  // ---- how close something must come: by default closer than 70% of the normal distance ----
+  bootAndWait(CP1, 1750);                            // nothing installed: the defaults
+  check(!seen(CP1, 1312), "something at 75% of the distance is not a crossing");
+  check(seen(CP1, 1140), "something at 65% of the distance is");
+  check(!seen(CP1, 2500), "a reading farther than usual is not a crossing");
+
+  // ---- ready: the board stands still for 5 s between 30 and 180 cm ----
+  bootAndWait(CP1, 1000, 4000);
+  check(!isReady(0) && !seen(CP1, 300), "after 4 s it is not ready yet, and reports no crossing");
   runUntil(world + 4000);
-  const uint16_t open = second::seq;
-  cross(CP2, world + 100);
+  check(isReady(0) && seen(CP1, 300), "after 5 s of standing still it is ready and reports crossings");
+
+  bootAndWait(CP1, 1000, 500);
+  bool everReady = false;
+  for (int i = 0; i < 15; i++) {             // somebody is still shifting the board about
+    moveBoard(CP1, i % 2 ? 1000 : 1200, 900);
+    everReady |= isReady(0);
+  }
+  check(!everReady, "a board that keeps moving never counts as ready");
+  moveBoard(CP1, 1100);
+  check(isReady(0), "and does once it is left alone");
+
+  const struct { uint16_t mm; bool ready; const char *what; } PLACES[] = {
+    {230, false, "23 cm is too near"},        {260, true, "26 cm is inside the 5 cm slack"},
+    {1840, true, "184 cm is inside the slack"}, {1870, false, "187 cm is too far"},
+    {2200, false, "220 cm is too far"},
+  };
+  for (const auto &place : PLACES) {
+    bootAndWait(CP1, place.mm);
+    check(isReady(0) == place.ready, place.what);
+  }
+  moveBoard(CP1, 900);                       // the board that was too far is brought closer
+  check(isReady(0), "a board moved into the range becomes ready, without a restart");
+
+  // ---- the board is moved while ready ----
+  bootAndWait(CP1, 1750);
+  moveBoard(CP1, 1000, 3500);
+  check(!isReady(0), "moving the board ends ready within a few seconds");
+  moveBoard(CP1, 1000, 7000);
+  check(isReady(0), "ready again once it stands still at the new place");
+  check(!seen(CP1, 800) && seen(CP1, 650), "and the trigger works from the new distance");
+  moveBoard(CP1, 8190, 4000);
+  check(!isReady(0) && !seen(CP1, 500), "board taken away: not ready, no crossings");
+
+  // ---- a sensor as jumpy as the real one was on 2026-12-13 in daylight ----
+  boot(CP1, world + 100, +30, 740);
+  boards[CP1].noiseMm = 50;
+  boards[CP1].failEvery = 6;
+  runUntil(world + 9000);
+  check(isReady(0), "noisy readings with failures still become ready");
+  const uint16_t calm = first::seq;
+  int unready = 0;
+  for (int i = 0; i < 120; i++) { runUntil(world + 1000); unready += !isReady(0); }
+  check(unready == 0 && first::seq == calm, "and stay ready for 2 minutes without a false crossing");
+
+  // ---- settings installed with the program: 40%, board between 50 and 90 cm ----
+  install(CP2, 2, 40, 500, 900);
+  bootAndWait(CP2, 750);
+  check(!seen(CP2, 340), "set to 40%: something at 45% is not a crossing");
+  check(seen(CP2, 260), "set to 40%: something at 35% is");
+  check(display::sensorState(1, display::sources[1].lastSeen) == display::SS_READY,
+        "a board 75 cm away is ready when the settings say 50 to 90 cm");
+  check(said(CP2, "registered to timer AA:BB:CC") || said(CP2, "Registered to timer AA:BB:CC"),
+        "the address in the same record is used");
+
+  // ---- a checkpoint installed before there were settings keeps working ----
+  install(CP2, 1);
+  bootAndWait(CP2, 750);
+  check(second::registered && second::target[0] == 0xAA, "an address-only record is still read");
+  check(seen(CP2, 500) && !seen(CP2, 600), "and it works with 70%");
+  check(isReady(1), "and with the board range 30 to 180 cm");
+
+  // ---- changing them over USB ----
+  type(CP2, "set 90 120 50");
+  runUntil(world + 8000);
+  check(!isReady(1), "set 90 120 50: a board at 75 cm is now outside the range");
+  type(CP2, "set 60 90 50");
+  runUntil(world + 8000);
+  check(!seen(CP2, 450) && seen(CP2, 340), "set 60 90 50 applies");
+  check(display::sensorState(1, display::sources[1].lastSeen) == display::SS_READY, "and the display follows");
+  bootAndWait(CP2, 750);
+  check(!seen(CP2, 450) && seen(CP2, 340), "and it survives a restart");
+  check(second::registered && second::target[0] == 0xAA, "with the address still there");
+  type(CP2, "set 200 100 70");
+  type(CP2, "set 50 90 99");
   runUntil(world + 1500);
-  cross(CP2, world + 100);
+  check(!seen(CP2, 450) && seen(CP2, 340), "settings that make no sense are refused");
+  type(CP2, "p");
+  bootAndWait(CP2, 750);
+  check(!second::registered && !seen(CP2, 450) && seen(CP2, 340), "forgetting the address keeps the settings");
+
+  // ---- the display says why it hears nothing from a board with an older program ----
+  boards[DISPLAY].out.clear();
+  std::vector<uint8_t> old(16, 0);
+  old[0] = PACKET_MAGIC;
+  old[1] = PKT_STATUS;
+  air.push_back({world + 1, CP1, old});
   runUntil(world + 1500);
-  check(second::seq == open + 2, "with nothing behind the beam, two riders are two crossings");
+  check(said(DISPLAY, "older program"), "a message of the old size is explained on the serial port");
+
+  // ---- the display's button ----
+  memset(flash, 0xFF, sizeof(flash));
+  bootAndWait(CP1, 1750);
+  bootAndWait(CP2, 1750);
+  running = DISPLAY;
+  display::resetTimer();
+  double t = world + 500;
+  cross(CP1, t);
+  cross(CP2, t + 3000);
+  runUntil(t + 4000);
+  check(display::state == display::ST_STOPPED, "a finished race is on the display");
+  boards[DISPLAY].out.clear();
+  press(200);
+  check(display::state == display::ST_READY && said(DISPLAY, "reset -> ready"), "a tap of the button resets a finished race");
+  check(said(DISPLAY, "button: pressed") && said(DISPLAY, "button: released after "), "and the serial log shows the press");
+  cross(CP1, world + 500);
+  check(display::state == display::ST_RUNNING, "the timer runs again");
+  press(200);
+  check(display::state == display::ST_READY, "a tap resets a running timer");
+  press(1700);
+  check(display::mode == display::MODE_COUNTDOWN, "holding it for 1.5 s changes the mode");
+  runUntil(world + 2000);
+  check(showsSoon(" 5.0.0"), "countdown is ready at 5:00, without a zero in front");
+  press(1700);
+  press(1700);
+  runUntil(world + 2000);
+  check(display::mode == display::MODE_STOPWATCH, "two more long presses are back at the stopwatch");
+
+  // ---- no zero in front of the time ----
+  check(showsSoon(" 0.00"), "ready shows 0.00 with the first place blank");
+  t = world + 500;
+  cross(CP1, t);
+  runUntil(t + 5300);
+  check(digits().substr(0, 3) == " 5.", "after 5 s it shows 5.xx, not 05.xx");
+  runUntil(t + 12300);
+  check(digits().substr(0, 3) == "12.", "from 10 s both places are used");
+  runUntil(t + 100500);
+  check(digits().substr(0, 3) == " 1.", "after 100 s it shows 1:40, not 01:40");
+
+  // ---- a button that reads pressed all the time (two legs of one side of a 4-leg button) ----
+  buttonHeld = true;
+  boards[DISPLAY].out.clear();
+  boot(DISPLAY, world + 100, 0);
+  runUntil(world + 4000);
+  check(display::mode == display::MODE_STOPWATCH, "pressed from the start does not change the mode");
+  check(said(DISPLAY, "button: already pressed at start"), "and the serial log says so");
+  buttonHeld = false;
+  runUntil(world + 200);
+  boards[DISPLAY].out.clear();
+  press(200);
+  check(said(DISPLAY, "reset -> ready"), "once let go, the button works normally");
+
+  // ---- battery screens: b0 = display, b1 / b2 = checkpoints, 0 - 99 % ----
+  // (the pin reads the pack through the divider: 1923 mV = 12.6 V full, 1785 = 11.7 V, 1648 = 10.8 V, 0 = no battery)
+  display::bannerUntil = 0;   // a real restart clears it; the simulated one above does not
+  bootAndWait(CP1, 1750, 100);
+  bootAndWait(CP2, 1750);
+  dividerMv[DISPLAY] = 1923; dividerMv[CP1] = 1785; dividerMv[CP2] = 1648;
+  boards[DISPLAY].out.clear();
+  runUntil(world + 6000);
+  check(showsSoon("b0.9.9"), "the display's full battery shows b0:99, not FU");
+  check(showsSoon("b1.6.3"), "checkpoint 1 shows b1:63");
+  check(showsSoon("b2. .5"), "checkpoint 2 shows b2: 5, no zero in front");
+  check(said(DISPLAY, "display battery 100% (1260"), "the serial log gives the display's own battery");
+
+  dividerMv[DISPLAY] = dividerMv[CP1] = dividerMv[CP2] = 1648;   // all three low
+  runUntil(world + 6000);
+  bool dot = false, blanked = false;
+  for (int i = 0; i < 400; i++) {
+    runUntil(world + 50);
+    if (digits() == " 0.00") continue;   // the ready time has its own decimal point
+    if (display::frame[0] == 0 && display::frame[1] == 0 && display::frame[2] == 0 && display::frame[3] == 0) blanked = true;
+    if ((display::frame[0] | display::frame[3]) & 0x80) dot = true;
+  }
+  check(!dot, "low batteries light no dot on digit 1 or 4");
+  check(blanked, "a low battery still blinks its own screen");
+  cross(CP1, world + 500);
+  runUntil(world + 1500);
+  dot = false;
+  for (int i = 0; i < 40; i++) {
+    runUntil(world + 100);
+    if ((display::frame[0] | display::frame[2] | display::frame[3]) & 0x80) dot = true;
+  }
+  check(display::state == display::ST_RUNNING && !dot, "while timing, the only dot is the decimal point");
+  display::resetTimer();
+
+  dividerMv[DISPLAY] = 0;
+  runUntil(world + 4000);
+  check(showsSoon("b0.-.-"), "no battery on the display shows b0:--");
+
+  boards[CP2].nextLoop = 1e18;   // switched off
+  runUntil(world + 5000);
+  check(showsSoon("b2.-.-"), "a checkpoint that is off shows b2:-- instead of being skipped");
 
   printf("%d passed, %d failed\n", passed, failed);
   return failed ? 1 : 0;

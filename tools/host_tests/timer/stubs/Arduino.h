@@ -12,24 +12,26 @@
 #define LOW 0
 #define OUTPUT 1
 #define INPUT_PULLUP 2
+#define INPUT_PULLDOWN 3
 #define ARDUINO_USB_CDC_ON_BOOT 1
 
 uint32_t millis();                          // the running board's own clock
 void delay(uint32_t ms);
 inline void pinMode(int, int) {}
 inline void digitalWrite(int, int) {}
-inline int digitalRead(int) { return HIGH; }   // the display's button is never pressed
-inline uint32_t analogReadMilliVolts(int) { return 1900; }
+int digitalRead(int pin);                       // the display's button: a test can press it
+uint32_t analogReadMilliVolts(int pin);      // the battery divider: a test can set it, per board
 
 struct HostSerial {
   void begin(unsigned long) {}
-  void setTxTimeoutMs(int) {}
+  void setTxTimeoutMs(int ms);                // how long a write may wait for a computer to read
+  size_t setTxBufferSize(size_t bytes);
   void printf(const char *format, ...) __attribute__((format(printf, 2, 3)));
   void print(const char *text) { printf("%s", text); }
   void println(const char *text) { printf("%s\n", text); }
   void println(const std::string &text) { printf("%s\n", text.c_str()); }
-  int available() { return 0; }
-  int read() { return -1; }
+  int available();                             // what a test "typed" to the running board
+  int read();
 };
 extern HostSerial Serial;
 
