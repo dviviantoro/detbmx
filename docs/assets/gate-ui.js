@@ -48,9 +48,15 @@
     return audio.loading;
   }
   function playClip(gate, clip, volume) {
-    if (!audio.on || !audio.ctx || !audio.buf[clip] || speed !== 1 || volume === 0) return;
-    var src = audio.ctx.createBufferSource();
-    src.buffer = audio.buf[clip];
+    if (!audio.on || !audio.ctx || (clip !== 'beep' && !audio.buf[clip]) || speed !== 1 || volume === 0) return;
+    var src;
+    if (clip === 'beep') {                                    // the firmware makes this tone itself
+      src = audio.ctx.createOscillator();
+      src.frequency.value = 300 + 100 * volume;
+    } else {
+      src = audio.ctx.createBufferSource();
+      src.buffer = audio.buf[clip];
+    }
     var gain = audio.ctx.createGain();
     gain.gain.value = (volume * volume) / (CFG.VOLUME_MAX * CFG.VOLUME_MAX);      // the same squared curve as the firmware
     var node = gain;
@@ -58,6 +64,7 @@
     src.connect(gain);
     node.connect(audio.ctx.destination);
     src.start();
+    if (clip === 'beep') src.stop(audio.ctx.currentTime + 0.15);
   }
   var soundBtn = $('gsim-sound');
   function refreshSoundBtn() {

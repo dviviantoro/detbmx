@@ -83,7 +83,7 @@ line Q 900 bmx,00000001,R,1,1,
 line Q 950 bmx,00000001,C,1,1,
 state Q 950
 
-# --- two controllers: a short hold runs this gate on release, three seconds makes the master
+# --- two controllers: a short hold starts nothing, three seconds makes the master
 new A 1a2b3c4d 1 0
 update A 0
 line A 100 bmx,5e6f7a8b,R,0,0,
@@ -304,3 +304,41 @@ view ctrl B 4294967295 126 4
 view frame B 50
 view checking B 4999
 view checking B 5000
+
+# --- the controller's state in the link check
+lightstatus 117 4 4
+lightstatus 117 4 7
+lightstatus 0 0 1
+lightparse bmx_light,0,117,4,5,
+lightparse bmx_light,0,117,4,7,
+lightparse bmx_light,0,117,4,8,
+lightparse bmx_light,0,117,4,1
+lightparse bmx_light,0,117,4,1,2,
+
+# --- the mark on the top ring: what the controller is doing
+view new C
+view begin C 1000 10200 12600
+view own C 4 12000
+view frame C 6010
+view frame C 6300
+view ctrl C 6400 117 4 1
+view frame C 6410
+view ctrl C 6500 117 4 2
+view frame C 6510
+view ctrl C 6600 117 4 3
+view frame C 6610
+view ctrl C 6700 117 4 4
+view frame C 6710
+view ctrl C 6800 117 4 5
+view frame C 6810
+view ctrl C 6900 117 4 6
+view frame C 7000
+view frame C 7250
+view ctrl C 7300 117 4 7
+view frame C 7310
+view ctrl C 7400 117 4
+view frame C 7410
+view ctrl C 7500 117 4 4
+view frame C 10999
+view frame C 11000
+view frame C 11250

@@ -9,12 +9,16 @@ namespace {
 constexpr uint32_t SAMPLE_RATE   = 16000;
 constexpr size_t   CHUNK_SAMPLES = 256;       // mono samples read from flash per pass
 constexpr size_t   FLUSH_FRAMES  = 6 * 240;   // size of the I2S DMA ring (ESP_I2S default)
+constexpr size_t   BEEP_SAMPLES  = SAMPLE_RATE * 150 / 1000;
+constexpr size_t   FADE_SAMPLES  = SAMPLE_RATE / 200;   // 5 ms in and out, so the beep does not click
 
 I2SClass     i2s;
 TaskHandle_t audioTaskHandle = nullptr;
 portMUX_TYPE lock = portMUX_INITIALIZER_UNLOCKED;
 
 Clip          pending = Clip::None;   // requested, not started yet
+Clip          playing = Clip::None;   // what the task is playing
+uint32_t      beepHz  = 0;
 bool          active  = false;        // task is playing a clip
 volatile int  gainQ8  = 0;            // volume as a Q8 multiplier
 
@@ -52,9 +56,31 @@ void flushSilence() {
     }
 }
 
+void playBeep() {
+    int16_t stereo[CHUNK_SAMPLES * 2];
+    int32_t g = gainQ8;
+    float step = 2.0f * (float)M_PI * beepHz / SAMPLE_RATE;
+    for (size_t at = 0; at < BEEP_SAMPLES && !preempted(); at += CHUNK_SAMPLES) {
+        size_t n = BEEP_SAMPLES - at < CHUNK_SAMPLES ? BEEP_SAMPLES - at : CHUNK_SAMPLES;
+        for (size_t i = 0; i < n; i++) {
+            size_t pos = at + i;
+            size_t edge = pos < BEEP_SAMPLES - pos ? pos : BEEP_SAMPLES - pos;
+            float fade = edge < FADE_SAMPLES ? (float)edge / FADE_SAMPLES : 1.0f;
+            int16_t s = (int16_t)((int32_t)(20000.0f * fade * sinf(step * pos)) * g >> 8);
+            stereo[2 * i] = stereo[2 * i + 1] = s;
+        }
+        i2s.write((const uint8_t *)stereo, n * 4);
+    }
+    flushSilence();
+}
+
 void playClip(Clip clip) {
     if (clip == Clip::Stop) {
         flushSilence();
+        return;
+    }
+    if (clip == Clip::Beep) {
+        playBeep();
         return;
     }
     const char *path = clipPath(clip);
@@ -103,6 +129,7 @@ void audioTask(void *) {
             portENTER_CRITICAL(&lock);
             Clip clip = pending;
             pending = Clip::None;
+            playing = clip;
             active = clip != Clip::None;
             portEXIT_CRITICAL(&lock);
 
@@ -150,6 +177,18 @@ void audioPlay(Clip clip) {
     pending = clip;
     portEXIT_CRITICAL(&lock);
     xTaskNotifyGive(audioTaskHandle);
+}
+
+void audioBeep(uint8_t level) {
+    if (audioTaskHandle == nullptr) return;
+    portENTER_CRITICAL(&lock);
+    bool voice = (active && playing != Clip::Beep) || (pending != Clip::None && pending != Clip::Beep);
+    if (!voice) {
+        beepHz = 300 + 100 * level;        // 400 Hz at volume 1 up to 1300 Hz at volume 10, as in the bench test
+        pending = Clip::Beep;
+    }
+    portEXIT_CRITICAL(&lock);
+    if (!voice) xTaskNotifyGive(audioTaskHandle);
 }
 
 uint32_t audioClipMs(Clip clip) {

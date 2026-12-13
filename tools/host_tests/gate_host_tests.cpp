@@ -54,12 +54,21 @@ static void lightMessages() {
     assert(!strcmp(m, "bmx_light,0,999,0,"));                                      // out-of-range numbers are held in range
     n = formatLightCheck(m, sizeof m);
     assert(!strcmp(m, "bmx_light,2,") && parseLight(u, n, out) && out.kind == LightKind::Check);
+    // the link check can say what the controller is doing
+    n = formatLightStatus(m, sizeof m, 117, 4, GateState::Slave);
+    assert(!strcmp(m, "bmx_light,0,117,4,5,"));
+    assert(parseLight(u, n + 1, out) && out.state == GateState::Slave && out.deciVolts == 117 && out.level == 4);
+    n = formatLightStatus(m, sizeof m, 117, 4, GateState::Running);
+    assert(parseLight(u, n, out) && out.state == GateState::Running);
+    n = formatLightStatus(m, sizeof m, 117, 4);                                   // without it, as before
+    assert(parseLight(u, n, out) && out.state == GateState::Unknown);
     assert(isLightGo(reinterpret_cast<const uint8_t *>("bmx_light,1,"), 12));
     assert(!isLightGo(reinterpret_cast<const uint8_t *>("bmx_light,0,117,4,"), 18));
 
     for (const char *b : {"", "bmx_light", "bmx_light,", "bmx_light,3,", "bmx_light,x,", "bmx_light,0,117,", "bmx_light,0,117,5,",
                           "bmx_light,0,1000,4,", "bmx_light,0,117,4,x", "bmx_light,0,-1,4,", "bmx_light,0,,4,", "bmx_light,01,",
-                          "bmx_cp,12345678,0,", "xbmx_light,1,"})
+                          "bmx_cp,12345678,0,", "xbmx_light,1,",
+                          "bmx_light,0,117,4,8,", "bmx_light,0,117,4,1", "bmx_light,0,117,4,1,2,"})
         assert(!parseLight(reinterpret_cast<const uint8_t *>(b), strlen(b), out));
 }
 
@@ -75,46 +84,71 @@ static void lightView() {
     const uint32_t T0 = 1000;
     LightView v; v.begin(T0, 10200, 12600);
     v.setOwn(BatteryLevel::Good, 12000);
-    // at power-up the controller is not known yet: three purple LEDs on its ring, the own gauge is there
+    // at power-up the controller is not known yet: ring 2 blinks purple, the own gauge is there
     View f = v.frame(T0 + 10);
     assert(v.checking(T0 + 10));
-    assert(f.ring[0].leds == 0 && f.ring[1].leds == 0);
+    assert(f.ring[STATUS_RING].leds == 0);
+    assert(f.ring[READY_RING].tint == Tint::Purple && f.ring[READY_RING].leds == STATUS_LEDS);
     assert(f.ring[CONTROLLER_RING].tint == Tint::Purple && f.ring[CONTROLLER_RING].leds == UNKNOWN_LEDS);
     assert(f.ring[OWN_RING].tint == Tint::Green && f.ring[OWN_RING].leds == 9);
-    // the controller answers with 11.0 V, medium
-    v.setController(T0 + 600, 110, 3);
+    // the controller answers with 11.0 V, medium: in the check the whole gauge
+    v.setController(T0 + 600, 110, 3, GateState::Alone);
     f = v.frame(T0 + 700);
     assert(f.ring[CONTROLLER_RING].tint == Tint::Yellow && f.ring[CONTROLLER_RING].leds == 5);
-    // the check ends after CHECK_MS: with two healthy batteries nothing is shown
+    // the check ends after CHECK_MS: the battery rings stay gauges, the two marks above them stay a few LEDs
     assert(v.checking(T0 + CHECK_MS - 1) && !v.checking(T0 + CHECK_MS));
-    v.setController(T0 + CHECK_MS, 110, 3);
+    v.setController(T0 + CHECK_MS, 110, 3, GateState::Alone);
     f = v.frame(T0 + CHECK_MS + 100);
-    for (auto &r : f.ring) assert(r.leds == 0 && r.tint == Tint::Off);
-    // a low battery flashes briefly every two seconds; a nearly empty one blinks
+    assert(f.ring[STATUS_RING].leds == STATUS_LEDS && f.ring[READY_RING].leds == STATUS_LEDS);
+    assert(f.ring[OWN_RING].leds == 9 && f.ring[CONTROLLER_RING].leds == 5);       // 12.0 V and 11.0 V
+    assert(f.ring[STATUS_RING].tint == Tint::Yellow && f.ring[READY_RING].tint == Tint::Cyan);
+    assert(f.ring[OWN_RING].tint == Tint::Green && f.ring[CONTROLLER_RING].tint == Tint::Yellow);
+    // low is steady red, nearly empty blinks
+    uint32_t base = T0 + CHECK_MS + 2000;
     v.setOwn(BatteryLevel::Low, 10500);
-    uint32_t base = (T0 + CHECK_MS + 2000) / LOW_FLASH_PERIOD_MS * LOW_FLASH_PERIOD_MS;      // start of a period
-    v.setController(base, 110, 3);
-    assert(v.frame(base + 10).ring[OWN_RING].tint == Tint::Red && v.frame(base + 10).ring[OWN_RING].leds == 2);
-    assert(v.frame(base + LOW_FLASH_ON_MS).ring[OWN_RING].leds == 0);
-    assert(v.frame(base + 1000).ring[OWN_RING].leds == 0);
+    v.setController(base, 110, 3, GateState::Alone);
+    for (uint32_t t = base; t < base + 1000; t += 50)
+        assert(v.frame(t).ring[OWN_RING].tint == Tint::Red && v.frame(t).ring[OWN_RING].leds == 2);      // 10.5 V
     v.setOwn(BatteryLevel::Critical, 9800);
     int on = 0, off = 0;
     for (uint32_t t = base; t < base + 1000; t += 50) (v.frame(t).ring[OWN_RING].leds ? on : off)++;
     assert(on > 0 && off > 0 && on == off);
-    assert(v.frame(base).ring[OWN_RING].tint == Tint::Red && v.frame(base).ring[OWN_RING].leds == 1);
-    // the controller goes quiet: its ring is not trusted any more, and shows nothing outside a check
+    // the controller goes quiet: its battery is not trusted any more
     v.setOwn(BatteryLevel::Good, 12000);
-    v.setController(base, 90, 1);
-    assert(v.frame(base + 100).ring[CONTROLLER_RING].leds > 0 || ((base + 100) / CRITICAL_BLINK_MS) % 2 == 1);
     assert(v.frame(base + CONTROLLER_STALE_MS + 10).ring[CONTROLLER_RING].leds == 0);
-    // a check on request
+    // a check on request also shows ring 4 while the controller is quiet
     v.requestCheck(base + 10000);
     f = v.frame(base + 10010);
-    assert(f.ring[CONTROLLER_RING].tint == Tint::Purple && f.ring[OWN_RING].tint == Tint::Green);
-    // no reading from this light itself: purple in a check, nothing otherwise
+    assert(f.ring[CONTROLLER_RING].tint == Tint::Purple && f.ring[OWN_RING].tint == Tint::Green && f.ring[OWN_RING].leds == 9);
+    // no reading from this light itself: purple, in a check and outside
     v.setOwn(BatteryLevel::Unknown, 0);
     assert(v.frame(base + 10020).ring[OWN_RING].tint == Tint::Purple && v.frame(base + 10020).ring[OWN_RING].leds == UNKNOWN_LEDS);
-    assert(v.frame(base + 10000 + CHECK_MS + 10).ring[OWN_RING].leds == 0);
+    assert(v.frame(base + 10000 + CHECK_MS + 10).ring[OWN_RING].leds == UNKNOWN_LEDS);
+    // ring 1 is the role, ring 2 whether a start is possible
+    LightView s; s.begin(T0, 10200, 12600);
+    struct Case { GateState state; Tint role, ready; };
+    for (const Case &c : {Case{GateState::Waiting, Tint::Off, Tint::Purple}, Case{GateState::Alone, Tint::Yellow, Tint::Cyan},
+                          Case{GateState::NoMaster, Tint::Green, Tint::Off}, Case{GateState::Master, Tint::White, Tint::Cyan},
+                          Case{GateState::Slave, Tint::Blue, Tint::Cyan}}) {
+        s.setController(20000, 117, 4, c.state);
+        for (uint32_t t = 20000; t < 21000; t += STATUS_BLINK_MS)                 // steady, not blinking
+            assert(s.frame(t).ring[STATUS_RING].tint == c.role && s.frame(t).ring[READY_RING].tint == c.ready);
+    }
+    s.setController(20000, 117, 4, GateState::AudioFault);
+    assert(s.frame(20000).ring[STATUS_RING].leds == 0);
+    assert(s.frame(20000).ring[READY_RING].tint == Tint::Red && s.frame(20000 + STATUS_BLINK_MS).ring[READY_RING].leds == 0);
+    s.setController(20000, 117, 4, GateState::Unknown);                           // a controller that does not say
+    assert(s.frame(20000).ring[STATUS_RING].leds == 0 && s.frame(20000).ring[READY_RING].leds == 0);
+    s.setController(20000, 117, 4, GateState::Running);                           // a start: every ring dark
+    for (auto &r : s.frame(20000).ring) assert(r.leds == 0);
+    s.setController(20000, 117, 4, GateState::Master);                            // then silence: purple blinking
+    assert(s.frame(20000 + CONTROLLER_STALE_MS - 1).ring[STATUS_RING].tint == Tint::White);
+    int purple = 0, dark = 0;
+    for (uint32_t t = 30000; t < 31000; t += 50) {
+        RingView r = s.frame(t).ring[READY_RING];
+        if (r.tint == Tint::Purple) purple++; else if (r.leds == 0) dark++;
+    }
+    assert(purple == 10 && dark == 10);
     // the clock wrapping round does not matter
     LightView w; w.begin(0xFFFFFFF0u, 10200, 12600); w.setOwn(BatteryLevel::Good, 12600);
     assert(w.checking(0xFFFFFFF5u) && w.checking(100) && !w.checking(0xFFFFFFF0u + CHECK_MS));
@@ -376,14 +410,14 @@ static void runAlone() {
 
 static void runChoosing() {
     using namespace gate;
-    {   // another controller connected and no master yet: a shorter hold runs this gate only, when the pedal is let go
+    {   // another controller connected and no master yet: a shorter hold starts nothing
         World w(2); Board &a = w.b[0], &b = w.b[1];
         w.run(3000);
         assert(a.ctl.connected(w.now) && a.ctl.role() == BusRole::None);
         b.pedal = true; w.run(1500);
         assert(b.sounds.empty());
         b.pedal = false; w.run(16000);
-        assert(b.heard(Sound::Ready) == 1 && b.releases.size() == 1 && b.lights.size() == 1);
+        assert(b.sounds.empty() && b.releases.empty() && b.lights.empty());
         assert(a.sounds.empty() && a.releases.empty() && a.lights.empty());
     }
     {   // three seconds: that one is master and says so, the others are slaves and say so a second later

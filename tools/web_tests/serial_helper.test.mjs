@@ -51,6 +51,8 @@ test("macFromBootLine reads the light's boot line and ignores other lines", () =
   assert.equal(macFromBootLine("[ESP-NOW] init failed, restarting"), null);
   assert.equal(macFromBootLine("ets Jan  8 2013,rst cause:2, boot mode:(3,6)"), null);
   assert.equal(macFromBootLine(`MAC ${LIGHT}`), null); // not from a [BOOT] line
+  // the controller's own boot line, as the firmware prints it: its address is not the light's
+  assert.equal(macFromBootLine("[BOOT] gate controller 99ed5165, MAC 9C:96:D5:B1:B7:F8, volume 7/10"), null);
 });
 
 test("readLightMac finds the address after start-up noise", async () => {

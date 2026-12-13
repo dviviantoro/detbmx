@@ -18,7 +18,7 @@
 //   fmt role <id> <role> <claim> | fmt run <id> <run> <step>
 //   parse <text>                            parseRole or parseRun
 //   lightgo <text>                          isLightGo (whole text, no terminating NUL)
-//   lightstatus <deciVolts> <level>         formatLightStatus
+//   lightstatus <deciVolts> <level> [state] formatLightStatus
 //   lightcheck                              formatLightCheck
 //   lightparse <text>                       parseLight
 //   gauge <mV> <emptyMV> <fullMV>           gaugeLeds
@@ -117,8 +117,8 @@ int main() {
             std::string text = line.size() > 8 ? line.substr(8) : "";
             std::printf("lightgo %d\n", gate::isLightGo((const uint8_t *)text.data(), text.size()));
         } else if (op == "lightstatus") {
-            unsigned dv, level; in >> dv >> level;
-            char out[gate::MAX_MESSAGE]; gate::formatLightStatus(out, sizeof out, dv, level);
+            unsigned dv, level, state = 0; in >> dv >> level >> state;
+            char out[gate::MAX_MESSAGE]; gate::formatLightStatus(out, sizeof out, dv, level, (gate::GateState)state);
             std::printf("lightstatus %s\n", out);
         } else if (op == "lightcheck") {
             char out[gate::MAX_MESSAGE]; gate::formatLightCheck(out, sizeof out);
@@ -128,7 +128,9 @@ int main() {
             gate::LightMessage m;
             if (!gate::parseLight((const uint8_t *)text.data(), text.size(), m)) { std::puts("lightparse invalid"); continue; }
             const char *kind = m.kind == gate::LightKind::Go ? "Go" : m.kind == gate::LightKind::Check ? "Check" : "Ping";
-            std::printf("lightparse %s dv=%u level=%u\n", kind, (unsigned)m.deciVolts, (unsigned)m.level);
+            std::printf("lightparse %s dv=%u level=%u", kind, (unsigned)m.deciVolts, (unsigned)m.level);
+            if (m.state != gate::GateState::Unknown) std::printf(" state=%u", (unsigned)m.state);
+            std::printf("\n");
         } else if (op == "gauge") {
             int mv, e, f; in >> mv >> e >> f;
             std::printf("gauge %u\n", (unsigned)gate::gaugeLeds(mv, e, f));
@@ -138,12 +140,15 @@ int main() {
             if (sub == "new") { v = gate::LightView(); }
             else if (sub == "begin") { unsigned long now; int e, f; in >> now >> e >> f; v.begin((uint32_t)now, e, f); }
             else if (sub == "own") { unsigned level; int mv; in >> level >> mv; v.setOwn((BatteryLevel)level, mv); }
-            else if (sub == "ctrl") { unsigned long now; unsigned dv, level; in >> now >> dv >> level; v.setController((uint32_t)now, dv, level); }
+            else if (sub == "ctrl") {
+                unsigned long now; unsigned dv, level, state = 0; in >> now >> dv >> level >> state;
+                v.setController((uint32_t)now, dv, level, (gate::GateState)state);
+            }
             else if (sub == "check") { unsigned long now; in >> now; v.requestCheck((uint32_t)now); }
             else if (sub == "checking") { unsigned long now; in >> now; std::printf("checking %s %lu %d\n", name.c_str(), now, v.checking((uint32_t)now)); }
             else if (sub == "frame") {
                 unsigned long now; in >> now;
-                static const char *tint[] = {"off", "green", "yellow", "red", "purple"};
+                static const char *tint[] = {"off", "green", "yellow", "red", "purple", "white", "blue", "cyan"};
                 gate::View f = v.frame((uint32_t)now);
                 std::printf("frame %s %lu", name.c_str(), now);
                 for (const auto &r : f.ring) std::printf(" %s:%u", tint[(int)r.tint], (unsigned)r.leds);

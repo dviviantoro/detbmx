@@ -15,7 +15,7 @@ for (const name of fs.readdirSync(src)) {
   if (!code.includes('esp_now_init(')) continue;
   found++;
   const started = code.indexOf('WiFi.mode(WIFI_STA)');
-  const capped = code.indexOf('esp_wifi_set_max_tx_power(RADIO_TX_POWER)');
+  const capped = code.search(/esp_wifi_set_max_tx_power\(RADIO_TX_POWER\w*\)/);
   const ok = started >= 0 && capped > started;      // the cap only works once Wi-Fi has started
   console.log((ok ? 'ok    ' : 'FAIL  ') + 'src/' + name + '/main.cpp lowers the transmit power after starting Wi-Fi');
   if (!ok) failed++;

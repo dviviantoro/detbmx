@@ -22,7 +22,8 @@
     FOOT_HOLD_MS: 500,         // the pedal must stay down this long to start a run
     MASTER_HOLD_MS: 3000,      // held this long with another controller connected: be the master
     SLAVE_AFTER_MS: 1000,      // a slave says so this long after the master has finished
-    GATE_DROP_AT_MS: 860,      // the magnet releases here in the "go" clip: its long tone
+    GATE_DROP_AT_MS: 860,      // where the long tone starts in the "go" clip
+    GATE_LEAD_MS: 50,          // the magnet releases, and the light starts, this long before the long tone
     FOLLOW_TIMEOUT_MS: 15000,  // a slave gives up a run when no "go" comes
     BUTTON_DEBOUNCE_MS: 30,
     PEER_GRACE_MS: 5000,       // after power-up "no other controller" is purple, not yellow
@@ -31,8 +32,9 @@
     BUS_QUIET_MS: 3, BUS_MAX_DEFER_MS: 50, RUN_REPEATS: 2, RUN_REPEAT_MS: 10,
     LIGHT_PING_MS: 1000,       // how often the light link is checked
     LIGHT_TIMEOUT_MS: 3500,    // the light is shown as missing after this long unanswered
+    VOLUME_MIN: 1,
     VOLUME_MAX: 10,
-    VOLUME_DEFAULT: 7,
+    VOLUME_DEFAULT: 1,
     BAT_GOOD_V: 11.4, BAT_MEDIUM_V: 10.8, BAT_LOW_V: 10.2, BAT_HYSTERESIS_V: 0.15, BAT_PRESENT_V: 5.0,
     // gate_protocol.h
     RANDOM_DELAY_MIN_MS: 2000, RANDOM_DELAY_MAX_MS: 6000,
@@ -46,32 +48,40 @@
     LIGHT_STEP_MS: 100, LIGHT_HOLD_MS: 5000, LIGHT_BOOT_MS: 400, RING_TEST_STEP_MS: 300,
     // battery view on the rings (lib/gate_protocol/light_view.h, src/light_indicator/config.h)
     RING_LEDS: 12, CONTROLLER_RING: 3, OWN_RING: 2,
-    CHECK_MS: 5000, CONTROLLER_STALE_MS: 3500, LOW_FLASH_PERIOD_MS: 2000, LOW_FLASH_ON_MS: 250, CRITICAL_BLINK_MS: 250, UNKNOWN_LEDS: 3,
+    STATUS_RING: 0, READY_RING: 1, STATUS_LEDS: 3, STATUS_BLINK_MS: 250,   // role on the top ring, ready below it
+    CHECK_MS: 5000, CONTROLLER_STALE_MS: 3500, CRITICAL_BLINK_MS: 250, UNKNOWN_LEDS: 3,
     BAT_EMPTY_MV: 10200, BAT_FULL_MV: 12600, LIGHT_BAT_SAMPLE_MS: 250,
     CHECK_HOLD_MS: 1000        // both volume buttons held this long on a controller: the light shows the batteries
   };
 
   // ---- messages (lib/gate_protocol/gate_protocol.h) ----
+  // what a controller is doing, as the numbers it sends its light (GateState)
+  var STATE_WIRE = { unknown: 0, waiting: 1, alone: 2, noMaster: 3, master: 4, slave: 5, audioFault: 6, running: 7 };
+  // as the light names them on its serial line
+  var STATE_NAMES = ['not said', 'just switched on', 'no other controller', 'no master yet', 'master', 'slave', 'sound fault', 'start under way'];
   function hex8(n) { var s = (n >>> 0).toString(16); return '00000000'.slice(s.length) + s; }
   var Proto = {
     LIGHT_GO: 'bmx_light,1,',
     LIGHT_PING: 'bmx_light,0,',
     LIGHT_CHECK: 'bmx_light,2,',
-    formatLightStatus: function (deciVolts, level) { return 'bmx_light,0,' + Math.min(999, deciVolts) + ',' + (level > 4 ? 0 : level) + ','; },
-    // a packet from the controller, as the light reads it: {kind:'Go'|'Ping'|'Check', deciVolts, level} or null
+    formatLightStatus: function (deciVolts, level, state) {
+      return 'bmx_light,0,' + Math.min(999, deciVolts) + ',' + (level > 4 ? 0 : level) + ',' + (state ? state + ',' : '');
+    },
+    // a packet from the controller, as the light reads it: {kind:'Go'|'Ping'|'Check', deciVolts, level, state} or null
     parseLight: function (text) {
       text = String(text);
       var nul = text.indexOf('\0');
       if (nul >= 0) text = text.slice(0, nul);
       if (text.length < 12 || text.slice(0, 10) !== 'bmx_light,' || text.charAt(11) !== ',') return null;
       var rest = text.slice(12), k = text.charAt(10);
-      if (k === '1') return { kind: 'Go', deciVolts: 0, level: 0 };
-      if (k === '2') return { kind: 'Check', deciVolts: 0, level: 0 };
+      if (k === '1') return { kind: 'Go', deciVolts: 0, level: 0, state: 0 };
+      if (k === '2') return { kind: 'Check', deciVolts: 0, level: 0, state: 0 };
       if (k !== '0') return null;
-      if (rest === '') return { kind: 'Ping', deciVolts: 0, level: 0 };
-      var m = /^(\d+),(\d+),$/.exec(rest);
-      if (!m || Number(m[1]) > 999 || Number(m[2]) > 4) return null;
-      return { kind: 'Ping', deciVolts: Number(m[1]), level: Number(m[2]) };
+      if (rest === '') return { kind: 'Ping', deciVolts: 0, level: 0, state: 0 };
+      var m = /^(\d+),(\d+),(?:(\d+),)?$/.exec(rest);
+      var state = m ? Number(m[3] || 0) : 0;
+      if (!m || Number(m[1]) > 999 || Number(m[2]) > 4 || state > STATE_WIRE.running) return null;
+      return { kind: 'Ping', deciVolts: Number(m[1]), level: Number(m[2]), state: state };
     },
     isLightGo: function (text) { return String(text).slice(0, Proto.LIGHT_GO.length) === Proto.LIGHT_GO; },
     formatRole: function (id, role, claim) { return 'bmx,' + hex8(id) + ',R,' + role + ',' + (claim >>> 0) + ','; },
@@ -176,7 +186,7 @@
     this.roleSendAt = now >>> 0;
     this.lastRx = (now - CFG.BUS_QUIET_MS) >>> 0;
   };
-  // another controller and no master yet: a long hold chooses, a shorter one starts on release
+  // another controller and no master yet: a long hold chooses the master, a shorter one does nothing
   RunController.prototype.choosing = function (now) { return this.roles.role === ROLE_NONE && this.roles.connected(now); };
   RunController.prototype.pedal = function (down, now) {
     down = !!down;
@@ -195,8 +205,8 @@
     var choosing = this.choosing(now);
     if (was && !down && !this.used) {
       this.used = true;
-      if (choosing && ((now - this.downAt) >>> 0) >= CFG.FOOT_HOLD_MS) this._start(now);
-      else this.io.log('[PEDAL] let go too early');
+      // before there is a master no gate starts: one rider's gate must never drop by itself
+      this.io.log(choosing ? '[PEDAL] ignored: choose a master first, hold 3 s' : '[PEDAL] let go too early');
     }
     if (down && !this.used && ((now - this.downAt) >>> 0) >= (choosing ? CFG.MASTER_HOLD_MS : CFG.FOOT_HOLD_MS)) {
       this.used = true;
@@ -293,7 +303,7 @@
         this._go(now);
         break;
       case PH_GO:
-        if (gone < CFG.GATE_DROP_AT_MS) break;
+        if (gone < CFG.GATE_DROP_AT_MS - CFG.GATE_LEAD_MS) break;
         this.io.magnet(false);
         this.io.lightGo();
         this.phase = PH_DROPPED; this.since = now >>> 0;
@@ -369,6 +379,7 @@
   function linkColor(link) { return link === LINK_CONNECTED ? 'green' : link === LINK_LOST ? 'red' : 'purple'; }
   // gate states
   var GS_AUDIO_FAULT = 'audioFault', GS_MASTER = 'master', GS_SLAVE = 'slave', GS_NO_MASTER = 'noMaster', GS_ALONE = 'alone', GS_WAITING = 'waiting';
+  var GS_RUNNING = 'running';
   function gateColor(state, on) {
     switch (state) {
       case GS_AUDIO_FAULT: return on ? 'red' : 'off';
@@ -380,7 +391,7 @@
     }
   }
 
-  // ---- what the rings show besides the start sequence: the batteries (lib/gate_protocol/light_view.h) ----
+  // ---- what the rings show besides the start sequence: the batteries and the controller's state (lib/gate_protocol/light_view.h) ----
   // whole numbers only, so this agrees with the C++ to the LED
   function gaugeLeds(mv, emptyMv, fullMv) {
     if (fullMv <= emptyMv) return 1;
@@ -399,37 +410,64 @@
     this.emptyMv = 10200; this.fullMv = 12600;
     this.checkUntil = 0; this.checking_ = false;
     this.ownLevel = BAT_UNKNOWN; this.ownMv = 0;
-    this.heard = false; this.heardAt = 0; this.ctrlLevel = BAT_UNKNOWN; this.ctrlMv = 0;
+    this.heard = false; this.heardAt = 0; this.ctrlLevel = BAT_UNKNOWN; this.ctrlMv = 0; this.ctrlState = 0;
   }
   LightView.prototype.begin = function (now, emptyMv, fullMv) { this.emptyMv = emptyMv; this.fullMv = fullMv; this.requestCheck(now); };
   LightView.prototype.requestCheck = function (now) { this.checkUntil = (now + CFG.CHECK_MS) >>> 0; this.checking_ = true; };
   LightView.prototype.setOwn = function (level, mv) { this.ownLevel = level; this.ownMv = mv; };
-  LightView.prototype.setController = function (now, deciVolts, level) {
+  LightView.prototype.setController = function (now, deciVolts, level, state) {
     this.heard = true; this.heardAt = now >>> 0;
     this.ctrlMv = deciVolts * 100;
     this.ctrlLevel = (deciVolts === 0 || level > 4) ? BAT_UNKNOWN : level;
+    this.ctrlState = state || 0;
   };
   LightView.prototype.checking = function (now) { return this.checking_ && ((this.checkUntil - now) | 0) > 0; };
-  LightView.prototype._gauge = function (now, check, level, mv) {
-    var r = { tint: 'off', leds: 0 };
-    if (level === BAT_UNKNOWN) { if (check) { r.tint = 'purple'; r.leds = CFG.UNKNOWN_LEDS; } return r; }
-    var show = check;
-    if (level === BAT_CRITICAL) show = Math.floor(now / CFG.CRITICAL_BLINK_MS) % 2 === 0;
-    else if (!check && level === BAT_LOW) show = (now % CFG.LOW_FLASH_PERIOD_MS) < CFG.LOW_FLASH_ON_MS;
-    if (!show) return r;
-    r.tint = tintFor(level); r.leds = gaugeLeds(mv, this.emptyMv, this.fullMv);
+  function mark(tint) { return tint === 'off' ? { tint: 'off', leds: 0 } : { tint: tint, leds: CFG.STATUS_LEDS }; }
+  LightView.prototype._role = function (heard) {
+    var tint = 'off';
+    if (heard) {
+      switch (this.ctrlState) {
+        case STATE_WIRE.alone:    tint = 'yellow'; break;
+        case STATE_WIRE.noMaster: tint = 'green'; break;
+        case STATE_WIRE.master:   tint = 'white'; break;
+        case STATE_WIRE.slave:    tint = 'blue'; break;
+        default: break;
+      }
+    }
+    return mark(tint);
+  };
+  LightView.prototype._ready = function (now, heard) {
+    var on = Math.floor(now / CFG.STATUS_BLINK_MS) % 2 === 0;
+    if (!heard) return mark(on ? 'purple' : 'off');
+    switch (this.ctrlState) {
+      case STATE_WIRE.waiting:    return mark('purple');
+      case STATE_WIRE.alone:
+      case STATE_WIRE.master:
+      case STATE_WIRE.slave:      return mark('cyan');
+      case STATE_WIRE.audioFault: return mark(on ? 'red' : 'off');
+      default:                    return mark('off');          // no master yet, or a controller that does not say
+    }
+  };
+  LightView.prototype._battery = function (now, level, mv) {
+    if (level === BAT_UNKNOWN) return mark('purple');
+    if (level === BAT_CRITICAL && Math.floor(now / CFG.CRITICAL_BLINK_MS) % 2 !== 0) return mark('off');
+    var r = mark(tintFor(level));
+    r.leds = gaugeLeds(mv, this.emptyMv, this.fullMv);
     return r;
   };
   // four rings, top first: [{tint, leds}, ...]
   LightView.prototype.frame = function (now) {
-    var v = [{ tint: 'off', leds: 0 }, { tint: 'off', leds: 0 }, { tint: 'off', leds: 0 }, { tint: 'off', leds: 0 }];
+    var v = [mark('off'), mark('off'), mark('off'), mark('off')];
     var check = this.checking(now), known = this.heard && ((now - this.heardAt) >>> 0) < CFG.CONTROLLER_STALE_MS;
-    v[CFG.CONTROLLER_RING] = this._gauge(now, check, known ? this.ctrlLevel : BAT_UNKNOWN, this.ctrlMv);
-    v[CFG.OWN_RING] = this._gauge(now, check, this.ownLevel, this.ownMv);
+    if (known && this.ctrlState === STATE_WIRE.running) return v;      // a start is under way
+    v[CFG.STATUS_RING] = this._role(known);
+    v[CFG.READY_RING] = this._ready(now, known);
+    v[CFG.OWN_RING] = this._battery(now, this.ownLevel, this.ownMv);
+    if (known || check) v[CFG.CONTROLLER_RING] = this._battery(now, known ? this.ctrlLevel : BAT_UNKNOWN, this.ctrlMv);
     return v;
   };
 
-  var RING_COLORS = ['red', 'yellow', 'yellow', 'green'];
+  var RING_COLORS = ['green', 'yellow', 'yellow', 'red'];   // chain order, the top ring first; the lamp fills from the bottom
 
   // A pseudo random number source that can be seeded, for repeatable tests.
   function mulberry32(a) {
@@ -450,7 +488,7 @@
     this.now = 0;
     this._q = [];
     this.onLog = opts.onLog || function () {};          // (gateIndex, text, ms)
-    this.onAudio = opts.onAudio || function () {};      // (gateIndex, 'ready'|'go'|'master'|'slave', volume 0..10)
+    this.onAudio = opts.onAudio || function () {};      // (gateIndex, 'ready'|'go'|'master'|'slave'|'beep', volume 1..10)
     this.onWire = opts.onWire || function () {};        // {kind:'bus'|'radio', from, to, text, lost}
     this.onEvent = opts.onEvent || function () {};      // {type:'go'|'dropped'|'held'|'lightGo', i}
     this.rng = opts.rng || mulberry32(opts.seed == null ? 1 : opts.seed);
@@ -513,7 +551,7 @@
     this.at(this.now + CFG.RADIO_MS, function () {
       var msg = acked && light.on ? Proto.parseLight(text) : null;
       if (msg && msg.kind === 'Go' && light.listening()) light._rxGo();
-      else if (msg && msg.kind === 'Ping') light._rxPing(msg.deciVolts, msg.level);
+      else if (msg && msg.kind === 'Ping') light._rxPing(msg.deciVolts, msg.level, msg.state);
       else if (msg && msg.kind === 'Check') light._rxCheck();
       gate._sendResult(acked && light.on);
     });
@@ -544,7 +582,7 @@
   }
   Light.prototype._resetView = function () {
     this.view = new LightView(); this.viewBegun = false;
-    this.pingPending = false; this.pingDV = 0; this.pingLevel = 0; this.checkPending = false;
+    this.pingPending = false; this.pingDV = 0; this.pingLevel = 0; this.pingState = 0; this.loggedState = 0; this.checkPending = false;
     this.volts_ = 0; this.level = BAT_UNKNOWN; this.lastSample = 0; this.lastBatLog = 0;
     this.gauge = [{ tint: 'off', leds: 0 }, { tint: 'off', leds: 0 }, { tint: 'off', leds: 0 }, { tint: 'off', leds: 0 }];   // the battery gauges
   };
@@ -572,20 +610,29 @@
   Light.prototype.listening = function () { return this.on && this.sim.now >= this.bootAt + CFG.LIGHT_BOOT_MS + 4 * CFG.RING_TEST_STEP_MS; };
   Light.prototype.testing = function () { return this.on && this.sim.now < this.testUntil; };
   Light.prototype._rxGo = function () { this.goPending = true; };
-  Light.prototype._rxPing = function (deciVolts, level) { this.pingPending = true; this.pingDV = deciVolts; this.pingLevel = level; };
+  Light.prototype._rxPing = function (deciVolts, level, state) {
+    this.pingPending = true; this.pingDV = deciVolts; this.pingLevel = level; this.pingState = state;
+  };
   Light.prototype._rxCheck = function () { this.checkPending = true; };
   Light.prototype._loop = function () {
     if (!this.on) return;
     var now = this.sim.now, since = now - this.bootAt;
-    if (now < this.testUntil) {                                     // ring test: each ring in turn, rings stay on, then all off
+    if (now < this.testUntil) {                                     // ring test: from the bottom up, rings stay on, then all off
       var n = since < CFG.LIGHT_BOOT_MS ? 0 : Math.min(4, Math.floor((since - CFG.LIGHT_BOOT_MS) / CFG.RING_TEST_STEP_MS) + 1);
-      for (var k = 0; k < 4; k++) this.rings[k] = k < n;
+      for (var k = 0; k < 4; k++) this.rings[k] = k >= 4 - n;
       return;
     }
     if (this.testUntil && now >= this.testUntil && this.lit === 0 && !this.goPending) { for (var j = 0; j < 4; j++) this.rings[j] = false; }
     var ms = this.ms();
     if (!this.viewBegun) { this.viewBegun = true; this.view.begin(ms, CFG.BAT_EMPTY_MV, CFG.BAT_FULL_MV); }
-    if (this.pingPending) { this.pingPending = false; this.view.setController(ms, this.pingDV, this.pingLevel); }
+    if (this.pingPending) {
+      this.pingPending = false;
+      if (this.pingState !== this.loggedState) {
+        this.loggedState = this.pingState;
+        this.sim.onLog(-1 - this.index, '[LIGHT] controller: ' + STATE_NAMES[this.pingState], now);
+      }
+      this.view.setController(ms, this.pingDV, this.pingLevel, this.pingState);
+    }
     if (this.checkPending) { this.checkPending = false; this.sim.onLog(-1 - this.index, '[LIGHT] battery check', now); this.view.requestCheck(ms); }
     if (now - this.lastSample >= CFG.LIGHT_BAT_SAMPLE_MS) {        // batteryUpdate()
       this.lastSample = now;
@@ -601,20 +648,20 @@
       this.lastBatLog = now;
       this.sim.onLog(-1 - this.index, this.level === BAT_UNKNOWN ? '[BATTERY] no reading' : '[BATTERY] ' + this.volts_.toFixed(2) + ' V', now);
     }
-    if (this.goPending) {                                           // lightBarStart: all off, ring 1 on
+    if (this.goPending) {                                           // lightBarStart: all off, the bottom ring on
       this.goPending = false;
       this.lit = 1; this.lastChange = now; this.goCount++;
-      this.rings = [true, false, false, false];
+      this.rings = [false, false, false, true];
       this.sim.onEvent({ type: 'lightGo', i: this.index });
       this.sim.onLog(-1 - this.index, '[LIGHT] go', now);
     } else if (this.lit > 0) {                                      // lightBarUpdate
       if (this.lit < 4) {
-        if (now - this.lastChange >= CFG.LIGHT_STEP_MS) { this.rings[this.lit] = true; this.lit++; this.lastChange = now; }
+        if (now - this.lastChange >= CFG.LIGHT_STEP_MS) { this.rings[3 - this.lit] = true; this.lit++; this.lastChange = now; }
       } else if (now - this.lastChange >= CFG.LIGHT_HOLD_MS) {
         this.rings = [false, false, false, false]; this.lit = 0;
       }
     }
-    // the gauges are drawn whenever the start sequence is not
+    // the gauges and the controller's mark are drawn whenever the start sequence is not
     this.gauge = this.lit === 0 ? this.view.frame(ms)
       : [{ tint: 'off', leds: 0 }, { tint: 'off', leds: 0 }, { tint: 'off', leds: 0 }, { tint: 'off', leds: 0 }];
   };
@@ -643,7 +690,7 @@
       randomMs: function (lo, hi) { return self.sim.random(lo, hi + 1); },
       log: function (text) { self.log(text); }
     });
-    this.audioOk = false; this.peerSeen = false; this.lastPingMs = 0;
+    this.audioOk = false; this.peerSeen = false; this.lastPingMs = 0; this.sentState = STATE_WIRE.unknown;
     this.lightResultSeen = false; this.lightAnswered = false; this.lightAnsweredMs = 0; this.reportGoResult = false;
     this.lightPeerAdded = false;
     this.volts_ = 0; this.level = BAT_UNKNOWN; this.lastSample = 0;
@@ -710,11 +757,14 @@
   Gate.prototype.setPedal = function (down) { this.pedalHigh = !!down; };
   Gate.prototype.tapVolume = function (dir) {
     if (!this.on || this.sim.now < this.loopAt) return false;
-    var next = Math.max(0, Math.min(CFG.VOLUME_MAX, this.volume + dir));
-    if (next === this.volume) return false;
-    this.volume = next;
-    this.log('[VOLUME] ' + next + '/' + CFG.VOLUME_MAX);
-    return true;
+    var next = Math.max(CFG.VOLUME_MIN, Math.min(CFG.VOLUME_MAX, this.volume + dir)), changed = next !== this.volume;
+    if (changed) {
+      this.volume = next;
+      this.log('[VOLUME] ' + next + '/' + CFG.VOLUME_MAX);
+    }
+    // every press beeps, also at either end; not during a start, and never over a voice
+    if (this.audioOk && this.ctrl.phase === PH_IDLE && !this.playing()) this.sim.onAudio(this.index, 'beep', next);
+    return changed;
   };
 
   // how long the pedal has to be held now, and how far a press has got
@@ -777,11 +827,13 @@
     }
   };
   Gate.prototype._pingLight = function (now) {
-    if (now - this.lastPingMs < CFG.LIGHT_PING_MS) return;
+    // during a start the light's mark stays dark
+    var state = STATE_WIRE[this.ctrl.phase === PH_IDLE ? this.gateState(now) : GS_RUNNING];
+    if (state === this.sentState && now - this.lastPingMs < CFG.LIGHT_PING_MS) return;   // a new state goes at once
     if (this.ctrl.phase === PH_GO) return;                             // keep the radio free for "go"
-    this.lastPingMs = now;
+    this.lastPingMs = now; this.sentState = state;
     var known = this.level !== BAT_UNKNOWN;                           // the link check carries this controller's battery
-    this._sendToLight(Proto.formatLightStatus(known ? Math.floor(this.volts_ * 10 + 0.5) : 0, this.level));
+    this._sendToLight(Proto.formatLightStatus(known ? Math.floor(this.volts_ * 10 + 0.5) : 0, this.level, state));
   };
   Gate.prototype._sendLightCheck = function () {
     this.log(this._sendToLight(Proto.LIGHT_CHECK) ? '[LIGHT] battery check requested' : '[LIGHT] battery check: no light indicator paired');

@@ -7,7 +7,8 @@
 // openSerial() makes a transport from a Web Serial port.
 
 const MAC = "[0-9A-Fa-f]{2}(?:[:-][0-9A-Fa-f]{2}){5}";
-const BOOT_LINE = new RegExp(`\\[BOOT\\][^\\n]*MAC\\s+(${MAC})`);
+// Only the light's own line: the gate controller prints "[BOOT] gate controller ..., MAC ..." too.
+const BOOT_LINE = new RegExp(`\\[BOOT\\] light indicator[^\\n]*MAC\\s+(${MAC})`);
 const PAIR_LINE = new RegExp(`\\[PAIR\\][^:\\n]*:\\s*(${MAC})`);
 const LINK_LINE = /\[ESP-NOW\] light indicator (connected|not answering)/;
 

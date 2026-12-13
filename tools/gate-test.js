@@ -57,18 +57,18 @@ function runScript(text) {
       else if (run) out.push(`parse run from=${G.hex8(run.from)} run=${run.run} step=${run.step}`);
       else out.push('parse invalid');
     } else if (op === 'lightgo') out.push('lightgo ' + +Proto.isLightGo(line.length > 8 ? line.slice(8) : ''));
-    else if (op === 'lightstatus') out.push('lightstatus ' + Proto.formatLightStatus(+w[1], +w[2]));
+    else if (op === 'lightstatus') out.push('lightstatus ' + Proto.formatLightStatus(+w[1], +w[2], +(w[3] || 0)));
     else if (op === 'lightcheck') out.push('lightcheck ' + Proto.LIGHT_CHECK);
     else if (op === 'lightparse') {
       const m = Proto.parseLight(line.length > 11 ? line.slice(11) : '');
-      out.push(m ? `lightparse ${m.kind} dv=${m.deciVolts} level=${m.level}` : 'lightparse invalid');
+      out.push(m ? `lightparse ${m.kind} dv=${m.deciVolts} level=${m.level}` + (m.state ? ` state=${m.state}` : '') : 'lightparse invalid');
     } else if (op === 'gauge') out.push('gauge ' + G.gaugeLeds(+w[1], +w[2], +w[3]));
     else if (op === 'view') {
       const sub = w[1], name = w[2];
       if (sub === 'new') views[name] = new G.LightView();
       else if (sub === 'begin') views[name].begin(+w[3], +w[4], +w[5]);
       else if (sub === 'own') views[name].setOwn(+w[3], +w[4]);
-      else if (sub === 'ctrl') views[name].setController(+w[3], +w[4], +w[5]);
+      else if (sub === 'ctrl') views[name].setController(+w[3], +w[4], +w[5], +(w[6] || 0));
       else if (sub === 'check') views[name].requestCheck(+w[3]);
       else if (sub === 'checking') out.push(`checking ${name} ${w[3]} ${+views[name].checking(+w[3])}`);
       else if (sub === 'frame') out.push(`frame ${name} ${w[3]} ` + views[name].frame(+w[3]).map((r) => `${r.tint}:${r.leds}`).join(' '));
@@ -149,23 +149,17 @@ const idle = (w) => w.g.every((g) => !g.on || g.phase === 'idle');
   ok(level(11.6) === 'green', 'hysteresis: 11.6 V is green');
 }
 
-// --- no master yet: a pedal runs its own gate only, when it is let go
+// --- no master yet: only holding for 3 s does anything, so no gate can start by itself
 {
   const w = world({ seed: 3 });
   w.sim.advanceBy(300);
-  hold(w.sim, 0, 400);
-  w.sim.advanceBy(300);
-  ok(w.g[0].phase === 'idle' && w.g[1].phase === 'idle', 'a tap shorter than 0.5 s starts nothing');
   w.g[0].setPedal(true);
   w.sim.advanceBy(1500);
   ok(w.g[0].phase === 'idle' && w.g[0].pedalHeldMs() > 1000 && w.g[0].pedalGoalMs() === 3000, 'still held: nothing yet, the progress to 3 s shows');
   w.g[0].setPedal(false);
-  w.sim.advanceBy(100);
-  ok(w.g[0].phase === 'ready' && w.g[1].phase === 'idle', 'let go: this gate starts, the other does not');
-  ok(w.g[0].leds[2] === 'white', 'LED 3 white while its own run is on', w.g[0].leds);
-  ok(until(w.sim, () => drops(w).length === 1, 20000) && drops(w)[0].i === 0, 'only that gate drops');
-  w.sim.advanceBy(500);
-  ok(w.l[0].goCount === 1 && w.l[1].goCount === 0, 'and only its light runs');
+  w.sim.advanceBy(20000);
+  ok(w.g[0].phase === 'idle' && w.g[1].phase === 'idle' && drops(w).length === 0, 'let go before 3 s: neither gate starts', [w.g[0].phase, w.g[1].phase]);
+  ok(w.log.some((r) => /choose a master first/.test(r[1])), 'and the controller says why');
 }
 
 // --- three seconds: that controller is the master, the other the slave
@@ -202,17 +196,17 @@ const idle = (w) => w.g.every((g) => !g.on || g.phase === 'idle');
   const delay = w.g[0].randomDelay;
   ok(delay >= 2000 && delay <= 6000, 'a random delay of 2 to 6 s', delay);
   const d = drops(w);
-  const expected = CFG.FOOT_HOLD_MS + CFG.BUTTON_DEBOUNCE_MS + CFG.READY_CLIP_MS + CFG.AUDIO_FLUSH_MS + delay + CFG.GATE_DROP_AT_MS;
+  const expected = CFG.FOOT_HOLD_MS + CFG.BUTTON_DEBOUNCE_MS + CFG.READY_CLIP_MS + CFG.AUDIO_FLUSH_MS + delay + CFG.GATE_DROP_AT_MS - CFG.GATE_LEAD_MS;
   ok(near(d[0].at - t1, expected, 30), 'release: after the voice, the delay and 0.86 s of tones', [d[0].at - t1, expected]);
   ok(Math.abs(d[0].at - d[1].at) <= 10 && w.sim.dropSkew() <= 10, 'both gates drop within 10 ms', [d[0].at, d[1].at]);
   const goClips = w.audio.filter((a) => a[2] === 'go');
-  ok(goClips.length === 2 && near(d[0].at - goClips[0][0], CFG.GATE_DROP_AT_MS, 5), 'the magnet releases on the long tone', d[0].at - goClips[0][0]);
+  ok(goClips.length === 2 && near(d[0].at - goClips[0][0], 810, 5), 'the magnet releases 50 ms before the long tone (0.86 s)', d[0].at - goClips[0][0]);
   const goAt = d[0].at;
   w.sim.advanceTo(goAt + 20);
-  ok(w.l[0].rings.join() === 'true,false,false,false' && w.l[1].rings.join() === 'true,false,false,false', 'both lights start with the release', [w.l[0].rings, w.l[1].rings]);
-  w.sim.advanceTo(goAt + 130); ok(w.l[0].rings.join() === 'true,true,false,false', 'light 1: then yellow', w.l[0].rings);
-  w.sim.advanceTo(goAt + 230); ok(w.l[0].rings.join() === 'true,true,true,false', 'light 1: yellow again');
-  w.sim.advanceTo(goAt + 330); ok(w.l[0].rings.join() === 'true,true,true,true', 'light 1: green');
+  ok(w.l[0].rings.join() === 'false,false,false,true' && w.l[1].rings.join() === 'false,false,false,true', 'both lights start with the release', [w.l[0].rings, w.l[1].rings]);
+  w.sim.advanceTo(goAt + 130); ok(w.l[0].rings.join() === 'false,false,true,true', 'light 1: then yellow, one ring up', w.l[0].rings);
+  w.sim.advanceTo(goAt + 230); ok(w.l[0].rings.join() === 'false,true,true,true', 'light 1: yellow again');
+  w.sim.advanceTo(goAt + 330); ok(w.l[0].rings.join() === 'true,true,true,true', 'light 1: green on top');
   w.sim.advanceTo(goAt + 5200); ok(w.l[0].rings.every(Boolean), 'the rings stay on for 5 s after green');
   w.sim.advanceTo(goAt + 5400); ok(w.l[0].rings.every((r) => !r), 'the rings go out 5 s after green', w.l[0].rings);
   ok(w.l[0].goCount === 1 && w.l[1].goCount === 1, 'each light ran once');
@@ -301,15 +295,15 @@ const idle = (w) => w.g.every((g) => !g.on || g.phase === 'idle');
   ok(w.g[0].leds[1] === 'green', 'light back on: LED 2 green again', w.g[0].leds);
 }
 // --- the batteries shown on the light's rings
-{ // after power-up the lights show both batteries for a moment, then go dark
+{ // the battery rings are gauges all the time, at power-up and afterwards
   const w = world({ settle: 0 });
   w.sim.advanceTo(2500);
   const g = w.l[0].gauge;
   ok(g[3].tint === 'green' && g[3].leds >= 8, 'at power-up ring 4 shows the controller battery (12.3 V green)', g[3]);
   ok(g[2].tint === 'green' && g[2].leds >= 8, 'at power-up ring 3 shows the light battery (12.2 V green)', g[2]);
-  ok(g[0].leds === 0 && g[1].leds === 0, 'rings 1 and 2 stay dark');
+  ok(g[0].tint === 'green' && g[1].leds === 0, 'two gates, no master yet: a role, but not ready to start', g);
   w.sim.advanceTo(9000);
-  ok(w.l[0].gauge.every((r) => r.leds === 0), 'after the check the rings go dark again', w.l[0].gauge);
+  ok(w.l[0].gauge.map((r) => r.tint + r.leds).join(' ') === 'green3 off0 green10 green11', 'idle with no master: role and both gauges, not ready', w.l[0].gauge);
 }
 { // ring 4 is the CONTROLLER's battery, ring 3 the light's own
   const w = world({ settle: 3000 });
@@ -321,9 +315,9 @@ const idle = (w) => w.g.every((g) => !g.on || g.phase === 'idle');
   ok(g[3].tint === 'yellow' && g[3].leds === 5, 'controller 11.0 V: ring 4 yellow, 5 LEDs', g[3]);
   ok(g[2].tint === 'green' && g[2].leds === 12, 'light 12.5 V: ring 3 green, 12 LEDs', g[2]);
   ok(w.log.some((r) => /battery check requested/.test(r[1])), 'the controller logs the check request');
-  ok(w.l[1].gauge.every((r) => r.leds === 0), 'the other light does not show anything');
+  ok(w.l[1].gauge[2].leds === 9 && w.l[1].gauge[3].leds === 9, 'the other set shows its own gauges (11.9 V)', w.l[1].gauge);
   w.sim.advanceBy(CFG.CHECK_MS + 500);
-  ok(w.l[0].gauge.every((r) => r.leds === 0), 'the check ends by itself', w.l[0].gauge);
+  ok(w.l[0].gauge[2].leds === 12 && w.l[0].gauge[3].leds === 5, 'the gauges stay after the check', w.l[0].gauge);
 }
 { // one volume button alone changes the volume and shows nothing; the volume stays put while both are held
   const w = world({ settle: 3000 });
@@ -331,50 +325,49 @@ const idle = (w) => w.g.every((g) => !g.on || g.phase === 'idle');
   w.g[0].holdBothVolume(1300);
   w.sim.advanceBy(2500);
   ok(w.g[0].volume === v0, 'both volume buttons together do not change the volume', [v0, w.g[0].volume]);
-  ok(w.l[0].gauge[3].leds > 0, 'but the light shows the batteries');
+  ok(w.l[0].gauge[3].leds > 3, 'but the light shows the batteries');
 }
-{ // trouble shows without asking: low flashes now and then, critical blinks
+{ // the light's own battery is always there: a gauge, red when low, blinking when nearly empty
   const w = world({ settle: 12000 });
   w.l[0].setBattery(10.5); w.sim.advanceBy(20000);
-  let lit = 0, seen = 0;
-  for (let k = 0; k < 40; k++) { w.sim.advanceBy(100); seen++; if (w.l[0].gauge[2].leds > 0) lit++; }
-  ok(w.l[0].gauge[2].tint === 'red' || lit > 0, 'a low light battery shows red on ring 3 now and then');
-  ok(lit > 0 && lit < seen / 4, 'low: only a short flash every 2 s', [lit, seen]);
+  const own = () => w.l[0].gauge[2];
+  const sample = () => { const seen = new Set(); for (let k = 0; k < 40; k++) { w.sim.advanceBy(100); seen.add(own().tint + own().leds); } return [...seen].sort().join(' '); };
+  ok(sample() === 'red2', 'low: steady red, 2 LEDs at 10.5 V', sample());
   w.l[0].setBattery(9.8); w.sim.advanceBy(20000);
-  let on = 0, off = 0;
-  for (let k = 0; k < 40; k++) { w.sim.advanceBy(100); if (w.l[0].gauge[2].leds > 0) on++; else off++; }
-  ok(on > 5 && off > 5, 'critical: ring 3 blinks', [on, off]);
+  ok(sample() === 'off0 red1', 'nearly empty: one blinking red LED', sample());
   w.l[0].setBattery(12.4); w.sim.advanceBy(20000);
-  let any = 0;
-  for (let k = 0; k < 40; k++) { w.sim.advanceBy(100); if (w.l[0].gauge[2].leds > 0) any++; }
-  ok(any === 0, 'a good battery shows nothing outside a check', any);
+  ok(sample() === 'green11', 'good: steady green, 11 LEDs at 12.4 V', sample());
 }
-{ // the controller's trouble shows on ring 4 of ITS light, and goes away when the controller is off
+{ // the controller's battery is on ring 4 of ITS light, and is dropped when the controller is off
   const w = world({ settle: 12000 });
   w.g[0].setBattery(10.5); w.sim.advanceBy(25000);
-  let lit = 0;
-  for (let k = 0; k < 30; k++) { w.sim.advanceBy(100); if (w.l[0].gauge[3].leds > 0) lit++; }
-  ok(lit > 0, 'a low controller battery flashes on ring 4 of its own light', lit);
-  ok(w.l[1].gauge.every((r) => r.leds === 0), 'the other light stays dark');
+  ok(w.l[0].gauge[3].tint === 'red' && w.l[0].gauge[3].leds === 2, 'a low controller battery shows red on ring 4 of its own light', w.l[0].gauge[3]);
+  ok(w.l[1].gauge[3].tint === 'green', 'the other light is still green');
   w.sim.setGatePower(0, false); w.sim.advanceBy(CFG.CONTROLLER_STALE_MS + 1500);
-  lit = 0;
-  for (let k = 0; k < 30; k++) { w.sim.advanceBy(100); if (w.l[0].gauge[3].leds > 0) lit++; }
-  ok(lit === 0, 'controller off: its ring is dropped instead of showing an old reading', lit);
+  ok(w.l[0].gauge[3].leds === 0, 'controller off: its ring is dropped instead of showing an old reading', w.l[0].gauge);
 }
-{ // no battery wire on the light: purple during a check, silent otherwise
+{ // no battery wire on the light: three purple LEDs
   const w = world({ settle: 3000 });
-  w.l[0].setBattery(0); w.sim.advanceBy(3000);
-  w.g[0].holdBothVolume(1300); w.sim.advanceBy(2000);
+  w.l[0].setBattery(0); w.sim.advanceBy(9000);
   ok(w.l[0].gauge[2].tint === 'purple' && w.l[0].gauge[2].leds === 3, 'no light battery reading: 3 purple LEDs on ring 3', w.l[0].gauge[2]);
-  w.sim.advanceBy(CFG.CHECK_MS + 500);
-  ok(w.l[0].gauge.every((r) => r.leds === 0), 'and nothing when not asked');
 }
 { // a start has priority over the batteries
-  const w = world({ seed: 4, settle: 3000 });
+  const w = world({ seed: 4, settle: 9000, gate1: false, light1: false });
   w.g[0].holdBothVolume(1300); w.sim.advanceBy(1500);
   hold(w.sim, 0, 600);
   until(w.sim, () => w.l[0].lit > 0, 20000);
   ok(w.l[0].lit > 0 && w.l[0].gauge.every((r) => r.leds === 0), 'during a start the gauge is dropped for the sequence', w.l[0].gauge);
+}
+
+{ // the start light climbs the lamp: red at the bottom (the last ring of the chain) first, green at the top last
+  const w = world({ seed: 4, settle: 9000, gate1: false, light1: false });
+  hold(w.sim, 0, 600);
+  until(w.sim, () => w.l[0].lit > 0, 20000);
+  const on = () => w.l[0].rings.map((v) => (v ? 1 : 0)).join('');    // chain order: top ring first
+  const seen = [on()];
+  for (let k = 0; k < 3; k++) { w.sim.advanceBy(100); seen.push(on()); }
+  ok(seen.join(' ') === '0001 0011 0111 1111', 'the start light fills from the bottom ring up', seen);
+  ok(G.RING_COLORS.join(' ') === 'green yellow yellow red', 'from the bottom: red, yellow, yellow, green', G.RING_COLORS);
 }
 
 { // not paired: the gate still drops, the light stays dark
@@ -395,7 +388,7 @@ const idle = (w) => w.g.every((g) => !g.on || g.phase === 'idle');
   ok(w.l[0].goCount === 0 && w.l[1].goCount === 2, 'a mix-up: light 2 runs for both gates, light 1 never', [w.l[0].goCount, w.l[1].goCount]);
 }
 { // paired with an address nothing answers
-  const w = world({ seed: 13 });
+  const w = world({ seed: 13, gate1: false, light1: false });
   w.g[0].setPairing('wrong'); w.sim.advanceBy(5000);
   ok(w.g[0].leds[1] === 'red', 'unknown address: LED 2 red');
   hold(w.sim, 0, 700);
@@ -425,12 +418,13 @@ const idle = (w) => w.g.every((g) => !g.on || g.phase === 'idle');
 
 // --- volume
 {
-  const w = world({ seed: 16 });
-  for (let k = 0; k < 6; k++) w.g[0].tapVolume(+1);
+  const w = world({ seed: 16, gate1: false, light1: false });
+  ok(w.g[0].volume === 1, 'a new controller starts at the quietest audible step', w.g[0].volume);
+  for (let k = 0; k < 14; k++) w.g[0].tapVolume(+1);
   ok(w.g[0].volume === 10, 'volume stops at 10', w.g[0].volume);
   for (let k = 0; k < 14; k++) w.g[0].tapVolume(-1);
-  ok(w.g[0].volume === 0, 'volume stops at 0');
-  w.g[0].tapVolume(+1); w.g[0].tapVolume(+1); w.g[0].tapVolume(+1);
+  ok(w.g[0].volume === 1, 'volume stops at 1: it cannot be muted', w.g[0].volume);
+  w.g[0].tapVolume(+1); w.g[0].tapVolume(+1);
   ok(near(w.g[0].gain(), 0.09, 1e-9), 'volume 3 gives a gain of 3²/10²');
   w.sim.setGatePower(0, false); w.sim.setGatePower(0, true);
   ok(w.g[0].volume === 3, 'the volume is kept through a power cycle');
@@ -470,6 +464,53 @@ for (const loss of [5, 30]) {
   }
   ok(together + slaveHeld === N, `${loss} % lost messages: together, or the slave stays held, never late`, [together, slaveHeld]);
   if (loss === 5) ok(together === N, '5 % lost messages: every start happens together', together);
+}
+
+// --- the mark on each light's top ring: what its controller is doing
+{
+  const mark = (w, i) => w.l[i].gauge[CFG.STATUS_RING];
+  const is = (w, i, tint) => mark(w, i).tint === tint && mark(w, i).leds === CFG.STATUS_LEDS;
+  const w = world({ settle: 8000 });
+  ok(is(w, 0, 'green') && is(w, 1, 'green'), 'two gates, no master yet: both lights mark green', [mark(w, 0), mark(w, 1)]);
+  hold(w.sim, 0, CFG.MASTER_HOLD_MS + 100); w.sim.advanceBy(200);
+  ok(is(w, 0, 'white') && is(w, 1, 'blue'), 'as soon as one is master: white on it, blue on the slave', [mark(w, 0), mark(w, 1)]);
+  w.sim.advanceBy(4000);
+  hold(w.sim, 0, 700); w.sim.advanceBy(1500);
+  ok(w.l.every((l) => l.gauge.every((r) => r.leds === 0)), 'during a start every ring of both lights is dark', w.l.map((l) => l.gauge));
+  ok(until(w.sim, () => drops(w).length === 2, 20000), 'and both gates drop');
+  w.sim.advanceBy(1000);
+  ok(w.l.every((l) => l.gauge.every((r) => r.leds === 0)), 'the start light has the rings to itself');
+  w.sim.advanceBy(CFG.LIGHT_HOLD_MS + 500);
+  ok(is(w, 0, 'white') && is(w, 1, 'blue'), 'after the start the marks are back', [mark(w, 0), mark(w, 1)]);
+  w.sim.setGatePower(0, false); w.sim.advanceBy(8000);
+  const seen = new Set(); for (let k = 0; k < 20; k++) { w.sim.advanceBy(100); seen.add(mark(w, 0).tint); }
+  ok(seen.size === 1 && seen.has('off'), 'controller off: no role', [...seen]);
+  const ready = new Set(); for (let k = 0; k < 20; k++) { w.sim.advanceBy(100); ready.add(w.l[0].gauge[CFG.READY_RING].tint); }
+  ok(ready.has('purple') && ready.has('off') && ready.size === 2, 'controller off: its light blinks purple on ring 2', [...ready]);
+  ok(w.l[1].gauge[CFG.READY_RING].tint === 'cyan', 'the other one is ready', w.l[1].gauge);
+  ok(is(w, 1, 'yellow'), 'and the slave, on its own again, marks yellow', mark(w, 1));
+}
+{ // every volume press is heard, also at the ends, but never over a start
+  const w = world({ seed: 16, gate1: false, light1: false });
+  const beeps = () => w.audio.filter((a) => a[2] === 'beep').map((a) => a[3]);
+  w.g[0].tapVolume(+1); w.sim.advanceBy(300); w.g[0].tapVolume(-1); w.sim.advanceBy(300); w.g[0].tapVolume(-1);
+  ok(beeps().join() === '2,1,1', 'a volume press beeps at the new level, at the bottom too', beeps());
+  hold(w.sim, 0, 600);                                    // alone: the start begins when the pedal has been held
+  w.sim.advanceBy(100); w.g[0].tapVolume(+1);
+  ok(beeps().length === 3 && w.g[0].volume === 2, 'during a start the level changes without a beep', beeps());
+}
+{ // alone: purple while just switched on, then yellow
+  const w = world({ gate1: false, light1: false, settle: 3000 });
+  ok(w.l[0].gauge[CFG.READY_RING].tint === 'purple' && w.l[0].gauge[CFG.STATUS_RING].leds === 0, 'just switched on: purple, no role', w.l[0].gauge);
+  w.sim.advanceTo(9000);
+  ok(w.l[0].gauge[CFG.STATUS_RING].tint === 'yellow' && w.l[0].gauge[CFG.READY_RING].tint === 'cyan', 'alone: yellow, and ready', w.l[0].gauge);
+}
+{ // a sound fault: blinking red
+  const w = world({ settle: 100 });
+  w.g[0].setAudioFiles(false);                              // takes effect at the next power-up
+  w.sim.setGatePower(0, false); w.sim.setGatePower(0, true); w.sim.advanceBy(8000);
+  const seen = new Set(); for (let k = 0; k < 20; k++) { w.sim.advanceBy(100); seen.add(w.l[0].gauge[CFG.READY_RING].tint); }
+  ok(seen.has('red') && seen.has('off') && seen.size === 2, 'no sound: blinking red, never ready', [...seen]);
 }
 
 console.log(fail ? 'FAILED' : 'ALL OK', pass + ' passed, ' + fail + ' failed');

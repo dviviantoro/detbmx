@@ -631,9 +631,9 @@ figure.paper figcaption { padding: 8px 6px 2px; font-size: 13px; line-height: 1.
 @keyframes mgOff { 0%, 49% { opacity: 0; } 50%, 92% { opacity: 1; } 93%, 100% { opacity: 0; } }
 /* the four rings light one after another */
 .an .rg { opacity: 0; animation: anRing 5s steps(1, end) infinite; filter: drop-shadow(0 0 4px currentColor); }
-.an .rg2 { animation-delay: .6s; }
-.an .rg3 { animation-delay: 1.2s; }
-.an .rg4 { animation-delay: 1.8s; }
+.an .rg3 { animation-delay: .6s; }
+.an .rg2 { animation-delay: 1.2s; }
+.an .rg1 { animation-delay: 1.8s; }
 @keyframes anRing { 0% { opacity: 0; } 4% { opacity: 1; } 84% { opacity: 1; } 88%, 100% { opacity: 0; } }
 /* the battery gauge fills one LED at a time */
 .an .gd { fill: #2a2d35; }

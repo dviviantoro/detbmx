@@ -10,11 +10,13 @@ Adafruit_NeoPixel strip(LED_COUNT, NEO_PIN, LED_ORDER + NEO_KHZ800);
 
 struct Color { uint8_t r, g, b; };
 
+// By place in the chain, which starts at the top of the lamp. The lamp fills from the bottom: red, yellow, yellow,
+// and green on top.
 constexpr Color RING_COLORS[RING_COUNT] = {
-    {255, 0, 0},      // red
+    {0, 255, 0},      // green, the top ring
     {255, 255, 0},    // yellow
     {255, 255, 0},    // yellow
-    {0, 255, 0},      // green
+    {255, 0, 0},      // red, the bottom ring
 };
 
 uint8_t  lit = 0;            // rings currently on, 0 = idle
@@ -29,11 +31,16 @@ uint32_t tintColor(gate::Tint tint) {
         case gate::Tint::Yellow: return strip.Color(255, 176, 0);
         case gate::Tint::Red:    return strip.Color(255, 0, 0);
         case gate::Tint::Purple: return strip.Color(128, 0, 255);
+        case gate::Tint::White:  return strip.Color(255, 255, 255);
+        case gate::Tint::Blue:   return strip.Color(0, 0, 255);
+        case gate::Tint::Cyan:   return strip.Color(0, 255, 255);
         default:                 return 0;
     }
 }
 
-void lightRing(uint8_t index) {
+// Lights the ring that is `fromBottom` places above the bottom one (the last of the chain).
+void lightRing(uint8_t fromBottom) {
+    uint8_t index = RING_COUNT - 1 - fromBottom;
     const Color &c = RING_COLORS[index];
     strip.fill(strip.Color(c.r, c.g, c.b), index * LEDS_PER_RING, LEDS_PER_RING);
     strip.show();
