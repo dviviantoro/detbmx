@@ -144,7 +144,7 @@
       var bar = '';
       for (var i = 0; i < 12; i++) bar += '<i style="background:' + (i < n ? tint[0] : COLORS.off) + '"></i>';
       return '<tr><td><span class="ledbar' + (level === Core.BAT_CRITICAL ? ' blink' : '') + '">' + bar + '</span> <b>' + n + '</b></td><td>' +
-             (n === 12 ? t('sg_orMore') : t('sg_about', { v: num(v) })) + '</td><td>' + t(tint[1]) + '</td></tr>';
+             (n === 12 ? t('sg_orMore') : n === 1 ? t('sg_below', { v: num(v) }) : t('sg_about', { v: num(v) })) + '</td><td>' + t(tint[1]) + '</td></tr>';
     });
     table.innerHTML = '<thead><tr><th>' + t('sg_gauge_n') + '</th><th>' + t('sg_gauge_v') + '</th><th>' + t('sg_gauge_c') + '</th></tr></thead><tbody>' + rows.join('') + '</tbody>';
   }

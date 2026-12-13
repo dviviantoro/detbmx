@@ -45,7 +45,7 @@ Run from the repository root.
 node tools/radio-test.js                   # every program that uses ESP-NOW lowers the transmit power (include/radio.h)
 
 # Gate controller set
-node tools/gate-test.js                    # the in-browser gate simulator against the real C++ headers (scenarios, a whole two-gate world, thousands of starts): 119 checks
+node tools/gate-test.js                    # the in-browser gate simulator against the real C++ headers (scenarios, a whole two-gate world, thousands of starts): 132 checks
 ./tools/run-gate-host-tests.sh             # message formats, master and slave, lost messages, battery levels and gauges, MAC addresses (needs a C++17 compiler)
 node --test tools/web_tests/serial_helper.test.mjs   # the browser's Web Serial helper (MAC reading, pairing) against a fake serial port
 

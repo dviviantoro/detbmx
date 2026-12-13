@@ -5,8 +5,8 @@
 // (docs/assets/gate-core.js) is checked line by line against this file.
 //
 //   - No master yet, alone on the cable: the pedal held 0.5 s starts a run.
-//   - No master yet, another controller connected: a pedal let go after 0.5 to 3 s starts a run on that
-//     controller only; held 3 s, that controller is the master and the others are its slaves.
+//   - No master yet, another controller connected: only a pedal held 3 s does anything: that controller
+//     is the master and the others are its slaves. No gate starts before that.
 //   - Then only the master's pedal does anything, and its run happens on every controller.
 //
 //   Ready (voice) -> Wait (random) -> Go (tones) -> Dropped (magnet off, light started) -> Idle

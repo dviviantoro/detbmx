@@ -186,7 +186,7 @@
     this.roleSendAt = now >>> 0;
     this.lastRx = (now - CFG.BUS_QUIET_MS) >>> 0;
   };
-  // another controller and no master yet: a long hold chooses, a shorter one starts on release
+  // another controller and no master yet: a long hold chooses the master, a shorter one does nothing
   RunController.prototype.choosing = function (now) { return this.roles.role === ROLE_NONE && this.roles.connected(now); };
   RunController.prototype.pedal = function (down, now) {
     down = !!down;

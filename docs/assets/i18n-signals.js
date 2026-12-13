@@ -60,10 +60,10 @@
     sg_ringTitle: ["The light indicator’s four rings", "Empat cincin indikator lampu"],
     sg_ringIntro: ["Green on top, then yellow, yellow, and red at the bottom. At the start they light from the bottom up. Between starts the rings are a status panel: the role on top and ready to start below it, three LEDs each, then the light’s battery and, at the bottom, the gate controller’s battery, each filling its ring by how full it is.", "Hijau paling atas, lalu kuning, kuning, dan merah paling bawah. Saat start menyala dari bawah ke atas. Di antara start, cincin menjadi panel status: peran di paling atas dan siap start di bawahnya, masing-masing tiga LED, lalu baterai lampu dan, di paling bawah, baterai pengendali gerbang, masing-masing mengisi cincinnya sesuai isinya."],
     sg_t_boot: ["Switched on", "Saat dinyalakan"],
-    sg_t_boot_d: ["The rings come on one by one and go off: all four work. Then the batteries for 5 s.", "Cincin menyala satu per satu lalu padam: keempatnya berfungsi. Lalu baterai selama 5 dtk."],
+    sg_t_boot_d: ["The rings come on one by one and go off: all four work. Then the status panel appears.", "Cincin menyala satu per satu lalu padam: keempatnya berfungsi. Lalu panel status muncul."],
     sg_t_start: ["Start", "Start"],
     sg_t_start_d: ["As its gate drops: from the bottom up, red, yellow, yellow, green, 0.1 s apart. On for 5 s, then dark.", "Saat gerbangnya jatuh: dari bawah ke atas, merah, kuning, kuning, hijau, selang 0,1 dtk. Menyala 5 dtk, lalu padam."],
-    sg_t_check: ["Battery check", "Cek baterai"],
+    sg_t_check: ["Battery gauges", "Pengukur baterai"],
     sg_t_check_d: ["The two battery rings show this all the time: more LEDs = fuller, all 12 = full. Holding both volume buttons of the controller adds only a purple bottom ring if the controller is silent.", "Dua cincin baterai selalu menampilkan ini: makin banyak LED = makin penuh, ke-12 = penuh. Menahan kedua tombol volume pengendali hanya menambah cincin bawah ungu kalau pengendali tidak terdengar."],
     sg_t_idle: ["Waiting for a start", "Menunggu start"],
     sg_t_idle_d: ["White master and cyan ready on top, then both batteries as green gauges. A light that is switched off is completely dark.", "Putih master dan cyan siap di atas, lalu kedua baterai sebagai pengukur hijau. Lampu yang mati gelap sepenuhnya."],
@@ -80,6 +80,7 @@
     sg_green: ["Green", "Hijau"], sg_yellow: ["Yellow", "Kuning"], sg_red: ["Red", "Merah"], sg_redBlink: ["Blinking red", "Merah berkedip"],
     sg_orMore: ["12.6 V or more", "12,6 V atau lebih"],
     sg_about: ["about {v} V", "sekitar {v} V"],
+    sg_below: ["below {v} V", "di bawah {v} V"],
 
     // ---------------- timer set ----------------
     sg_tReadyIntro: ["Before a race the display shows these screens one after another. <b>Ready</b> means nothing blinks, no dot blinks, and both checkpoints show <b>o</b>.",

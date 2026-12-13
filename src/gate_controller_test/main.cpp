@@ -4,7 +4,7 @@
 //   Pedal held 0.5 s : "ready" voice, random wait, "go" tones. The magnet releases on the long
 //                      fourth tone and holds again 4 s later.
 //   With another controller on the RS-485 bus, and no master yet:
-//     pedal let go after 0.5 to 3 s : the same run, on this controller only
+//     pedal let go before 3 s       : nothing, a master has to be chosen first
 //     pedal held 3 s                : this one is the master and says so, the others are slaves and
 //                                     say so 1 s after the master has finished
 //   Then only the master's pedal does anything: its run happens on every controller, and all the
@@ -445,8 +445,8 @@ uint32_t footDownAt = 0;
 bool     footUsed = true;     // true = this press has already been handled
 
 // Alone, or as the master, holding the pedal for FOOT_HOLD_MS starts a run. With another controller on
-// the bus and no master yet, a run starts when the pedal is let go, so that keeping it down until
-// MASTER_HOLD_MS can mean "be the master". A slave's pedal does nothing.
+// the bus and no master yet, only holding it until MASTER_HOLD_MS does anything: "be the master". No gate
+// starts before there is one. A slave's pedal does nothing.
 void updatePedal(uint32_t now) {
     bool wasDown = foot.down;
     if (foot.pressed(now)) {
@@ -464,7 +464,7 @@ void updatePedal(uint32_t now) {
     bool choosing = roles.role() == gate::BusRole::None && roles.connected(now);
     if (wasDown && !foot.down && !footUsed) {
         footUsed = true;
-        if (choosing && now - footDownAt >= FOOT_HOLD_MS) startRace();
+        if (choosing) Serial.println("[PEDAL] ignored: choose a master first, hold 3 s");
         else Serial.printf("[PEDAL] let go too early, hold it %lu ms\n", (unsigned long)FOOT_HOLD_MS);
     }
     if (foot.down && !footUsed && now - footDownAt >= (choosing ? MASTER_HOLD_MS : FOOT_HOLD_MS)) {
