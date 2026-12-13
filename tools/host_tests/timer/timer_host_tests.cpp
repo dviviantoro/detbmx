@@ -2,6 +2,7 @@
 // its own clock, the sensors are scripted and the radio delivers packets late, so the question "does the
 // display show the time the rider really took?" can be asked without hardware.
 #include <algorithm>
+#include <deque>
 #include <functional>
 #include <vector>
 #include "Arduino.h"
@@ -30,11 +31,17 @@ namespace second {
 // ======================= the world =======================
 enum BoardId { DISPLAY, CP1, CP2, BOARDS };
 
+// One reading as the VL53L0X reports it: a distance and its range status (11 = good).
+struct Reading { uint16_t mm; uint8_t status; };
+static const Reading FAILED = {8190, 9};   // what it gives in bright light: "nothing in range", marked as failed
+
 struct Board {
   double bootAt = 0;             // world time (ms) at which this board's clock was 0
   double rate = 1.0;             // its crystal: 1.00003 = 30 ppm fast
   double nextLoop = 0;
   uint16_t distance = 1750;      // what its sensor sees now
+  std::deque<Reading> script;    // readings to give first, before it goes back to `distance`
+  uint8_t status = 11;           // of the last reading
   double sawRider = -1;          // world time of the first reading that saw somebody
   uint8_t mac[6] = {};
   uint8_t protocols = 0;         // set by esp_wifi_set_protocol
@@ -86,9 +93,13 @@ esp_err_t esp_now_send(const uint8_t *, const uint8_t *data, size_t length) {
 uint16_t VL53L0X::readRangeContinuousMillimeters() {
   world += 33;
   Board &b = boards[running];
-  if (b.distance < 1000 && b.sawRider < 0) b.sawRider = world;
-  return b.distance;
+  Reading r = {b.distance, (uint8_t)(b.distance >= 8000 ? 4 : 11)};
+  if (!b.script.empty()) { r = b.script.front(); b.script.pop_front(); }
+  b.status = r.status;
+  if (r.status == 11 && r.mm < 1000 && b.sawRider < 0) b.sawRider = world;
+  return r.mm;
 }
+uint8_t VL53L0X::readReg(uint8_t reg) { return reg == RESULT_RANGE_STATUS ? (uint8_t)(boards[running].status << 3) : 0; }
 
 // Run everything, in time order, up to world time `until`.
 static void runUntil(double until) {
@@ -120,9 +131,10 @@ static void runUntil(double until) {
   world = until;
 }
 
-static void boot(BoardId id, double at, double ppm) {
+static void boot(BoardId id, double at, double ppm, uint16_t idle = 1750) {
   Board &b = boards[id];
   b = Board();
+  b.distance = idle;
   b.bootAt = at;
   b.rate = 1.0 + ppm * 1e-6;
   b.mac[0] = 0x14;
@@ -138,10 +150,11 @@ static void boot(BoardId id, double at, double ppm) {
 // Somebody stands in the beam of checkpoint `id` from world time `at`, for 0.3 s.
 static void cross(BoardId id, double at) {
   runUntil(at);
+  const uint16_t idle = boards[id].distance;
   boards[id].sawRider = -1;
   boards[id].distance = 500;
   runUntil(at + 300);
-  boards[id].distance = 1750;
+  boards[id].distance = idle;
 }
 
 // ======================= checks =======================
@@ -215,6 +228,31 @@ int main() {
   boot(CP1, world + 100, +30);       // and checkpoint 1, with its first trigger soon after
   runUntil(world + 2500);
   report("right after checkpoint 1 restarted", race(world + 500, 5000), 12);
+
+  // ---- readings the sensor itself marks as failed ----
+  lateness = nullptr;
+  display::resetTimer();
+  const uint16_t before = first::seq;
+  for (int n = 3; n <= 6; n++) {             // nobody there, several readings in a row fail
+    boards[CP1].script.assign(n, FAILED);
+    runUntil(world + 700);
+  }
+  check(first::seq == before, "failed readings with nobody there do not count as a crossing");
+
+  const Reading rider = {500, 11};
+  const uint16_t again = first::seq;
+  boards[CP1].script = {rider, rider, FAILED, FAILED, rider, rider};
+  runUntil(world + 1500);
+  check(first::seq == again + 1, "a rider is still seen when some of the readings fail in between");
+
+  boot(CP2, world + 100, -30, 8190);         // nothing behind the beam at all
+  runUntil(world + 4000);
+  const uint16_t open = second::seq;
+  cross(CP2, world + 100);
+  runUntil(world + 1500);
+  cross(CP2, world + 100);
+  runUntil(world + 1500);
+  check(second::seq == open + 2, "with nothing behind the beam, two riders are two crossings");
 
   printf("%d passed, %d failed\n", passed, failed);
   return failed ? 1 : 0;

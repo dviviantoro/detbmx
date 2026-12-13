@@ -40,6 +40,7 @@
 #define SENSOR_RETRY_MS   2000   // how often to try to start a missing / lost sensor again
 #define REARM_MS          500    // minimum time between two triggers
 #define SEND_REPEATS      3      // each trigger is sent several times (the display ignores the repeats)
+#define RANGE_STATUS_OK   11     // the sensor's own mark on a good reading
 
 // Battery: 3S lithium-ion pack (12.6 V full) through a divider to an ADC1 pin (see include/battery.h)
 #define BATTERY_ADC_PIN        0      // ESP32-C3 ADC1 pin (GPIO 0-4)
@@ -62,6 +63,7 @@ uint8_t batteryPct = 0;
 uint32_t lastStatusMs = 0;
 
 bool sensorOk = false;       // the sensor answered recently
+bool readingFailed = false;  // the sensor marked the last reading as failed (bright light does that often)
 uint32_t lastGoodMs = 0;     // last valid reading
 uint32_t lastRetryMs = 0;
 float idleMm = 0;            // current distance, smoothed (what the display checks against its idle window)
@@ -189,6 +191,7 @@ void handleSerial() {
 uint16_t readMm(bool &valid) {
   uint16_t d = sensor.readRangeContinuousMillimeters();  // 65535 on timeout
   valid = !sensor.timeoutOccurred() && sensor.last_status == 0;
+  readingFailed = ((sensor.readReg(VL53L0X::RESULT_RANGE_STATUS) >> 3) & 0x0F) != RANGE_STATUS_OK;
   return d;
 }
 
@@ -298,6 +301,10 @@ void loop() {
     noTargetStreak = 0;
     idleMm = idleMm <= 0 ? d : idleMm + (d - idleMm) * 0.25f;   // smoothed current distance
   }
+
+  // A failed reading usually says "nothing in range": not a rider. It tells nothing about the path, so leave it
+  // out. Only where nothing in range is the normal state (no target behind the beam) does it count, as "clear".
+  if (readingFailed && baseline < 8000) return;
 
   bool changed = abs((int)d - (int)baseline) > TRIGGER_DELTA_MM;
 

@@ -2,6 +2,7 @@
 #include "Arduino.h"
 struct VL53L0X {
   enum vcselPeriodType { VcselPeriodPreRange, VcselPeriodFinalRange };
+  enum regAddr { RESULT_RANGE_STATUS = 0x14 };
   uint8_t last_status = 0;
   void setTimeout(uint16_t) {}
   bool init() { return true; }
@@ -10,5 +11,6 @@ struct VL53L0X {
   void setMeasurementTimingBudget(uint32_t) {}
   void startContinuous() {}
   uint16_t readRangeContinuousMillimeters();   // takes 33 ms, like the real one
+  uint8_t readReg(uint8_t reg);                // only the range status: bits 3..6, 11 = a good reading
   bool timeoutOccurred() { return false; }
 };

@@ -395,7 +395,7 @@ flowchart LR
 
 1. At boot it starts the VL53L0X in its **long-range profile** (`LONG_RANGE_MODE`, reaches about 2 m) and reads it 30 times; the average is the **baseline** distance (keep the path clear during this).
 2. It keeps measuring continuously (about 33 ms per reading).
-3. If the reading differs from the baseline by more than `TRIGGER_DELTA_MM` (250 mm) for `CONFIRM_SAMPLES` (3) readings in a row, it counts as a crossing. The **time** of the crossing is the first of those readings.
+3. If the reading differs from the baseline by more than `TRIGGER_DELTA_MM` (250 mm) for `CONFIRM_SAMPLES` (3) readings in a row, it counts as a crossing. The **time** of the crossing is the first of those readings. Readings the sensor itself marks as failed are left out: in bright light it fails often and answers "nothing in range", which must not count as a rider. Only where nothing in range is the normal state (no target behind the beam) does such a reading count, as a clear path.
 4. It sends a trigger packet over ESP-NOW, with that time on its own clock, to the timer it is registered to (sent 3 times, to survive a lost packet) and will not trigger again until the path is clear and 500 ms have passed.
 5. While idle, the baseline slowly follows drift, so small changes in the scene do not cause false triggers.
 6. Once a second it sends a **status packet** (heartbeat) with its battery voltage and percentage, its current **idle distance** (smoothed) and a **sensor fault flag**. The display uses this to know the checkpoint is connected and ready.
@@ -768,6 +768,7 @@ The checkpoint prints `TRIGGER seq=... distance=... baseline=...` on its serial 
 | Whole display blinks | No checkpoint has been heard yet (power them) or neither is ready; see the link screen |
 | Checkpoint triggers constantly | Baseline measured while something was moving; restart with the path clear, or raise `TRIGGER_DELTA_MM` |
 | Checkpoint never triggers | Delta too large for the beam, or the beam is not actually shortened by the runner |
+| The timer starts although nobody passed | Install the current checkpoint program (older ones counted failed readings as a rider). Then check that the checkpoint and its target do not move: restart the checkpoint after moving either |
 | Link screen shows `1-2-` | The checkpoints are off, out of radio range, on a different channel, or run a program from before the radio power fix (install the display and both checkpoints again). Check each checkpoint's serial output for `status battery=...` lines |
 | Battery shows 0 % or a wrong value | Divider not connected, wrong ADC pin, or wrong `BATTERY_DIVIDER_RATIO`. The checkpoint prints the voltage as `status battery=<mV>`; compare it with a multimeter |
 | Display does not react to checkpoints | Different Wi-Fi channel, a Wi-Fi mode other than station set on one device, or the checkpoint is registered to a different timer (type `p` on the checkpoint, then register again) |
@@ -781,4 +782,4 @@ The checkpoint prints `TRIGGER seq=... distance=... baseline=...` on its serial 
 - **Same latency for both checkpoints:** the shortest radio travel time is the same at both ends and cancels out in the elapsed time.
 - **No encryption or authentication:** any ESP-NOW device on channel 1 with the right packet format can trigger the display.
 - **Fast or narrow objects:** an object passing through the beam faster than the sensor's sample time may be missed.
-- **1.5 - 2 m is the edge of the VL53L0X:** the long-range profile reaches it only with a good target and little sunlight, and it is noisier there (hence the larger `TRIGGER_DELTA_MM` and 3-sample confirmation). If it is not reliable outdoors, a VL53L1X sensor is the usual upgrade.
+- **1.5 - 2 m is the edge of the VL53L0X:** the long-range profile reaches it only with a good target and little sunlight, and it is noisier there (hence the larger `TRIGGER_DELTA_MM` and 3-sample confirmation). Indoors in daylight, with a target only 74 cm away, one reading in six failed; those are ignored, but a rider whose every reading failed would be missed. If it is not reliable outdoors, a VL53L1X sensor is the usual upgrade.
