@@ -537,7 +537,9 @@ The packet grew when fields were added, so **flash the display and both checkpoi
                                  | V+  <---- external supply           |
    Button                        +-------------------------------------+
  +-----------+
- |   GPIO 0  |---[ button ]--- GND      (internal pull-up, no resistor needed)
+ |   3V3     |---[ button ]---+
+ |   GPIO 0  |----------------+
+ |   GND     |---[ 10 kΩ ]----+         (the pin is LOW until the button is pressed)
  +-----------+
 ```
 
@@ -555,7 +557,7 @@ Checks the display board, the button and the battery divider without any checkpo
 | ESP32-C3 pin | Connects to |
 |---|---|
 | GPIO4, GPIO5, GPIO6 | DATA, CLK, LATCH of the driver board, with a common GND |
-| GPIO0 | button to GND |
+| GPIO0 | button to 3V3, with 10 kΩ from the pin to GND |
 | GPIO1 | battery divider for the 3S pack: battery + → 100 kΩ → this pin → 18 kΩ → GND, with 100 nF across the 18 kΩ (1.92 V at 12.6 V) |
 
 ```bash
@@ -669,7 +671,7 @@ On the website, under the three parts of *Load programs*, is one console for the
 | `NOT READY: the board moved, from 1750 to 1000 mm` | no longer ready (also `NOT READY: no board seen`) |
 | `TRIGGER seq=3 distance=640 baseline=1750 limit=1225` | a crossing: something at 640 mm, closer than the limit of 1225 mm |
 | `path clear again` | armed for the next crossing |
-| `button: pressed` / `button: released after 180 ms` | display: what its button does. Nothing when you press it = the pin never reaches GND |
+| `button: pressed` / `button: released after 180 ms` | display: what its button does. Nothing when you press it = the pin never reaches 3V3 |
 | `button: already pressed at start. ...` | display: check the button's two wires (see Wiring); it is ignored until it lets go |
 | `checkpoint 1 AA:..: heard 400 ms ago, ready, idle 1752 mm (wanted 300-1800), sensor ok, battery 63% (3900 mV)` | display, every 5 s |
 | `START by ...` / `FINISH by ...` | display; `heard N ms after the crossing` is the delay that was taken out of the time |
@@ -730,7 +732,7 @@ The port on macOS looks like `/dev/cu.usbmodemXXXX`. Do not use `/dev/cu.Bluetoo
 | `COUNTDOWN_SECONDS` | display | 300 | Start value of countdown mode (max 5999) |
 | `MIN_RACE_MS` | display | 200 | Ignore a finish trigger this soon after the start |
 | `LONG_PRESS_MS` | display | 1500 | Hold time for mode change |
-| `BUTTON_PIN` | display | 3 | Button input (to GND) |
+| `BUTTON_PIN` | display | 0 | Button input: HIGH while pressed |
 | `SEG_ACTIVE_HIGH`, `MSB_FIRST` | display | true, true | Shift register polarity and bit order |
 | `REVERSE_DIGITS` | display | true | Digit order (digit 1 = leftmost) |
 | `ROTATED_DIGITS_MASK` | display | `0x04` | Which digits are mounted upside down |
@@ -796,7 +798,7 @@ The checkpoint prints `TRIGGER seq=... distance=... baseline=... limit=...` on i
 | Display is dark | Display board not powered, grounds not shared, or DATA/CLK/LATCH on the wrong pins |
 | Digits scrambled or segments wrong | Check `HW_BIT`, `MSB_FIRST` and `SEG_ACTIVE_HIGH` |
 | Digits appear right-to-left | Toggle `REVERSE_DIGITS` |
-| The button does not reset | Connect the display in the website's console and press it. No `button:` line: check that one wire goes to GPIO 0 and the other to **GND** (not 3V3), and the contact. `already pressed at start`: the two wires are on legs that are always joined. `released after` and `reset -> ready`, then `START by ...`: the button works, and something passed a checkpoint right after |
+| The button does not reset | Connect the display in the website's console and press it. No `button:` line: check the button between **3V3** and GPIO 0, the 10 kΩ from GPIO 0 to GND, and the contact. `already pressed at start`: the button is connected all the time, for example by two legs that are always joined. `released after` and `reset -> ready`, then `START by ...`: the button works, and something passed a checkpoint right after |
 | Checkpoint prints "VL53L0X not found - check wiring (retrying)", display shows `E` | I2C wiring, wrong SDA/SCL pins, or no 3.3 V on the sensor. The checkpoint keeps retrying, no restart needed |
 | Display blinks and the link screen shows `r` | No board in place. Hold it still for 5 s; read the end of the checkpoint's `status` lines. Too far or nothing seen: re-aim, move the board closer, or change the range. Under bright light the long-range profile may not reach 1.8 m |
 | Whole display blinks | No checkpoint has been heard yet (power them) or neither is ready; see the link screen |

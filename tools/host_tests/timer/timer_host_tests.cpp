@@ -68,10 +68,14 @@ static const double BASE_DELAY = 4;
 static std::function<double(int from, const CheckpointPacket &)> lateness;
 
 uint32_t millis() { return (uint32_t)((world - boards[running].bootAt) * boards[running].rate); }
-static bool buttonHeld = false;            // the display's button connects its pin to GND
+// The display's button connects its pin to 3V3; a resistor holds the pin at GND while it is not pressed.
+static bool buttonHeld = false;
 static uint32_t dividerMv[3] = {1900, 1900, 1900};   // what each board's battery pin reads
 uint32_t analogReadMilliVolts(int) { return dividerMv[running]; }
-int digitalRead(int pin) { return running == DISPLAY && pin == BUTTON_PIN && buttonHeld ? LOW : HIGH; }
+int digitalRead(int pin) {
+  if (running == DISPLAY && pin == BUTTON_PIN) return buttonHeld ? HIGH : LOW;
+  return HIGH;
+}
 void delay(uint32_t ms) { world += ms; }
 HostSerial Serial;
 HostWiFi WiFi;

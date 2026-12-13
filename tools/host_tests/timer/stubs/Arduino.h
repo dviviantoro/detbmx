@@ -12,6 +12,7 @@
 #define LOW 0
 #define OUTPUT 1
 #define INPUT_PULLUP 2
+#define INPUT_PULLDOWN 3
 #define ARDUINO_USB_CDC_ON_BOOT 1
 
 uint32_t millis();                          // the running board's own clock

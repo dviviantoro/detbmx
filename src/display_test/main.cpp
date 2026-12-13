@@ -3,7 +3,7 @@
 //
 // Wiring (as the real display unit):
 //   74HC595 driver board  DATA -> GPIO4, CLK -> GPIO5, LATCH -> GPIO6, GND common with the ESP32
-//   button                GPIO0 to GND (internal pull-up)
+//   button                3V3 to GPIO0, 10 k from GPIO0 to GND
 //   battery (3S, 12.6 V)  battery + --- 100k ---+--- 18k --- GND, 100 nF across the 18k, the middle point to GPIO1
 //                         (1.92 V at 12.6 V; never 100k + 100k with this pack)
 //
@@ -144,7 +144,7 @@ uint32_t buttonChangedMs = 0;
 bool     skipRequested = false;
 
 void updateButton(uint32_t now) {
-    bool raw = digitalRead(PIN_BUTTON) == LOW;
+    bool raw = digitalRead(PIN_BUTTON) == HIGH;
     if (raw != buttonRaw) {
         buttonRaw = raw;
         buttonChangedMs = now;
@@ -234,7 +234,7 @@ void setup() {
     pinMode(PIN_DATA, OUTPUT);
     pinMode(PIN_CLK, OUTPUT);
     pinMode(PIN_LATCH, OUTPUT);
-    pinMode(PIN_BUTTON, INPUT_PULLUP);
+    pinMode(PIN_BUTTON, INPUT_PULLDOWN);
     show(0, 0, 0, 0);      // the driver powers up with random segments
     Serial.begin(115200);
 #if ARDUINO_USB_CDC_ON_BOOT

@@ -12,7 +12,7 @@
 // Two unlabeled checkpoints send ESP-NOW triggers. The FIRST checkpoint triggered starts the timer,
 // the OTHER checkpoint stops it (so you can swap them around freely).
 //
-// Button (GPIO BUTTON_PIN to GND):  short press = reset      long press (1.5 s) = next mode
+// Button (3V3 to GPIO BUTTON_PIN, pulled down by a resistor):  short press = reset      long press (1.5 s) = next mode
 // Modes (shown briefly as "P1", "P2", "P3" after a long press):
 //   1 STOPWATCH : counts up, SS.hh below 100 s, then MM:SS
 //   2 COUNTDOWN : counts down from COUNTDOWN_SECONDS (MM:SS), blinks 0.00 at zero
@@ -51,7 +51,7 @@
 #define PIN_DATA   4
 #define PIN_CLK    5
 #define PIN_LATCH  6
-#define BUTTON_PIN 0          // button between this pin and GND (internal pull-up used)
+#define BUTTON_PIN 0          // button between 3V3 and this pin, 10 k to GND: HIGH while pressed
 
 // ---------- Display settings ----------
 #define SEG_ACTIVE_HIGH     true
@@ -510,21 +510,21 @@ void render(uint32_t now) {
 
 // ======================= Button =======================
 // Every press is written to the serial log: nothing printed when it is pressed means the pin never
-// reaches GND (the button or its wires).
+// reaches 3V3 (the button or its wires).
 bool buttonDown = false, longFired = false;
 uint32_t buttonDownAt = 0;
 
 // A button that reads pressed at start is ignored until it lets go: usually two wires on legs that are
 // always joined inside a 4-leg button.
 void startButton() {
-  buttonDown = longFired = digitalRead(BUTTON_PIN) == LOW;
+  buttonDown = longFired = digitalRead(BUTTON_PIN) == HIGH;
   buttonDownAt = millis();
   if (buttonDown) Serial.println("button: already pressed at start. If nobody is pressing it, check its two wires");
 }
 
 void handleButton(uint32_t now) {
   static uint32_t lastChange = 0;
-  bool pressed = digitalRead(BUTTON_PIN) == LOW;
+  bool pressed = digitalRead(BUTTON_PIN) == HIGH;
 
   if (pressed != buttonDown && now - lastChange > 30) {  // debounce
     lastChange = now;
@@ -572,7 +572,7 @@ void setup() {
   pinMode(PIN_DATA, OUTPUT);
   pinMode(PIN_CLK, OUTPUT);
   pinMode(PIN_LATCH, OUTPUT);
-  pinMode(BUTTON_PIN, INPUT_PULLUP);
+  pinMode(BUTTON_PIN, INPUT_PULLDOWN);   // beside the resistor: keeps the pin at 0 without it too
   updateOwnBattery();
 
   // Lamp test: everything on for 1.5 s
