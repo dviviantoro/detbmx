@@ -24,7 +24,8 @@ uint32_t analogReadMilliVolts(int pin);      // the battery divider: a test can 
 
 struct HostSerial {
   void begin(unsigned long) {}
-  void setTxTimeoutMs(int) {}
+  void setTxTimeoutMs(int ms);                // how long a write may wait for a computer to read
+  size_t setTxBufferSize(size_t bytes);
   void printf(const char *format, ...) __attribute__((format(printf, 2, 3)));
   void print(const char *text) { printf("%s", text); }
   void println(const char *text) { printf("%s\n", text); }

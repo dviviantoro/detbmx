@@ -151,7 +151,7 @@
     partC3: ["ESP32-C3 board (Lolin C3 Mini). The brain of the display.", "Papan ESP32-C3 (Lolin C3 Mini). Otak layar."],
     partLed: ["Big 4-digit 7-segment display with its driver board (74HC595)", "Layar 7-segmen 4 angka yang besar beserta papan drivernya (74HC595)"],
     partPower: ["A power supply for the big display. Check the voltage printed on its board.", "Sumber daya untuk layar besar. Cek tegangan yang tertulis di papannya."],
-    partBtn: ["1 push button", "1 tombol tekan"],
+    partBtn: ["1 push button, and 1 resistor of 10 kΩ for it", "1 tombol tekan, dan 1 resistor 10 kΩ untuknya"],
     partEsp: ["ESP32-C3 board (Lolin C3 Mini or ESP32-C3 Super Mini). The brain of a checkpoint.", "Papan ESP32-C3 (Lolin C3 Mini atau ESP32-C3 Super Mini). Otak sebuah pos."],
     partTof: ["VL53L0X distance sensor", "Sensor jarak VL53L0X"],
     partTarget: ["A flat, light-coloured board for the sensor to look at", "Papan datar berwarna terang untuk dilihat sensor"],
@@ -192,8 +192,8 @@
     mw4: ["The middle point to pin {pin} of the board", "Titik tengah ke kaki {pin} di papan"],
     powerNote: ["For a first test, power each board from USB. For the real thing, each device runs from its own 3-cell lithium pack (12.6 V full). Never connect the pack straight to a board: first set a step-down (buck) converter to 5 V, check it with a meter, then feed the board's 5V pin from it. Charge the pack with a charger made for 3 cells.",
                 "Untuk uji coba pertama, beri daya tiap papan dari USB. Untuk dipakai sungguhan, tiap alat berjalan dari paket baterai lithium 3 sel miliknya sendiri (12,6 V penuh). Jangan sambungkan paket baterai langsung ke papan: setel dulu penurun tegangan (buck) ke 5 V, cek dengan multimeter, baru sambungkan ke kaki 5V papan. Isi ulang paket baterai dengan pengisi daya khusus 3 sel."],
-    wiringTech: ["Pins in detail: the display unit uses GPIO 4 (DATA), 5 (CLK), 6 (LATCH), 3 (button) and 1 (battery). A checkpoint uses GPIO 8 (SDA), 9 (SCL) and 0 (battery). The battery meter assumes a 3-cell lithium pack (12.6 V full) through 100 kΩ + 18 kΩ. More detail, settings and the code are in the README on GitHub.",
-                 "Kaki secara rinci: unit layar memakai GPIO 4 (DATA), 5 (CLK), 6 (LATCH), 3 (tombol) dan 1 (baterai). Sebuah pos memakai GPIO 8 (SDA), 9 (SCL) dan 0 (baterai). Pengukur baterai mengandaikan paket lithium 3 sel (12,6 V penuh) lewat 100 kΩ + 18 kΩ. Rincian lain, pengaturan, dan kodenya ada di README di GitHub."],
+    wiringTech: ["Pins in detail: the display unit uses GPIO 4 (DATA), 5 (CLK), 6 (LATCH), 0 (button: to 3V3, with 10 kΩ to GND) and 1 (battery). A checkpoint uses GPIO 8 (SDA), 9 (SCL) and 0 (battery). The battery meter assumes a 3-cell lithium pack (12.6 V full) through 100 kΩ + 18 kΩ. More detail, settings and the code are in the README on GitHub.",
+                 "Kaki secara rinci: unit layar memakai GPIO 4 (DATA), 5 (CLK), 6 (LATCH), 0 (tombol: ke 3V3, dengan 10 kΩ ke GND) dan 1 (baterai). Sebuah pos memakai GPIO 8 (SDA), 9 (SCL) dan 0 (baterai). Pengukur baterai mengandaikan paket lithium 3 sel (12,6 V penuh) lewat 100 kΩ + 18 kΩ. Rincian lain, pengaturan, dan kodenya ada di README di GitHub."],
 
     // ---- 2. load programs ----
     installTitle: ["Load the programs: timer first", "Isi program: timer dulu"],
@@ -348,7 +348,7 @@
     btnTap: ["Tap", "Tekan sebentar"], btnTapDo: ["Reset. Ready for the next run.", "Reset. Siap untuk lari berikutnya."],
     btnHold: ["Hold for 1½ seconds", "Tahan 1,5 detik"], btnHoldDo: ["Next mode (see below).", "Mode berikutnya (lihat di bawah)."],
     modesTitle: ["The three modes", "Tiga mode"],
-    modeP1: ["Stopwatch", "Stopwatch"], modeP1d: ["Counts up. Shows seconds and hundredths, like 12.34. After 100 seconds it shows minutes and seconds, like 01:40.", "Menghitung maju. Menampilkan detik dan seperseratus detik, seperti 12.34. Setelah 100 detik menampilkan menit dan detik, seperti 01:40."],
+    modeP1: ["Stopwatch", "Stopwatch"], modeP1d: ["Counts up. Shows seconds and hundredths, like 12.34. After 100 seconds it shows minutes and seconds, like 1:40.", "Menghitung maju. Menampilkan detik dan seperseratus detik, seperti 12.34. Setelah 100 detik menampilkan menit dan detik, seperti 1:40."],
     modeP2: ["Countdown", "Hitung mundur"], modeP2d: ["Counts down from 5:00. Starts and stops with the checkpoints. Blinks 0.00 at the end.", "Menghitung mundur dari 5:00. Mulai dan berhenti bersama pos. Berkedip 0.00 di akhir."],
     modeP3: ["Test", "Tes"], modeP3d: ["Every digit counts 0 to 9. Use it to check the lights.", "Tiap angka menghitung 0 sampai 9. Pakai untuk memeriksa lampunya."],
     modeNote: ["After you hold the button, the display shows P1, P2 or P3 for a moment.", "Setelah menahan tombol, layar menampilkan P1, P2 atau P3 sebentar."],

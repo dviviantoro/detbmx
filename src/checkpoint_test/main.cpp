@@ -13,8 +13,8 @@
 //                                              that puts 6.3 V on the pin.
 //
 // The sensor is set up exactly like src/checkpoint/main.cpp (long-range profile, 33 ms per reading), so the
-// numbers are the ones the real checkpoint would see. Point it at a light, flat target 1.5 to 2 m away: that is
-// the idle distance the display wants. If the sensor does not answer, the test scans the I2C bus once, retries
+// numbers are the ones the real checkpoint would see. Point it at a light, flat target 30 cm to 1.8 m away, where
+// the checkpoint's board will stand. If the sensor does not answer, the test scans the I2C bus once, retries
 // every 2 s and keeps logging the battery.
 #include <Arduino.h>
 #include <Wire.h>

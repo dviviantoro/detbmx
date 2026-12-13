@@ -52,6 +52,8 @@ struct Board {
   uint8_t protocols = 0;         // set by esp_wifi_set_protocol
   int rateMode = 0, rate_ = 0;   // set by esp_now_set_peer_rate_config
   std::string out, in;           // its serial port: what it printed, what was typed to it
+  int txWaitMs = 100;            // the library's defaults for the log port
+  size_t txBuffer = 256;
 };
 static Board boards[BOARDS];
 static BoardId running = DISPLAY;
@@ -91,6 +93,8 @@ void HostSerial::printf(const char *format, ...) {
   boards[running].out += text;
   if (getenv("TIMER_TEST_LOG")) ::printf("%8.0f %s| %s", world, NAMES[running], text);
 }
+void HostSerial::setTxTimeoutMs(int ms) { boards[running].txWaitMs = ms; }
+size_t HostSerial::setTxBufferSize(size_t bytes) { return boards[running].txBuffer = bytes; }
 int HostSerial::available() { return (int)boards[running].in.size(); }
 int HostSerial::read() {
   if (boards[running].in.empty()) return -1;
@@ -317,6 +321,8 @@ int main() {
   runUntil(30000);
   check(display::sensorState(0, display::sources[0].lastSeen) == display::SS_READY &&
         display::sensorState(1, display::sources[1].lastSeen) == display::SS_READY, "both checkpoints are ready");
+  check(boards[DISPLAY].txWaitMs == 0 && boards[DISPLAY].txBuffer >= 1024,
+        "the display never waits for a computer to read its log, and a whole report fits its buffer");
 
   check((boards[DISPLAY].protocols & WIFI_PROTOCOL_LR) && (boards[CP1].protocols & WIFI_PROTOCOL_LR) &&
         (boards[CP2].protocols & WIFI_PROTOCOL_LR), "all three boards listen in long range mode");

@@ -18,7 +18,7 @@ Two products that work on their own and fit together on a BMX start hill:
 >
 > The gate pages also **pair** each controller with its light indicator from the browser. The **Lights** page explains every light, ring, sound and screen of both products: what it means and what to do.
 
-> **Status:** both products build, and the logic of each is ported to the in-browser simulators and checked against the real C++ headers from the command line (see [Tests and tools](#tests-and-tools)). Single devices have been tried on hardware with the bench tests (`*_test`): the gate controller, and on their new pins the light rings, the battery readings and the checkpoint's distance sensor. Of the real programs, only the timer display and one checkpoint have been run together (radio link and crossing timing). **The gate programs, the second checkpoint, the browser installers, the pairing and the radio range have not been tested on hardware yet.**
+> **Status:** both products build, and the logic of each is ported to the in-browser simulators and checked against the real C++ headers from the command line (see [Tests and tools](#tests-and-tools)). Single devices have been tried on hardware with the bench tests (`*_test`): the gate controller, and on their new pins the light rings, the battery readings and the checkpoint's distance sensor. Of the real programs, only the timer's have been run together: the display and both checkpoints. **The gate programs, the browser installers, the pairing and the radio range have not been tested on hardware yet.**
 
 ## Repository layout
 
@@ -51,7 +51,7 @@ node --test tools/web_tests/serial_helper.test.mjs   # the browser's Web Serial 
 
 # Timer set
 ./tools/run-timer-host-tests.sh            # the real display and checkpoint programs with simulated clocks, sensors and late or lost packets (needs a C++17 compiler)
-node tools/sim-test.js                     # the in-browser display simulator: 141 checks
+node tools/sim-test.js                     # the in-browser display simulator
 node tools/peer-test.js                    # address and settings image, partition table and install manifest against protocol.h
 node --test tools/web_tests/console_core.test.mjs   # the logic of the website's console panels, and that their hints match what the programs print
 
@@ -348,7 +348,7 @@ All three devices are battery powered and measure their own battery. The big dis
 
 The two checkpoints are **not labeled**. The first one triggered starts the timer, the other one stops it. You can swap them or run the course in the opposite direction without changing anything.
 
-> **Status:** the display driver and digit mapping were tested on the real display (segment order and digit order confirmed). On 2026-12-13 the display and one checkpoint were run together on a desk: the long range ESP-NOW link worked (500 of 500 packets each way) and the displayed times matched timed test runs, also with messages held back and after a checkpoint restart. In those runs the sensor reading and the finish were faked. The settings, the 70 % trigger rule, the ready-after-5-seconds rule and the console came after that and have been checked on a computer and in a headless browser only (the ready rule also against 100 s of readings recorded from a real checkpoint). **Not yet tested on hardware:** the settings and the console, a real crossing, the second checkpoint, range on a track, and the display's status screens. The race logic is also checked in the in-browser simulator (`node tools/sim-test.js`) and with the real programs on a computer (`./tools/run-timer-host-tests.sh`).
+> **Status:** the display driver and digit mapping were tested on the real display (segment order and digit order confirmed). On 2026-12-13, on a desk: the long range ESP-NOW link worked (500 of 500 packets each way), the displayed times matched timed test runs (sensor reading and finish faked), also with messages held back and after a checkpoint restart, both checkpoints connected to the display and became ready, and the console on the website showed their logs. The ready-after-5-seconds rule was also checked against 100 s of readings recorded from a real checkpoint. **Not yet confirmed on hardware:** crossings timed on a track, the range there, changing the settings from the website, and the battery percentages against a multimeter. The race logic is also checked in the in-browser simulator (`node tools/sim-test.js`) and with the real programs on a computer (`./tools/run-timer-host-tests.sh`).
 
 ---
 
@@ -494,8 +494,10 @@ After a long press the display shows `P1`, `P2` or `P3` for about a second.
 | Mode | Name | Behaviour |
 |---|---|---|
 | `P1` | Stopwatch | Counts up from `0.00`. Shows `SS.hh` (seconds and hundredths) below 100 s, then `MM:SS`. |
-| `P2` | Countdown | Counts down from `COUNTDOWN_SECONDS` (default 5:00) in `MM:SS`, then `SS.hh` below 100 s. Starts and stops with the checkpoints. Blinks `0.00` at zero. A time never starts with a zero: the first place stays dark below 10 s (and below 10 min). |
+| `P2` | Countdown | Counts down from `COUNTDOWN_SECONDS` (default 5:00) in `MM:SS`, then `SS.hh` below 100 s. Starts and stops with the checkpoints. Blinks `0.00` at zero. |
 | `P3` | Test | All four digits show 0 to 9, changing every second. Used to check the display. Checkpoints are ignored. |
+
+In every mode a time has no zero in front: the first place stays dark below 10 s (and, in `MM:SS`, below 10 min).
 
 At power-up all segments, dots and the colon light for 1.5 s as a lamp test.
 
@@ -642,7 +644,7 @@ Every device runs from a **3-cell lithium-ion pack (12.6 V full)** and measures 
 - **The boards cannot run from 12.6 V.** Power each one from its pack through a step-down (buck) converter set to 5 V, into the 5V / VIN pin, and charge the pack with a 3-cell charger.
 - Use an **ADC1** pin (GPIO 0 to 4 on the ESP32-C3). GPIO5, the only ADC2 pin, does not work with this Arduino core.
 - The divider draws about 0.1 mA all the time, so disconnect the pack when the timer is put away.
-- The display shows 0 % when powered from USB only with no battery connected, or when the pin floats. That is expected until the battery is wired.
+- A battery screen shows `--` when there is nothing to measure: the pin reads less than a 5 V pack would give (USB power only, or no divider). A loose pin can read more, and then shows a small number.
 
 #### Display segment mapping (measured, for reference)
 
@@ -781,7 +783,7 @@ Open the display's serial monitor (115200) and type:
 The website simulator and the logic behind it are checked from the command line:
 
 ```bash
-node tools/sim-test.js     # the in-browser port of the display firmware: 146 checks
+node tools/sim-test.js     # the in-browser port of the display firmware
 node tools/peer-test.js    # the address image, the partition table and the install manifest against the real protocol.h
 ```
 
@@ -806,7 +808,7 @@ The checkpoint prints `TRIGGER seq=... distance=... baseline=... limit=...` on i
 | Checkpoint never triggers | It is not ready (see `status`), or the runner does not come closer than the limit (see `READY: ... triggers below` in its log): raise the trigger percent, or move the checkpoint |
 | The timer starts although nobody passed | Install the current checkpoint program (older ones counted failed readings as a rider). Then check that nobody moved a board and that neither the checkpoint nor its board shakes |
 | Link screen shows `1-2-` | The checkpoints are off, out of radio range, on a different channel, or run a program from before the radio power fix (install the display and both checkpoints again). Check each checkpoint's serial output for `status battery=...` lines |
-| Battery shows 0 % or a wrong value | Divider not connected, wrong ADC pin, or wrong `BATTERY_DIVIDER_RATIO`. The checkpoint prints the voltage as `status battery=<mV>`; compare it with a multimeter |
+| A battery screen shows `--`, 0 or a wrong number | Divider not connected, wrong ADC pin, or wrong `BATTERY_DIVIDER_RATIO`. The checkpoint prints the voltage as `status battery=<mV>`; compare it with a multimeter |
 | Display does not react to checkpoints | Different Wi-Fi channel, a Wi-Fi mode other than station set on one device, or the checkpoint is registered to a different timer (type `p` on the checkpoint, then register again) |
 | Checkpoint prints `timer does not answer` | The timer is off or out of range, or the address stored in the checkpoint is not this timer's. Read `DETBMX timer=...` on the timer and register that address |
 | First crossing starts, nothing stops it | Both triggers came from the same checkpoint; the other one is not reaching the display |
@@ -820,3 +822,4 @@ The checkpoint prints `TRIGGER seq=... distance=... baseline=... limit=...` on i
 - **Fast or narrow objects:** an object passing through the beam faster than the sensor's sample time may be missed.
 - **1.8 m is near the edge of the VL53L0X:** the long-range profile reaches it only with a good target and little sunlight, and it is noisier there (hence the 3-sample confirmation and the one-second middle values). Indoors in daylight, with a target only 74 cm away, one reading in six failed; those are ignored, but a rider whose every reading failed would be missed. If it is not reliable outdoors, a VL53L1X sensor is the usual upgrade.
 - **A board moved closer looks like a rider** for the first 2 seconds, until the checkpoint sees that it stays there. Press the button after adjusting boards.
+- **Do not stand in a beam:** anything that stays there for 2 seconds counts as a moved board. That checkpoint is then not ready until it has seen its board for 5 seconds again.

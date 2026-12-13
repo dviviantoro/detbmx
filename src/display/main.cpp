@@ -31,7 +31,8 @@
 // for 5 s inside its range (30 - 180 cm unless set otherwise).
 // While a checkpoint is NOT ready, its half of the display blinks on every screen before the race:
 //   digits 1-2 blink = checkpoint 1 not ready      digits 3-4 blink = checkpoint 2 not ready
-// Nothing blinking = both checkpoints ready. (It is only an indicator: a trigger still starts the timer.)
+// Nothing blinking = both checkpoints ready. A checkpoint that is not ready sends no crossings; the display
+// itself locks nothing and times whatever it receives.
 //
 // Low battery (below LOW_BATTERY_PCT): that battery's screen blinks. LOW_BATTERY_DOTS (off) can also blink
 // a dot on every screen: dot 1 = checkpoint 1, dot 2 = checkpoint 2, dot 4 = this display. Dot 2 is also the
@@ -568,7 +569,13 @@ void handleSerial() {
 }
 
 void setup() {
+#if ARDUINO_USB_CDC_ON_BOOT
+  Serial.setTxBufferSize(1024);   // a whole report at once
+#endif
   Serial.begin(115200);
+#if ARDUINO_USB_CDC_ON_BOOT
+  Serial.setTxTimeoutMs(0);       // never freeze the display when a computer is connected but not reading
+#endif
   pinMode(PIN_DATA, OUTPUT);
   pinMode(PIN_CLK, OUTPUT);
   pinMode(PIN_LATCH, OUTPUT);
