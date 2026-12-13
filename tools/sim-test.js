@@ -78,20 +78,22 @@ eq(C.batteryPercentFromMv(11160), 17, 'battery curve interpolates (11160 mV pack
   const link = []; s.page = '';
   for (let i = 0; i < 700; i++) { s.advanceTo(s.now + 16); if (s.page === 'link') { link.push(frameText(s)); break; } }
   eq(link[0], [FONT[1], SEG.O, FONT[2], SEG.O].map((b) => b.toString(16).padStart(2, '0')).join(' '), 'link page shows 1o2o');
-  // battery page of A (12600 mV = 100 % -> "b0:FU" style, FU)
-  let fu = null;
-  for (let i = 0; i < 800; i++) { s.advanceTo(s.now + 16); if (s.page === 'bat1') { fu = s.frame.slice(); break; } }
-  eq(fu, [SEG.B, FONT[1] | 0x80, SEG.F | 0x80, SEG.U], 'checkpoint 1 at 4.20 V shows b1:FU');
+  // battery page of A (12600 mV = 100 %, shown as 99: two places)
+  let full = null;
+  for (let i = 0; i < 800; i++) { s.advanceTo(s.now + 16); if (s.page === 'bat1') { full = s.frame.slice(); break; } }
+  eq(full, [SEG.B, FONT[1] | 0x80, FONT[9] | 0x80, FONT[9]], 'checkpoint 1 at 4.20 V shows b1:99');
 }
 
-// ---- 5. only one checkpoint -> battery page only for the connected one ----
+// ---- 5. only one checkpoint -> the other battery page shows "--" ----
 {
   const s = mk();
   s.setCpPower(0, true);
-  const seen = new Set();
-  for (let i = 0; i < 12000 / 16; i++) { s.advanceTo(s.now + 16); seen.add(s.page); }
+  const seen = new Set(); let off = null;
+  run(s, 8000);
+  for (let i = 0; i < 12000 / 16; i++) { s.advanceTo(s.now + 16); seen.add(s.page); if (s.page === 'bat2' && s.frame[3]) off = s.frame.slice(); }
   ok(seen.has('ready'), 'the start-time page is always part of the cycle');
-  ok(seen.has('bat1') && !seen.has('bat2'), 'battery page only for the connected checkpoint');
+  ok(seen.has('bat1') && seen.has('bat2'), 'all three battery pages are shown');
+  eq(off, [SEG.B, FONT[2] | 0x80, SEG.MINUS | 0x80, SEG.MINUS], 'a checkpoint that is not connected shows b2:--');
 }
 
 // ---- 6. a race: start on A, finish on B ----
@@ -223,7 +225,23 @@ eq(C.batteryPercentFromMv(11160), 17, 'battery curve interpolates (11160 mV pack
 }
 
 
-// ---- 14. low-battery dots ----
+// ---- 13b. battery pages: 0-99, no leading zero, "--" without a battery ----
+{
+  const s = mk(); bootWithCheckpoints(s);
+  const page = (name) => { for (let i = 0; i < 1500; i++) { s.advanceTo(s.now + 16); if (s.page === name && s.frame[0]) return s.frame.slice(); } return null; };
+  s.ownMv = 10800; run(s, 3000);
+  eq(page('bat0'), [SEG.B, FONT[0] | 0x80, 0x80, FONT[5]], 'display at 5 % shows b0: 5');
+  s.ownMv = 0; run(s, 3000);
+  eq(page('bat0'), [SEG.B, FONT[0] | 0x80, SEG.MINUS | 0x80, SEG.MINUS], 'no battery on the display shows b0:--');
+  eq(C.CFG.LOW_BATTERY_DOTS, false, 'low-battery dots are switched off');
+  s.cps[0].mv = 10800; s.cps[1].mv = 10800; s.ownMv = 10800; run(s, 4000);
+  let dot = false;
+  for (let i = 0; i < 12000 / 16; i++) { s.advanceTo(s.now + 16); if (s.page === 'link' && ((s.frame[0] | s.frame[1] | s.frame[3]) & 0x80)) dot = true; }
+  ok(!dot, 'all three batteries low: no dot blinks');
+}
+
+// ---- 14. low-battery dots (an option, off by default) ----
+C.CFG.LOW_BATTERY_DOTS = true;
 const DP = 0x80;
 function dotsOver(sim, digit, ms, step = 16) {   // set of dp states seen on `digit`
   const seen = new Set();

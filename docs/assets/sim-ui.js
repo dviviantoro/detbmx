@@ -119,13 +119,16 @@
     return parts.length ? parts.join(' ') : t('sayReady');
   }
 
+  // as the display writes it: 0 - 99, "--" without a reading
+  function percent(mv, pct) { return mv >= Core.CFG.NO_BATTERY_MV ? Math.min(99, pct) : '--'; }
+
   function pageNote() {
     if (!timerOn() || sim.state !== Core.ST_READY || sim.now < sim.bannerUntil || sim.mode === Core.MODE_TEST) return '';
     switch (sim.page) {
       case 'link': return t('pgLink');
-      case 'bat0': return t('pgBat0', { p: sim.ownPct });
-      case 'bat1': return t('pgBat1', { p: sim.sources[0].pct });
-      case 'bat2': return t('pgBat2', { p: sim.sources[1].pct });
+      case 'bat0': return t('pgBat0', { p: percent(sim.ownMv, sim.ownPct) });
+      case 'bat1': return t('pgBat1', { p: percent(sim.connected(0) ? sim.sources[0].mv : 0, sim.sources[0].pct) });
+      case 'bat2': return t('pgBat2', { p: percent(sim.connected(1) ? sim.sources[1].mv : 0, sim.sources[1].pct) });
       case 'ready': return t('pgReady');
       default: return '';
     }

@@ -21,7 +21,8 @@
 // Before a race (state READY) the display cycles through status screens:
 //   "1o2o"  link:    checkpoint 1 and 2. o = ready, - = no signal for LINK_TIMEOUT_MS,
 //                    E = distance sensor not available, r = idle distance out of range
-//   "b0:85" battery: b + device (0 = this display, 1 / 2 = checkpoints) + percent, "FU" = 100 %
+//   "b0:85" battery: b + device (0 = this display, 1 / 2 = checkpoints) + percent 0 - 99,
+//                    "--" = no reading (checkpoint not connected, or no battery on that board)
 //   " 0.00" ready:   the timer start value (no zero in front of a time)
 // Checkpoints are numbered 1 and 2 in the order they were first heard.
 //
@@ -32,10 +33,9 @@
 //   digits 1-2 blink = checkpoint 1 not ready      digits 3-4 blink = checkpoint 2 not ready
 // Nothing blinking = both checkpoints ready. (It is only an indicator: a trigger still starts the timer.)
 //
-// Low battery (below LOW_BATTERY_PCT) is also shown on the decimal points, on every screen:
-//   dot 1 (first digit)  blinks = checkpoint 1 low      dot 4 (last digit) blinks = this display low
-//   dot 2 (second digit) blinks = checkpoint 2 low      dot 3 is not used for this
-// Dot 2 is also the lower half of the colon / the decimal point, so a low checkpoint 2 makes those blink.
+// Low battery (below LOW_BATTERY_PCT): that battery's screen blinks. LOW_BATTERY_DOTS (off) can also blink
+// a dot on every screen: dot 1 = checkpoint 1, dot 2 = checkpoint 2, dot 4 = this display. Dot 2 is also the
+// lower half of the colon / the decimal point, so it then blinks with the time.
 //
 // Serial (115200): r = reset, m = next mode, a / b = simulate a trigger of checkpoint A / B,
 //                  A / B = simulate a heartbeat of a ready checkpoint (test without hardware).
@@ -66,9 +66,10 @@
 #define LINK_TIMEOUT_MS     3500   // checkpoint counts as disconnected after this long without a packet
 #define READY_INDICATOR     true   // false switches the blinking "not ready" halves off
 #define READY_BLINK_MS      500    // digits are shown for this long, then blank for this long
-#define LOW_BATTERY_PCT     15     // below this the battery page and the device's dot blink
+#define LOW_BATTERY_PCT     15     // below this that battery's page blinks
 #define LOW_BATTERY_CLEAR_PCT 18   // the dot only stops again at or above this (no flicker near the limit)
-#define LOW_BATTERY_DOTS    true   // false switches the dot indicators off
+#define LOW_BATTERY_DOTS    false  // true also blinks a dot on every screen while a battery is low
+#define NO_BATTERY_MV       5000   // below this there is no battery to measure (USB power, or no divider)
 #define DOT_BLINK_MS        400    // dot is on for this long, then off for this long
 #define ADDRESS_LINE_MS     2000   // how often the serial port repeats this display's address
 #define REPORT_MS           5000   // how often the serial port says what each checkpoint reports
@@ -83,8 +84,6 @@ const uint8_t SEG_P = 0x73;
 const uint8_t SEG_DP = 0x80;
 const uint8_t SEG_B = 0x7C;      // lowercase b
 const uint8_t SEG_O = 0x5C;      // lowercase o
-const uint8_t SEG_F = 0x71;
-const uint8_t SEG_U = 0x3E;
 const uint8_t SEG_MINUS = 0x40;
 const uint8_t SEG_E = 0x79;      // E: sensor not available
 const uint8_t SEG_R = 0x50;      // lowercase r: connected, but its board is not (yet) in place
@@ -336,18 +335,21 @@ void renderLink(uint32_t now) {
   frame[3] = stateGlyph(1, now);
 }
 
-// "b1:85": battery of device `id` (0 = this display, 1 / 2 = checkpoints). 100 % shows "FU" (full).
-void renderBattery(int id, uint8_t pct, uint32_t now) {
-  if (pct < LOW_BATTERY_PCT && (now / 400) % 2 == 1) return;  // blink when low
+// "b1:85": battery of device `id` (0 = this display, 1 / 2 = checkpoints), 0 - 99 %.
+// "b1:--" = no reading: not connected (mv = 0), or nothing on its battery pin.
+void renderBattery(int id, uint16_t mv, uint8_t pct, uint32_t now) {
+  const bool known = mv >= NO_BATTERY_MV;
+  if (known && pct < LOW_BATTERY_PCT && (now / 400) % 2 == 1) return;  // blink when low
   frame[0] = SEG_B;
   frame[1] = FONT[id] | SEG_DP;  // dp of digit 2 + dp of digit 3 = colon
-  if (pct >= 100) {
-    frame[2] = SEG_F | SEG_DP;
-    frame[3] = SEG_U;
-  } else {
-    frame[2] = FONT[pct / 10] | SEG_DP;
-    frame[3] = FONT[pct % 10];
+  if (!known) {
+    frame[2] = SEG_MINUS | SEG_DP;
+    frame[3] = SEG_MINUS;
+    return;
   }
+  if (pct > 99) pct = 99;        // two places
+  frame[2] = leading(pct / 10) | SEG_DP;
+  frame[3] = FONT[pct % 10];
 }
 
 // Blanks the half of the display that belongs to a checkpoint that is not ready:
@@ -359,20 +361,11 @@ void applyNotReadyBlink(uint32_t now) {
   if (sensorState(1, now) != SS_READY) frame[2] = frame[3] = 0;
 }
 
-// Shown while READY: link status, each battery (of the connected checkpoints), then the start time.
+// Shown while READY: link status, the three batteries, then the start time.
 void renderStatus(uint32_t now) {
   enum { PG_LINK, PG_BAT_OWN, PG_BAT_CP1, PG_BAT_CP2, PG_READY };
-  uint8_t pages[5];
-  uint16_t dur[5];
-  int n = 0;
-  auto add = [&](uint8_t pg, uint16_t ms) { pages[n] = pg; dur[n] = ms; n++; };
-
-  bool c1 = connected(0, now), c2 = connected(1, now);
-  add(PG_LINK, 2000);
-  add(PG_BAT_OWN, 1500);
-  if (c1) add(PG_BAT_CP1, 1500);
-  if (c2) add(PG_BAT_CP2, 1500);
-  add(PG_READY, 3000);
+  static const uint16_t dur[] = {2000, 1500, 1500, 1500, 3000};
+  const int n = sizeof(dur) / sizeof(dur[0]);
 
   uint32_t total = 0;
   for (int i = 0; i < n; i++) total += dur[i];
@@ -380,11 +373,13 @@ void renderStatus(uint32_t now) {
   int i = 0;
   while (t >= dur[i]) { t -= dur[i]; i++; }
 
-  switch (pages[i]) {
+  const uint16_t mv1 = connected(0, now) ? sources[0].mv : 0;   // no old value of a checkpoint that is gone
+  const uint16_t mv2 = connected(1, now) ? sources[1].mv : 0;
+  switch (i) {
     case PG_LINK:    renderLink(now); break;
-    case PG_BAT_OWN: renderBattery(0, ownPct, now); break;
-    case PG_BAT_CP1: renderBattery(1, sources[0].pct, now); break;
-    case PG_BAT_CP2: renderBattery(2, sources[1].pct, now); break;
+    case PG_BAT_OWN: renderBattery(0, ownMv, ownPct, now); break;
+    case PG_BAT_CP1: renderBattery(1, mv1, sources[0].pct, now); break;
+    case PG_BAT_CP2: renderBattery(2, mv2, sources[1].pct, now); break;
     default:         renderReadyTime(); break;
   }
 }
@@ -478,8 +473,9 @@ void logReadiness(uint32_t now) {
   }
 }
 
-// What every checkpoint last reported, for the serial log.
+// This display's battery and what every checkpoint last reported, for the serial log.
 void printCheckpoints(uint32_t now) {
+  Serial.printf("display battery %u%% (%u mV)\n", ownPct, ownMv);
   if (!sources[0].used) Serial.println("no checkpoint heard yet");
   for (int i = 0; i < 4; i++) {
     const Source &src = sources[i];

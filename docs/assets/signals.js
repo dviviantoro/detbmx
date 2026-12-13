@@ -101,8 +101,8 @@
     { f: '1,o,2,o', ms: 2000, key: 'sg_c_link' },
     { f: 'b,0.,8.,5', ms: 1500, key: 'sg_c_b0' },
     { f: 'b,1.,9.,0', ms: 1500, key: 'sg_c_b1' },
-    { f: 'b,2.,F.,U', ms: 1500, key: 'sg_c_b2' },
-    { f: '0,0.,0,0', ms: 3000, key: 'sg_c_time' }
+    { f: 'b,2.,9.,9', ms: 1500, key: 'sg_c_b2' },
+    { f: ',0.,0,0', ms: 3000, key: 'sg_c_time' }
   ];
   var bigSvg = document.getElementById('sg-cycle'), bigText = document.getElementById('sg-cycle-text');
   var dots = document.getElementById('sg-cycle-dots');

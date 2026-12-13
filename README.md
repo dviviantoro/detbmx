@@ -429,12 +429,12 @@ While the timer is ready (not started), the display cycles through status screen
 | Screen | Example | Meaning | Time |
 |---|---|---|---|
 | Link | `1o2o` | Checkpoint 1 and 2. `o` = ready, `-` = no signal, `E` = sensor not available, `r` = no board in place. `1o2-` means checkpoint 2 is offline. | 2 s |
-| Battery, this display | `b0:85` | `b` = battery, `0` = this display unit, then percent | 1.5 s |
-| Battery, checkpoint 1 | `b1:72` | Only shown while checkpoint 1 is connected | 1.5 s |
-| Battery, checkpoint 2 | `b2:FU` | Only shown while checkpoint 2 is connected. `FU` = 100 % (full) | 1.5 s |
+| Battery, this display | `b0:85` | `b` = battery, `0` = this display unit, then percent, 0 to 99 | 1.5 s |
+| Battery, checkpoint 1 | `b1:72` | `b1:--` while checkpoint 1 is not connected | 1.5 s |
+| Battery, checkpoint 2 | `b2: 5` | `b2:--` while checkpoint 2 is not connected | 1.5 s |
 | Ready | `0.00` (or `5:00` in countdown mode) | The start value. Steady = go. | 3 s |
 
-A battery page blinks when its charge is below 15 %. The cycle stops as soon as the race starts. Status screens are not shown in test mode.
+A battery page blinks when its charge is below 15 %. `--` means there is no reading: the checkpoint is not connected, or the board's battery pin sees less than 5 V (USB power, no divider). The cycle stops as soon as the race starts, so after a race reset the timer to see the batteries again. Status screens are not shown in test mode.
 
 #### Ready check
 
@@ -479,22 +479,13 @@ Notes:
 
 They are chosen on the website (*Load programs*, part C) and written into the checkpoint together with the timer's address, so each checkpoint can have its own. To change them later without installing again, send `set 30 180 70` over USB (the website's console has a button for it). Choosing the range outside what the sensor can reach only means the checkpoint never shows as ready.
 
-#### Low-battery dots
+#### Low-battery warning
 
-A low battery is also shown on the **decimal points**, on every screen (status screens, running, and the frozen result):
+A low battery (below `LOW_BATTERY_PCT`, 15 %) makes its own battery screen blink before a race. The percent comes from the voltage: 15 % is a pack of about 11.1 V, 0 % about 10 V.
 
-| Dot | Digit | Blinks when |
-|---|---|---|
-| 1 | first digit | checkpoint 1 is low |
-| 2 | second digit | checkpoint 2 is low |
-| 3 | third digit | never used |
-| 4 | last digit | this display unit is low |
+If the percent looks wrong, compare the voltage in the serial log (`display battery 63% (11701 mV)`, `checkpoint 1 ... battery 3% (10488 mV)`) with a multimeter on the pack. If the two differ, change `BATTERY_DIVIDER_RATIO`.
 
-- "Low" means below `LOW_BATTERY_PCT` (15 %). The dot stops again at `LOW_BATTERY_CLEAR_PCT` (18 %), so it does not flicker around the limit.
-- "Checkpoint 1" and "2" are the numbers from the link screen: the order the display first heard them, not a start or finish role. To see which physical checkpoint is which, compare the display's serial line `new checkpoint 1: <MAC>` with the `MAC:` line each checkpoint prints at boot.
-- A checkpoint that is not connected has no fresh reading, so it shows no dot. Its `-` on the link screen tells you it is gone.
-- **Side effect:** dot 2 is also the lower half of the colon and the decimal point of `SS.hh`. While checkpoint 2 is low, that dot blinks with the time shown.
-- A display unit with no battery divider connected reads an unreliable value, usually low, so its last dot may blink. Set `LOW_BATTERY_DOTS` to `false` while developing without a battery.
+`LOW_BATTERY_DOTS` (off) can also blink a decimal point on every screen while a battery is low: first digit = checkpoint 1, second = checkpoint 2 (this dot is also the colon), last = this display. It stops again at `LOW_BATTERY_CLEAR_PCT` (18 %).
 
 #### Modes
 
@@ -580,7 +571,7 @@ The patterns run one after another. A press of the button skips to the next one.
 | 2 `digits` | 0 to 9 on all digits | Wrong or missing segments |
 | 3 `segments` | A to G and the dot, one at a time, named on the serial monitor | A different wiring order (`HW_BIT`). Digit 3 is upside down, so its dot is at the top |
 | 4 `places` | 1, 2, 3, 4 one place at a time from the left, then `1234` | The digit order |
-| 5 `battery` | The pack voltage (`10.6U`), then the percent as the real display shows it (`b0:04`) | The divider. `----` means no reading |
+| 5 `battery` | The pack voltage (`10.6U`), then the percent as the real display shows it (`b0: 4`) | The divider. `----` means no reading |
 
 The serial monitor also prints the voltage, the percent and the millivolts GPIO1 sees every 5 s. Compare the voltage with a multimeter; if it differs, change `BATTERY_DIVIDER_RATIO`.
 
@@ -759,9 +750,10 @@ The port on macOS looks like `/dev/cu.usbmodemXXXX`. Do not use `/dev/cu.Bluetoo
 | `LINK_TIMEOUT_MS` | display | 3500 | Checkpoint is "disconnected" after this long without a packet |
 | `READY_INDICATOR` | display | true | `false` switches the blinking "not ready" halves off |
 | `READY_BLINK_MS` | display | 500 | Time the digits stay on, and then off, while not ready |
-| `LOW_BATTERY_PCT` | display | 15 | Battery page and the device's dot blink below this |
-| `LOW_BATTERY_CLEAR_PCT` | display | 18 | The dot stops blinking again at or above this |
-| `LOW_BATTERY_DOTS` | display | true | `false` switches the dot indicators off |
+| `LOW_BATTERY_PCT` | display | 15 | A battery page blinks below this |
+| `LOW_BATTERY_CLEAR_PCT` | display | 18 | A warning dot (if switched on) stops at or above this |
+| `LOW_BATTERY_DOTS` | display | false | `true` also blinks a warning dot on every screen |
+| `NO_BATTERY_MV` | display | 5000 | Below this a battery shows `--` |
 | `DOT_BLINK_MS` | display | 400 | Time the dot stays on, and then off |
 | `BATTERY_ADC_PIN` | display | 1 | ADC pin for the divider |
 | `BATTERY_ADC_PIN` | checkpoint | 0 | ADC pin for the divider (ADC1 only) |

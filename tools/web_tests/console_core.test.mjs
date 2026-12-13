@@ -47,6 +47,7 @@ test("lines that need explaining get a hint", () => {
   assert.equal(Console.hintFor("checkpoint", "status battery=3900 mV (63%) idle=1752 mm failed=0/30"), null);
   assert.equal(Console.hintFor("display", "button: already pressed at start. If nobody is pressing it, check its two wires"), "hButton");
   assert.equal(Console.kindOf("button: released after 180 ms"), "display");
+  assert.equal(Console.kindOf("display battery 63% (11701 mV)"), "display");
   assert.equal(Console.hintFor("display", "TRIGGER seq=1"), null, "a hint belongs to one kind of board");
 });
 

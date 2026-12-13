@@ -21,7 +21,8 @@
     LINK_TIMEOUT_MS: 3500,
     LOW_BATTERY_PCT: 15,
     LOW_BATTERY_CLEAR_PCT: 18,
-    LOW_BATTERY_DOTS: true,
+    LOW_BATTERY_DOTS: false,
+    NO_BATTERY_MV: 5000,
     DOT_BLINK_MS: 400,
     IDLE_MIN_MM: 300,           // checkpoint: default range the board may stand in
     IDLE_MAX_MM: 1800,
@@ -286,17 +287,19 @@
     else this._renderMs(f, 0, false);
   };
 
-  Sim.prototype._renderBattery = function (f, id, pct) {
-    if (pct < CFG.LOW_BATTERY_PCT && Math.floor(this.now / 400) % 2 === 1) return;   // blink when low
+  Sim.prototype._renderBattery = function (f, id, mv, pct) {
+    var known = mv >= CFG.NO_BATTERY_MV;                        // 0 = not connected, or nothing to measure
+    if (known && pct < CFG.LOW_BATTERY_PCT && Math.floor(this.now / 400) % 2 === 1) return;   // blink when low
     f[0] = SEG.B;
     f[1] = FONT[id] | SEG.DP;
-    if (pct >= 100) {
-      f[2] = SEG.F | SEG.DP;
-      f[3] = SEG.U;
-    } else {
-      f[2] = FONT[Math.floor(pct / 10)] | SEG.DP;
-      f[3] = FONT[pct % 10];
+    if (!known) {
+      f[2] = SEG.MINUS | SEG.DP;
+      f[3] = SEG.MINUS;
+      return;
     }
+    if (pct > 99) pct = 99;                                     // two places
+    f[2] = leading(Math.floor(pct / 10)) | SEG.DP;
+    f[3] = FONT[pct % 10];
   };
 
   // One letter for a checkpoint: o = ready, - = offline, E = sensor not available, r = out of range
@@ -311,13 +314,7 @@
 
   // Which status page is on screen now: 'link' | 'bat0' | 'bat1' | 'bat2' | 'ready'
   Sim.prototype._statusPage = function () {
-    var pages = [], dur = [];
-    var c1 = this.connected(0), c2 = this.connected(1);
-    pages.push('link'); dur.push(2000);
-    pages.push('bat0'); dur.push(1500);
-    if (c1) { pages.push('bat1'); dur.push(1500); }
-    if (c2) { pages.push('bat2'); dur.push(1500); }
-    pages.push('ready'); dur.push(3000);
+    var pages = ['link', 'bat0', 'bat1', 'bat2', 'ready'], dur = [2000, 1500, 1500, 1500, 3000];
     var total = 0, i;
     for (i = 0; i < dur.length; i++) total += dur[i];
     var t = Math.floor(this.now % total);
@@ -336,9 +333,9 @@
         f[2] = FONT[2];
         f[3] = this._stateGlyph(1);
         break;
-      case 'bat0': this._renderBattery(f, 0, this.ownPct); break;
-      case 'bat1': this._renderBattery(f, 1, this.sources[0].pct); break;
-      case 'bat2': this._renderBattery(f, 2, this.sources[1].pct); break;
+      case 'bat0': this._renderBattery(f, 0, this.ownMv, this.ownPct); break;
+      case 'bat1': this._renderBattery(f, 1, this.connected(0) ? this.sources[0].mv : 0, this.sources[0].pct); break;
+      case 'bat2': this._renderBattery(f, 2, this.connected(1) ? this.sources[1].mv : 0, this.sources[1].pct); break;
       default: this._renderReadyTime(f);
     }
   };

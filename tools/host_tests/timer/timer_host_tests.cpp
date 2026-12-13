@@ -69,6 +69,8 @@ static std::function<double(int from, const CheckpointPacket &)> lateness;
 
 uint32_t millis() { return (uint32_t)((world - boards[running].bootAt) * boards[running].rate); }
 static bool buttonHeld = false;            // the display's button connects its pin to GND
+static uint32_t dividerMv[3] = {1900, 1900, 1900};   // what each board's battery pin reads
+uint32_t analogReadMilliVolts(int) { return dividerMv[running]; }
 int digitalRead(int pin) { return running == DISPLAY && pin == BUTTON_PIN && buttonHeld ? LOW : HIGH; }
 void delay(uint32_t ms) { world += ms; }
 HostSerial Serial;
@@ -260,6 +262,8 @@ static std::string digits() {
     char c = v ? '?' : ' ';
     for (int n = 0; n < 10; n++)
       if (display::FONT[n] == v) c = (char)('0' + n);
+    if (v == display::SEG_B) c = 'b';
+    if (v == display::SEG_MINUS) c = '-';
     text += c;
     if (display::frame[i] & 0x80) text += '.';
   }
@@ -519,6 +523,48 @@ int main() {
   boards[DISPLAY].out.clear();
   press(200);
   check(said(DISPLAY, "reset -> ready"), "once let go, the button works normally");
+
+  // ---- battery screens: b0 = display, b1 / b2 = checkpoints, 0 - 99 % ----
+  // (the pin reads the pack through the divider: 1923 mV = 12.6 V full, 1785 = 11.7 V, 1648 = 10.8 V, 0 = no battery)
+  display::bannerUntil = 0;   // a real restart clears it; the simulated one above does not
+  bootAndWait(CP1, 1750, 100);
+  bootAndWait(CP2, 1750);
+  dividerMv[DISPLAY] = 1923; dividerMv[CP1] = 1785; dividerMv[CP2] = 1648;
+  boards[DISPLAY].out.clear();
+  runUntil(world + 6000);
+  check(showsSoon("b0.9.9"), "the display's full battery shows b0:99, not FU");
+  check(showsSoon("b1.6.3"), "checkpoint 1 shows b1:63");
+  check(showsSoon("b2. .5"), "checkpoint 2 shows b2: 5, no zero in front");
+  check(said(DISPLAY, "display battery 100% (1260"), "the serial log gives the display's own battery");
+
+  dividerMv[DISPLAY] = dividerMv[CP1] = dividerMv[CP2] = 1648;   // all three low
+  runUntil(world + 6000);
+  bool dot = false, blanked = false;
+  for (int i = 0; i < 400; i++) {
+    runUntil(world + 50);
+    if (digits() == " 0.00") continue;   // the ready time has its own decimal point
+    if (display::frame[0] == 0 && display::frame[1] == 0 && display::frame[2] == 0 && display::frame[3] == 0) blanked = true;
+    if ((display::frame[0] | display::frame[3]) & 0x80) dot = true;
+  }
+  check(!dot, "low batteries light no dot on digit 1 or 4");
+  check(blanked, "a low battery still blinks its own screen");
+  cross(CP1, world + 500);
+  runUntil(world + 1500);
+  dot = false;
+  for (int i = 0; i < 40; i++) {
+    runUntil(world + 100);
+    if ((display::frame[0] | display::frame[2] | display::frame[3]) & 0x80) dot = true;
+  }
+  check(display::state == display::ST_RUNNING && !dot, "while timing, the only dot is the decimal point");
+  display::resetTimer();
+
+  dividerMv[DISPLAY] = 0;
+  runUntil(world + 4000);
+  check(showsSoon("b0.-.-"), "no battery on the display shows b0:--");
+
+  boards[CP2].nextLoop = 1e18;   // switched off
+  runUntil(world + 5000);
+  check(showsSoon("b2.-.-"), "a checkpoint that is off shows b2:-- instead of being skipped");
 
   printf("%d passed, %d failed\n", passed, failed);
   return failed ? 1 : 0;

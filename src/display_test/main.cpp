@@ -13,7 +13,7 @@
 //   2  digits    0 to 9 on all four digits
 //   3  segments  one segment at a time (A to G, then the dot) on all digits, to check the wiring order
 //   4  places    1, 2, 3, 4 one place at a time from the left, then "1234"
-//   5  battery   the pack voltage ("10.6U") and the percent the way the real display shows it ("b0:04")
+//   5  battery   the pack voltage ("10.6U") and the percent the way the real display shows it ("b0: 4")
 //
 // The driver settings and the segment mapping below are the ones of src/display/main.cpp (measured on the real
 // display): digit 3 is mounted upside down, so its dot sits at the top and makes the colon with digit 2's dot.
@@ -42,7 +42,6 @@ constexpr uint8_t ROTATED_DIGITS_MASK = 0x04;           // digit 3 (index 2) is 
 const uint8_t FONT[10] = {0x3F, 0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0x07, 0x7F, 0x6F};
 const uint8_t SEG_DP = 0x80;
 const uint8_t SEG_B = 0x7C;       // lowercase b
-const uint8_t SEG_F = 0x71;
 const uint8_t SEG_U = 0x3E;
 const uint8_t SEG_MINUS = 0x40;
 // Hardware bit for each logical segment (a b c d e f g dp):
@@ -127,15 +126,15 @@ void showVolts() {
     show(tenths >= 100 ? FONT[tenths / 100 % 10] : 0, FONT[tenths / 10 % 10] | SEG_DP, FONT[tenths % 10], SEG_U);
 }
 
-// The battery screen of the real display: "b0:85", "FU" for 100 %.
+// The battery screen of the real display: "b0:85", 0 to 99, no zero in front.
 void showPercent() {
     if (!batteryPresent()) {
         show(SEG_B, FONT[0] | SEG_DP, SEG_MINUS | SEG_DP, SEG_MINUS);
         return;
     }
     uint8_t pct = batteryPercentFromMv(batteryMv);
-    if (pct >= 100) show(SEG_B, FONT[0] | SEG_DP, SEG_F | SEG_DP, SEG_U);
-    else show(SEG_B, FONT[0] | SEG_DP, FONT[pct / 10] | SEG_DP, FONT[pct % 10]);
+    if (pct > 99) pct = 99;
+    show(SEG_B, FONT[0] | SEG_DP, (pct / 10 ? FONT[pct / 10] : 0) | SEG_DP, FONT[pct % 10]);
 }
 
 // ---------------------------------------------------------------- button
