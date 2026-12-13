@@ -39,7 +39,8 @@
 #define FOOT_HOLD_MS        500    // pedal must stay down this long to start a run
 #define MASTER_HOLD_MS      3000   // held this long with another controller connected: be the master
 #define SLAVE_AFTER_MS      1000   // a slave says so this long after the master has finished
-#define GATE_DROP_AT_MS     860    // the magnet releases here in the "go" clip: its long tone. 0 = as the clip starts
+#define GATE_DROP_AT_MS     860    // where the long tone starts in the "go" clip
+#define GATE_LEAD_MS        50     // the magnet releases, and the light starts, this long before the long tone
 #define GATE_DROP_MS        4000   // how long the magnet stays released
 #define FOLLOW_TIMEOUT_MS   15000  // a slave gives up a run when the master's "go" never comes
 #define BUTTON_DEBOUNCE_MS  30
@@ -53,8 +54,9 @@
 // ---------------------------------------------------------------------------
 // Audio
 // ---------------------------------------------------------------------------
+#define VOLUME_MIN      1     // never mute: a gate must not drop without "ready" being heard
 #define VOLUME_MAX      10
-#define VOLUME_DEFAULT  7
+#define VOLUME_DEFAULT  VOLUME_MIN     // the quietest step until it is turned up
 
 // ---------------------------------------------------------------------------
 // Status indicator: 3 x WS2818

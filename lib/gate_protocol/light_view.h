@@ -1,19 +1,25 @@
 #pragma once
-// What the light indicator's four rings show when they are not running the start sequence: the batteries.
+// What the light indicator's four rings show when they are not running the start sequence: it is the status panel of
+// its gate set, always on: two small marks on top, two battery gauges below.
 // Plain C++ with no Arduino dependency, so the firmware, the host tests and the website's simulator agree.
 //
-// The two bottom rings are battery gauges. Ring 4 (the bottom one) is the gate controller's battery, ring 3 is this
-// light's own battery. A gauge lights 1 to 12 of the ring's LEDs, more for a fuller battery, in the colour the
-// controller's first status LED uses: green good, yellow medium, red low, blinking red nearly empty, and three purple
-// LEDs when there is no reading. Rings 1 and 2 stay dark.
+//   ring 1 (top)     role: white master, blue slave, yellow no other controller, green another controller but no
+//                    master yet
+//   ring 2           ready to start: cyan yes, dark while no master is chosen, blinking red sound fault, purple the
+//                    controller has just been switched on, blinking purple the controller is not heard
+//   ring 3           this light's own battery
+//   ring 4 (bottom)  the gate controller's battery, dark while the controller is not heard
 //
-//   - "Check": all of the above, for CHECK_MS. It runs at power-up, and when the controller asks for it
-//     (both volume buttons held), so a helper can look at the batteries without waiting for a start.
-//   - otherwise only a battery in trouble shows: a low one flashes briefly every two seconds, a nearly empty one blinks.
-//   - the start sequence always wins: the caller does not draw this view while the sequence runs.
+// A battery ring is a gauge: 1 to 12 of its LEDs for how full the battery is, in green good, yellow medium, red low,
+// blinking red nearly empty. With no reading it shows three purple LEDs.
+// A check (at power-up, and when both volume buttons are held) also shows ring 4 while the controller is not heard.
+//
+// While a start is under way every ring is dark, so riders see nothing but the start light. The caller does not draw
+// this view while the start light itself runs.
 
 #include <stdint.h>
 #include <battery_level.h>
+#include "gate_protocol.h"
 
 namespace gate {
 
@@ -21,14 +27,16 @@ constexpr uint8_t  RING_COUNT = 4;
 constexpr uint8_t  RING_LEDS = 12;
 constexpr uint8_t  CONTROLLER_RING = 3;           // 0 = top
 constexpr uint8_t  OWN_RING = 2;
+constexpr uint8_t  STATUS_RING = 0;               // the role
+constexpr uint8_t  READY_RING = 1;
+constexpr uint8_t  STATUS_LEDS = 3;               // LEDs of the two marks on top
+constexpr uint32_t STATUS_BLINK_MS = 250;         // trouble blinks at 2 Hz
 constexpr uint32_t CHECK_MS = 5000;               // how long a battery check stays up
 constexpr uint32_t CONTROLLER_STALE_MS = 3500;    // the controller's battery is not known after this much silence
-constexpr uint32_t LOW_FLASH_PERIOD_MS = 2000;    // a low battery flashes once per period...
-constexpr uint32_t LOW_FLASH_ON_MS = 250;         // ...for this long
 constexpr uint32_t CRITICAL_BLINK_MS = 250;       // a nearly empty battery blinks at 2 Hz
 constexpr uint8_t  UNKNOWN_LEDS = 3;              // "no reading" is this many purple LEDs
 
-enum class Tint : uint8_t { Off, Green, Yellow, Red, Purple };
+enum class Tint : uint8_t { Off, Green, Yellow, Red, Purple, White, Blue, Cyan };
 
 struct RingView {
     Tint    tint = Tint::Off;
@@ -74,12 +82,13 @@ public:
     // This light's own battery.
     void setOwn(BatteryLevel level, int milliVolts) { ownLevel_ = level; ownMv_ = milliVolts; }
 
-    // A link check arrived from the controller with its battery in it (deciVolts 0 or level 0 = no reading).
-    void setController(uint32_t now, unsigned deciVolts, unsigned level) {
+    // A link check arrived from the controller with its battery (deciVolts 0 or level 0 = no reading) and its state.
+    void setController(uint32_t now, unsigned deciVolts, unsigned level, GateState state = GateState::Unknown) {
         heardAt_ = now;
         heard_ = true;
         ctrlMv_ = (int)deciVolts * 100;
         ctrlLevel_ = (deciVolts == 0 || level > 4) ? BatteryLevel::Unknown : (BatteryLevel)level;
+        ctrlState_ = state;
     }
 
     bool checking(uint32_t now) const { return checking_ && (int32_t)(now - checkUntil_) < 0; }
@@ -88,24 +97,52 @@ public:
         View v;
         bool check = checking(now);
         bool known = heard_ && (uint32_t)(now - heardAt_) < CONTROLLER_STALE_MS;
-        v.ring[CONTROLLER_RING] = gauge(now, check, known ? ctrlLevel_ : BatteryLevel::Unknown, ctrlMv_);
-        v.ring[OWN_RING] = gauge(now, check, ownLevel_, ownMv_);
+        if (known && ctrlState_ == GateState::Running) return v;       // a start is under way
+        v.ring[STATUS_RING] = role(known);
+        v.ring[READY_RING] = ready(now, known);
+        v.ring[OWN_RING] = battery(now, ownLevel_, ownMv_);
+        if (known || check) v.ring[CONTROLLER_RING] = battery(now, known ? ctrlLevel_ : BatteryLevel::Unknown, ctrlMv_);
         return v;
     }
 
 private:
-    RingView gauge(uint32_t now, bool check, BatteryLevel level, int mv) const {
+    static RingView mark(Tint tint) {
         RingView r;
-        bool known = level != BatteryLevel::Unknown;
-        if (!known) {
-            if (check) { r.tint = Tint::Purple; r.leds = UNKNOWN_LEDS; }
-            return r;
+        if (tint != Tint::Off) { r.tint = tint; r.leds = STATUS_LEDS; }
+        return r;
+    }
+
+    RingView role(bool heard) const {
+        Tint tint = Tint::Off;
+        if (heard) {
+            switch (ctrlState_) {
+                case GateState::Alone:    tint = Tint::Yellow; break;
+                case GateState::NoMaster: tint = Tint::Green; break;
+                case GateState::Master:   tint = Tint::White; break;
+                case GateState::Slave:    tint = Tint::Blue; break;
+                default: break;
+            }
         }
-        bool show = check;
-        if (level == BatteryLevel::Critical) show = ((now / CRITICAL_BLINK_MS) % 2) == 0;
-        else if (!check && level == BatteryLevel::Low) show = (now % LOW_FLASH_PERIOD_MS) < LOW_FLASH_ON_MS;
-        if (!show) return r;
-        r.tint = tintFor(level);
+        return mark(tint);
+    }
+
+    RingView ready(uint32_t now, bool heard) const {
+        bool blinkOn = ((now / STATUS_BLINK_MS) % 2) == 0;
+        if (!heard) return mark(blinkOn ? Tint::Purple : Tint::Off);
+        switch (ctrlState_) {
+            case GateState::Waiting:    return mark(Tint::Purple);
+            case GateState::Alone:
+            case GateState::Master:
+            case GateState::Slave:      return mark(Tint::Cyan);
+            case GateState::AudioFault: return mark(blinkOn ? Tint::Red : Tint::Off);
+            default:                    return mark(Tint::Off);       // no master yet, or a controller that does not say
+        }
+    }
+
+    RingView battery(uint32_t now, BatteryLevel level, int mv) const {
+        if (level == BatteryLevel::Unknown) return mark(Tint::Purple);
+        if (level == BatteryLevel::Critical && ((now / CRITICAL_BLINK_MS) % 2) != 0) return RingView();
+        RingView r = mark(tintFor(level));
         r.leds = gaugeLeds(mv, emptyMv_, fullMv_);
         return r;
     }
@@ -119,6 +156,7 @@ private:
     uint32_t heardAt_ = 0;
     BatteryLevel ctrlLevel_ = BatteryLevel::Unknown;
     int ctrlMv_ = 0;
+    GateState ctrlState_ = GateState::Unknown;
 };
 
 }  // namespace gate

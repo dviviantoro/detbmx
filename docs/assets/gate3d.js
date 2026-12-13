@@ -37,10 +37,10 @@
     var PEDAL_POS = [new V3(-2.85, H, -0.3), new V3(2.85, H, -0.3)];
     var TOWER_HOME = [new V3(-3.5, 0, 2.5), new V3(3.5, 0, 2.5)];
     var RIDER_X = [-1.15, 1.15], RIDER_Z = -0.84;
-    var RING_Y = [1.78, 1.46, 1.14, 0.82];         // red on top, green at the bottom, like a traffic light
+    var RING_Y = [1.78, 1.46, 1.14, 0.82];         // chain order: the first ring is the top one
     var COLORS = { off: 0x17191f, red: 0xff3b30, green: 0x2ee59d, blue: 0x3ea6ff, yellow: 0xffc414, purple: 0xb06aff, white: 0xffffff };
-    var RING_HEX = [0xff3b30, 0xffc414, 0xffc414, 0x2ee59d];
-    var TINT_HEX = { green: 0x2ee59d, yellow: 0xffc414, red: 0xff3b30, purple: 0xb57bff };   // the battery gauges
+    var RING_HEX = [0x2ee59d, 0xffc414, 0xffc414, 0xff3b30];   // green on top, red at the bottom: it fills from below
+    var TINT_HEX = { green: 0x2ee59d, yellow: 0xffc414, red: 0xff3b30, purple: 0xb57bff, white: 0xffffff, blue: 0x3ea6ff, cyan: 0x22e3ff };   // the status panel
 
     // ---------------------------------------------------------------- renderer, camera, light
     var renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, powerPreference: 'high-performance' });
@@ -979,7 +979,7 @@
         w.lamp.material.color.setHex(l.on ? 0x2ee59d : 0x2a2a2a);
         w.rings.forEach(function (r, k) {
           var on = l.on && l.rings[k];
-          var gg = !on && l.on && l.gauge ? l.gauge[k] : null;          // a battery gauge: some of the 12 LEDs, in a colour
+          var gg = !on && l.on && l.gauge ? l.gauge[k] : null;          // a gauge or the mark: some of the 12 LEDs, in a colour
           var gt = gg && gg.leds > 0 ? TINT_HEX[gg.tint] : 0;
           r.m.color.setHex(on ? RING_HEX[k] : 0x2a2d35);
           r.glow.material.color.setHex(gt || RING_HEX[k]);

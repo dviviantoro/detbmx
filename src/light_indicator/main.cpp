@@ -16,8 +16,9 @@
 //   gate controller --ESP-NOW--> ESP32-C3 GPIO4 --> level converter --> 4 LED rings
 //   battery --divider--> GPIO0
 //
-// "go" runs the ring sequence. Otherwise the two bottom rings are battery gauges (see lib/gate_protocol/light_view.h):
-// ring 4 shows the gate controller's battery, which comes with its link check, ring 3 shows this light's own.
+// "go" runs the ring sequence. Otherwise the rings are a status panel (see lib/gate_protocol/light_view.h): the role,
+// ready to start, this light's battery and the gate controller's. The controller's state and battery come with its
+// link check.
 //
 // The serial monitor repeats this light's address every ADDRESS_LINE_MS, so the website can read it whenever the
 // cable is plugged in: resetting the board would drop its USB serial port.
@@ -27,6 +28,7 @@ static volatile bool     checkReceived = false;
 static volatile bool     pingReceived = false;
 static volatile uint16_t pingDeciVolts = 0;
 static volatile uint8_t  pingLevel = 0;
+static volatile uint8_t  pingState = 0;
 
 static gate::LightView view;
 static char ownMac[18] = "";
@@ -41,6 +43,7 @@ static void onDataReceived(const esp_now_recv_info_t *, const uint8_t *data, int
         case gate::LightKind::Ping:
             pingDeciVolts = m.deciVolts;
             pingLevel = m.level;
+            pingState = (uint8_t)m.state;
             pingReceived = true;
             break;
         default: break;
@@ -55,6 +58,19 @@ static bool initEspNow() {
     esp_wifi_set_channel(gate::ESPNOW_CHANNEL, WIFI_SECOND_CHAN_NONE);
     if (esp_now_init() != ESP_OK) return false;
     return esp_now_register_recv_cb(onDataReceived) == ESP_OK;
+}
+
+static const char *stateName(gate::GateState state) {
+    switch (state) {
+        case gate::GateState::Waiting:    return "just switched on";
+        case gate::GateState::Alone:      return "no other controller";
+        case gate::GateState::NoMaster:   return "no master yet";
+        case gate::GateState::Master:     return "master";
+        case gate::GateState::Slave:      return "slave";
+        case gate::GateState::AudioFault: return "sound fault";
+        case gate::GateState::Running:    return "start under way";
+        default:                          return "not said";
+    }
 }
 
 static void printAddress() { Serial.printf("[BOOT] light indicator, MAC %s\n", ownMac); }
@@ -105,7 +121,13 @@ void loop() {
     }
     if (pingReceived) {
         pingReceived = false;
-        view.setController(now, pingDeciVolts, pingLevel);
+        gate::GateState state = (gate::GateState)pingState;
+        static gate::GateState logged = gate::GateState::Unknown;
+        if (state != logged) {
+            logged = state;
+            Serial.printf("[LIGHT] controller: %s\n", stateName(state));
+        }
+        view.setController(now, pingDeciVolts, pingLevel, state);
     }
     if (checkReceived) {
         checkReceived = false;

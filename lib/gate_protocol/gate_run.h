@@ -98,8 +98,8 @@ public:
         bool choosing = roles_.role() == BusRole::None && roles_.connected(now);
         if (was && !down && !used_) {                        // let go
             used_ = true;
-            if (choosing && now - downAt_ >= t_.footHoldMs) start(now);
-            else io_.log("[PEDAL] let go too early");
+            // Before there is a master no gate starts: one rider's gate must never drop by itself.
+            io_.log(choosing ? "[PEDAL] ignored: choose a master first, hold 3 s" : "[PEDAL] let go too early");
         }
         if (down && !used_ && now - downAt_ >= (choosing ? t_.masterHoldMs : t_.footHoldMs)) {
             used_ = true;

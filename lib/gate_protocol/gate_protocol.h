@@ -4,9 +4,12 @@
 //
 // ESP-NOW, controller -> its paired light indicator:
 //   "bmx_light,1,"                    go: run the ring sequence
-//   "bmx_light,0,<dV>,<level>,"       link check, about once a second. It carries the controller's battery: <dV> is the
-//                                     voltage in tenths of a volt (0 = no reading), <level> is 0 unknown, 1 critical,
-//                                     2 low, 3 medium, 4 good. The shorter "bmx_light,0," is a plain link check.
+//   "bmx_light,0,<dV>,<level>,<state>,"
+//                                     link check, about once a second and at once when <state> changes. It carries the
+//                                     controller's battery: <dV> is the voltage in tenths of a volt (0 = no reading),
+//                                     <level> is 0 unknown, 1 critical, 2 low, 3 medium, 4 good. <state> is what the
+//                                     controller is doing (GateState below), which the light shows on its two top rings. The
+//                                     shorter "bmx_light,0,<dV>,<level>," and "bmx_light,0," say nothing about it.
 //   "bmx_light,2,"                    show the batteries on the rings now (both volume buttons held on the controller)
 //
 // RS-485, between the gate controllers (gate_role.h): who is master, and the steps of the master's run.
@@ -66,6 +69,19 @@ inline bool isLightGo(const uint8_t *data, size_t len) {
     return len >= (size_t)n && memcmp(data, expected, n) == 0;
 }
 
+// What a gate controller is doing. Its third status LED shows it, and every link check tells its light, which shows
+// it on its two top rings. The numbers are sent over the radio.
+enum class GateState : uint8_t {
+    Unknown = 0,      // not said
+    Waiting = 1,      // just powered up, nothing heard yet
+    Alone = 2,        // no other controller heard
+    NoMaster = 3,     // another controller is connected, nobody is master yet
+    Master = 4,       // the master (on the status LED: or a run from this gate's own pedal)
+    Slave = 5,        // follows the master
+    AudioFault = 6,   // starts are disabled
+    Running = 7,      // a start is under way: the light keeps every ring dark
+};
+
 // What the light indicator makes of a packet from its controller. `data` need not be NUL-terminated.
 enum class LightKind : uint8_t { Invalid, Go, Ping, Check };
 
@@ -73,10 +89,14 @@ struct LightMessage {
     LightKind kind = LightKind::Invalid;
     uint16_t  deciVolts = 0;     // Ping only: the controller's battery in 0.1 V, 0 = no reading
     uint8_t   level = 0;         // Ping only: 0 unknown .. 4 good, the controller's own verdict
+    GateState state = GateState::Unknown;     // Ping only
 };
 
-inline int formatLightStatus(char *out, size_t cap, unsigned deciVolts, unsigned level) {
-    return snprintf(out, cap, "bmx_light,0,%u,%u,", deciVolts > 999 ? 999u : deciVolts, level > 4 ? 0u : level);
+inline int formatLightStatus(char *out, size_t cap, unsigned deciVolts, unsigned level, GateState state = GateState::Unknown) {
+    if (deciVolts > 999) deciVolts = 999;
+    if (level > 4) level = 0;
+    if (state == GateState::Unknown) return snprintf(out, cap, "bmx_light,0,%u,%u,", deciVolts, level);
+    return snprintf(out, cap, "bmx_light,0,%u,%u,%u,", deciVolts, level, (unsigned)state);
 }
 inline int formatLightCheck(char *out, size_t cap) { return snprintf(out, cap, "bmx_light,2,"); }
 
@@ -93,11 +113,14 @@ inline bool parseLight(const uint8_t *data, size_t len, LightMessage &out) {
         case '2': m.kind = LightKind::Check; break;
         case '0': {
             m.kind = LightKind::Ping;
-            if (*p != '\0') {                // the battery fields, when there are any
-                unsigned long v = 0, l = 0;
-                if (!detail::takeNumber(p, 999, v) || !detail::takeNumber(p, 4, l) || *p != '\0') return false;
+            if (*p != '\0') {                // the battery fields, when there are any, then the state
+                unsigned long v = 0, l = 0, s = 0;
+                if (!detail::takeNumber(p, 999, v) || !detail::takeNumber(p, 4, l)) return false;
+                if (*p != '\0' && !detail::takeNumber(p, (unsigned long)GateState::Running, s)) return false;
+                if (*p != '\0') return false;
                 m.deciVolts = (uint16_t)v;
                 m.level = (uint8_t)l;
+                m.state = (GateState)s;
             }
             break;
         }

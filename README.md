@@ -4,7 +4,7 @@ Two products that work on their own and fit together on a BMX start hill:
 
 | | Gate controller | Timer set |
 |---|---|---|
-| What it does | Starts the run: a voice says "ready", a random 2 to 6 s wait, the "go" tones play, the gates drop together and the light towers run red, yellow, yellow, green | Times the run: ride through the first checkpoint and the clock starts, through the second and it stops, a big 7-segment display shows the time |
+| What it does | Starts the run: a voice says "ready", a random 2 to 6 s wait, the "go" tones play, the gates drop together and the light towers run red, yellow, yellow, green from the bottom up | Times the run: ride through the first checkpoint and the clock starts, through the second and it stops, a big 7-segment display shows the time |
 | Devices | 2 gate controllers and 2 light indicators (all ESP32-C3) | 1 display unit and 2 checkpoints (all ESP32-C3, the checkpoints with a VL53L0X) |
 | Link | RS-485 cable between the two controllers, ESP-NOW radio from each controller to its own light | ESP-NOW radio only |
 | Section | [Gate controller](#gate-controller) | [Timer set](#timer-set-7-segment-display--esp-now-checkpoints) |
@@ -18,7 +18,7 @@ Two products that work on their own and fit together on a BMX start hill:
 >
 > The gate pages also **pair** each controller with its light indicator from the browser. The **Lights** page explains every light, ring, sound and screen of both products: what it means and what to do.
 
-> **Status:** both products build, and the logic of each is ported to the in-browser simulators and checked against the real C++ headers from the command line (see [Tests and tools](#tests-and-tools)). Single devices have been tried on hardware with the bench tests (`*_test`): the gate controller, and on their new pins the light rings, the battery readings and the checkpoint's distance sensor. Of the real programs, only the timer display and one checkpoint have been run together (radio link and crossing timing). **The gate programs, the second checkpoint, the browser installers, the pairing and the radio range have not been tested on hardware yet.**
+> **Status:** both products build, and the logic of each is ported to the in-browser simulators and checked against the real C++ headers from the command line (see [Tests and tools](#tests-and-tools)). Single devices have been tried on hardware with the bench tests (`*_test`): the gate controller, and on their new pins the light rings, the battery readings and the checkpoint's distance sensor. Of the real programs, the timer display and one checkpoint have been run together (radio link and crossing timing), and on 2026-12-13 two gate controllers with their two light indicators were run on a desk: pairing, choosing the master, starts on both gates together, the ignored slave pedal, the RS-485 cable pulled and put back, and the light panel. No gate hung on the magnets. **The second checkpoint, the browser installers and the radio range have not been tested on hardware yet.**
 
 ## Repository layout
 
@@ -78,13 +78,13 @@ Then, for every start:
 2. **Hold the master's pedal for 0.5 s.** The slave's pedal does nothing.
 3. Every controller plays the **"ready" voice** (about 5.5 s).
 4. The master waits a random **2 to 6 s**, then tells the others to go.
-5. **Go:** every controller plays the tones and, on the long one (0.86 s in), releases its magnet (the gate drops) and sends "go" by radio to **its own light indicator** (rings light red, yellow, yellow, green, 100 ms apart).
+5. **Go:** every controller plays the tones and, 0.05 s before the long one (0.81 s in; `GATE_LEAD_MS`), releases its magnet (the gate drops) and sends "go" by radio to **its own light indicator** (rings light from the bottom up: red, yellow, yellow, green, 100 ms apart).
 6. After **4 s** the magnet is energized again, so the gate can be lifted back and sticks. The lights go off 5 s after green.
 
 | Situation | What a pedal does |
 |---|---|
 | A controller on its own (no other one on the cable) | Held 0.5 s: a run on this gate |
-| Others on the cable, no master yet | Let go after 0.5 to 3 s: a run on this gate only. Held 3 s: this controller is the master |
+| Others on the cable, no master yet | Held 3 s: this controller is the master. Anything shorter does nothing, so no gate drops by itself |
 | This controller is the master | Held 0.5 s: a run on every gate |
 | This controller is a slave | Nothing |
 
@@ -121,27 +121,28 @@ flowchart LR
 | Blue | | | slave: follows the master |
 | Purple | no reading (below 5 V) | not checked yet | just switched on |
 
-At power-up the three lights show red, then green, then blue. The battery limits suit a 3S lithium-ion pack (12.6 V full); change `BAT_*` in [src/gate_controller/config.h](src/gate_controller/config.h) for another type. The light indicator runs its own test at power-up: ring 1 red, ring 2 yellow, ring 3 yellow, ring 4 green, then all off.
+At power-up the three lights show red, then green, then blue. The battery limits suit a 3S lithium-ion pack (12.6 V full); change `BAT_*` in [src/gate_controller/config.h](src/gate_controller/config.h) for another type. The light indicator runs its own test at power-up: the rings come on from the bottom up, red, yellow, yellow, green, then all off.
+
+The three lights are not needed to use the kit: the light indicator shows the same things, so a controller can be built without them.
+
+### What the light indicator shows between starts
+
+The light is the status panel of its gate set, always on: rings 1 and 2 show three LEDs as marks, rings 3 and 4 are battery gauges:
+
+| Ring | Shows |
+|---|---|
+| 1 (top) | **Role:** white master, blue slave, yellow no other controller, green another controller but no master yet |
+| 2 | **Ready to start:** cyan ready, dark while no master is chosen, purple just switched on, blinking red sound fault (starts are disabled), blinking purple the controller is not heard (off, out of range, or not paired) |
+| 3 | **The light's own battery** |
+| 4 (bottom) | **The gate controller's battery**, dark while the controller is not heard |
+
+Every ring is dark from the "ready" voice until the start lights go out, so riders see nothing but the start light. The controller sends its state and its battery with every link check (`bmx_light,0,<decivolts>,<level>,<state>,`), about once a second and at once when the state changes.
 
 ### The batteries on the light indicators
 
-The two bottom rings of every light indicator are battery gauges, so you can read both batteries from the light:
+Rings 3 and 4 show how full each battery is: the more of the 12 LEDs are lit, the fuller it is, one LED at 10.2 V and all twelve (100%) at 12.6 V. The number comes from the voltage alone, so treat it as a guide, not a meter; a charging pack reads high. The colour is the level: green good, yellow medium, red low, blinking red nearly empty, with the limits at 11.4 V, 10.8 V and 10.2 V.
 
-- **Ring 4 (the bottom one)** is the battery of its **gate controller**. The controller already sends its light a link check every second; that message now carries the battery (`bmx_light,0,<decivolts>,<level>,`).
-- **Ring 3** is the battery of **the light indicator itself**, measured through a divider into GPIO0.
-- Rings 1 and 2 stay dark. The more of the 12 LEDs are lit, the fuller the battery: one LED at 10.2 V, all twelve at 12.6 V. Green, yellow and red use the same limits as the controller's first status light (11.4 V and 10.8 V).
-
-The gauges show:
-
-| When | What |
-|---|---|
-| For 5 s after the light is switched on (after its ring test) | both gauges |
-| After you hold **both volume buttons** of a controller for 1 s (the volume does not change) | both gauges of its light, for 5 s |
-| By itself, battery low | a short red flash every 2 s on that ring |
-| By itself, battery nearly empty | that ring blinks red |
-| During a start | nothing: the start sequence always wins |
-
-If a battery cannot be read, its ring shows **3 purple LEDs** during a check (and nothing otherwise). The light drops the controller's ring when it has not heard the controller for 3.5 s, so an old reading never lingers.
+If a battery cannot be read, its ring shows **3 purple LEDs**. The light drops the controller's ring when it has not heard the controller for 3.5 s, so an old reading never lingers; just after switching on, and while both volume buttons of a controller are held for 1 s, the dropped ring shows purple instead. A start always wins: every ring is dark then.
 
 To read its own battery the light needs a **100 kΩ + 18 kΩ divider** (100 nF across the 18 kΩ) from its 3S pack to **GPIO0**, the same as the gate controller: 1.92 V at 12.6 V. Never use two equal resistors with this pack. Without the divider the light shows "no reading" for itself and everything else keeps working. After building it, compare the `[BATTERY]` line in the light's serial log with a multimeter once and adjust `BAT_CALIBRATION` in [src/light_indicator/config.h](src/light_indicator/config.h).
 
@@ -176,7 +177,7 @@ The pedal and both volume buttons are pull-down: LOW at rest, HIGH when pressed.
 | GPIO4 | LED data through converter channel 1 (LV1), 2.2 kΩ pull-up from HV1 to 5 V, 330 Ω in series to ring 1 DIN |
 | GPIO0 | battery voltage through a divider (100 kΩ + 18 kΩ, 100 nF across the 18 kΩ). Optional: see [the batteries on the light indicators](#the-batteries-on-the-light-indicators) |
 | 5V | the 5 V supply that also feeds the rings. Unplug it before connecting USB-C |
-| Rings | 4 × 12 LED WS2818 in a chain, red, yellow, yellow, green, 1000 µF across the 5 V close to ring 1 |
+| Rings | 4 × 12 LED WS2818 in a chain from the top of the lamp (ring 1) down to ring 4, 1000 µF across the 5 V close to ring 1. They light from the bottom up: red, yellow, yellow, green |
 
 GPIO4 and GPIO0 are the pins of [the bench test](#bench-test-of-the-light-indicator-light_indicator_test).
 
@@ -193,7 +194,7 @@ The data line of the converter's fast channel is marginal for WS2818 LEDs. The 2
 | C | Gate controller | Installs the program and the voice clips (bootloader at 0x0, partitions at 0x8000, boot_app0 at 0xE000, firmware at 0x10000, LittleFS at 0x290000) |
 | D | Pairing | The **Pair** button sends the light's address to the controller |
 
-Do it twice, once for each gate: the programs are identical, only the address differs. **Never connect USB-C while the board's 5 V pin is fed from the stepdown**, and keep the magnet unplugged until the last step.
+Do it twice, once for each gate: the programs are identical, only the address differs. **Flash a controller and its light from the same version**: a light with an older program ignores the whole link check of a newer controller and loses its battery reading. **Never connect USB-C while the board's 5 V pin is fed from the stepdown**, and keep the magnet unplugged until the last step.
 
 **With PlatformIO:**
 
@@ -221,7 +222,7 @@ pio device monitor -e gate_controller_test    # every press and magnet change is
 | Press volume down | One step quieter (down to 1), with a tone lower than the last |
 | Do nothing | The serial monitor prints the battery voltage and its level (good, medium, low, critical) every 5 s, and at once when the level changes |
 | Another controller on the RS-485 bus, no master yet: hold the pedal 3 s | This controller is the **master** and says so. All others are **slaves** and say so 1 s after the master has finished |
-| Another controller on the RS-485 bus, no master yet: let the pedal go after 0.5 to 3 s | The same run as above, on this controller only |
+| Another controller on the RS-485 bus, no master yet: let the pedal go before 3 s | Nothing: a master has to be chosen first |
 | On the master: hold the pedal 0.5 s | The run happens on every controller: each plays the voice and the tones, and all magnets release together |
 | On a slave: the pedal | Nothing. Only the master starts runs |
 | On a slave: unplug its RS-485 cable | After about 4 s it works on its own again. Plugged back in, it joins the master again |
@@ -245,7 +246,7 @@ All three buttons are pull-down: the pin is LOW at rest and HIGH when pressed.
 
 **RS-485:** use a module that switches direction by itself (only TX and RX). Between the controllers join A to A, B to B and ground to ground. A module with a MAX485 chip needs 5 V, and then its data out is 5 V too: bring it to GPIO20 through the level converter or a divider. A MAX3485 module runs from 3V3 and connects directly. Modules label their TXD and RXD pins in different ways, so if nothing is heard, swap the two wires.
 
-**Master and slave:** nobody has a role at power-up, and a controller switched on or plugged in later learns it from the others. While another controller is connected and there is no master, a run starts when the pedal is let go, not after 0.5 s, so that holding on can mean "be the master". The master sends "ready" and then "go" over the cable. "Go" comes at the start of the tones, 0.86 s before the release, and every controller releases its own magnet on a hardware timer. A slave drops only after it has played "ready" for that run: one that is plugged in or unplugged halfway stays held. A slave that was already told "go" releases and holds again by itself. If the master is switched off, the slaves are on their own again after about 4 s. Without a connection, check the module's power, the TX and RX wires and the A and B wires. The monitor prints every 10 s how many bytes have arrived.
+**Master and slave:** nobody has a role at power-up, and a controller switched on or plugged in later learns it from the others. While another controller is connected and there is no master, no run starts: a pedal held 3 s makes that controller the master. The master sends "ready" and then "go" over the cable. "Go" comes at the start of the tones, 0.86 s before the release, and every controller releases its own magnet on a hardware timer. A slave drops only after it has played "ready" for that run: one that is plugged in or unplugged halfway stays held. A slave that was already told "go" releases and holds again by itself. If the master is switched off, the slaves are on their own again after about 4 s. Without a connection, check the module's power, the TX and RX wires and the A and B wires. The monitor prints every 10 s how many bytes have arrived.
 
 **Battery:** the test uses the controller's own battery code with the levels of a 3S pack. Compare the printed voltage with a multimeter and set `BAT_CALIBRATION` to multimeter volts divided by printed volts. The magnet is a load, so the voltage reads a little lower while it holds. Without a battery (USB only) the log says "no reading".
 
@@ -255,7 +256,7 @@ If the DAC board is a PCM5102A, connect its SCK pin to GND, and put an amplifier
 
 ### Bench test of the light indicator (`light_indicator_test`)
 
-Drives the four rings and reads the battery on an ESP32-C3, with no ESP-NOW. It is not the real light indicator program (`src/light_indicator`), which uses the same pins. One difference: the test counts the rings from the bottom, while the real program's start sequence begins at the first ring of the chain, the top one.
+Drives the four rings and reads the battery on an ESP32-C3, with no ESP-NOW. It is not the real light indicator program (`src/light_indicator`), which uses the same pins. Both light the start from the bottom ring up.
 
 ```bash
 pio run -e light_indicator_test -t upload
@@ -301,16 +302,17 @@ Set in [src/gate_controller/config.h](src/gate_controller/config.h), [src/light_
 | `FOOT_HOLD_MS` | 500 | How long the pedal must be held to start a run |
 | `MASTER_HOLD_MS` | 3000 | Held this long with another controller connected: this one is the master |
 | `SLAVE_AFTER_MS` | 1000 | A slave says "I am slave" this long after the master has finished |
-| `GATE_DROP_AT_MS` | 860 | Where the magnet releases in the "go" clip (its long tone). 0 = as the clip starts |
+| `GATE_DROP_AT_MS` | 860 | Where the long tone starts in the "go" clip |
+| `GATE_LEAD_MS` | 50 | The magnet releases, and the light starts, this long before the long tone |
 | `GATE_DROP_MS` | 4000 | How long the magnet stays released |
 | `FOLLOW_TIMEOUT_MS` | 15000 | A slave gives up a run when the master's "go" never comes |
 | `RANDOM_DELAY_MIN_MS`, `RANDOM_DELAY_MAX_MS` | 2000, 6000 | The random wait, chosen by the master |
-| `VOLUME_MAX`, `VOLUME_DEFAULT` | 10, 7 | Volume steps; the level is saved |
+| `VOLUME_MIN`, `VOLUME_MAX`, `VOLUME_DEFAULT` | 1, 10, 1 | Volume steps. It starts at the quietest one and the level you choose is saved. There is no mute: riders must hear "ready". Each press beeps at the new level (higher is louder), except during a start |
 | `STATUS_LED_ORDER`, `LED_ORDER` | `NEO_GRB` | Change to `NEO_RGB` if red and green look swapped |
 | `STATUS_LED_BRIGHTNESS`, `LED_BRIGHTNESS` | 40, 100 | 0 to 255 |
 | `BAT_DIVIDER_RATIO`, `BAT_CALIBRATION` | 6.556, 1.0 | Divider ((100 kΩ + 18 kΩ) / 18 kΩ) and a correction from a multimeter reading |
 | `BAT_GOOD_V`, `BAT_MEDIUM_V`, `BAT_LOW_V` | 11.4, 10.8, 10.2 | Battery light thresholds (3S lithium-ion), in both config files |
-| `BATTERY_CHECK_HOLD_MS` | 1000 | Both volume buttons held this long: the light shows the batteries |
+| `BATTERY_CHECK_HOLD_MS` | 1000 | Both volume buttons held this long: the light runs a battery check (its battery rings show anyway) |
 | `BAT_EMPTY_MV`, `BAT_FULL_MV` | 10200, 12600 | Light indicator: the voltages for one LED and for all twelve |
 | `BAT_SENSE`, `BAT_DIVIDER_RATIO`, `BAT_CALIBRATION` | 1, 6.556, 1.0 | Light indicator: is the divider on GPIO0 built, its ratio, and a multimeter correction |
 | `LIGHT_STEP_MS`, `LIGHT_HOLD_MS` | 100, 5000 | Time between rings, and how long all rings stay on |
@@ -325,8 +327,8 @@ Set in [src/gate_controller/config.h](src/gate_controller/config.h), [src/light_
 
 ### Known limits (gate controller)
 
-- Not tested on hardware: the firmware, the browser installers, the pairing and the radio range. The 3D model's sizes are exaggerated for visibility.
-- The radio runs at 8.5 dBm instead of full power ([include/radio.h](include/radio.h)), which shortens its range: keep each light indicator close to its controller and check that the controller's second light is green.
+- Not tested on hardware: a start with a real gate on the magnets, the browser installers and the radio range. The 3D model's sizes are exaggerated for visibility.
+- The radio runs far below full power ([include/radio.h](include/radio.h): the light indicator at 8.5 dBm, the gate controller at 5 dBm), which shortens its range: keep each light indicator close to its controller and check that the controller's second light is green.
 - The two gates drop a few milliseconds apart (the master's "go" takes time on the cable). The 3D page shows the skew the simulator calculates; it has not been measured on real gates.
 - Two gates start together only once a master is chosen. The choice is not saved: choose again after switching the master off.
 - If the RS-485 cable breaks, the slave is on its own after about 3.5 s and the gates no longer start together. Its third light turns from blue to yellow: look before each race.

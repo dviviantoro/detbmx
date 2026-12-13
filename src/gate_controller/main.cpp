@@ -21,7 +21,8 @@
 //   RS-485 <---------->|    --> ESP-NOW --> its light indicator
 //   battery (ADC) ---->+    --> 3 x WS2818 status LEDs
 //
-// The battery goes to the light too, with every link check, and the light shows it on its rings.
+// The battery and what this controller is doing go to the light too, with every link check, and the light shows both on
+// its rings.
 //
 // Controllers on one RS-485 bus: holding a pedal 3 s makes that controller the master and all the
 // others its slaves. From then on the master's pedal starts every gate:
@@ -95,7 +96,7 @@ static void syncLightPeer() {
 
 static bool initEspNow() {
     WiFi.mode(WIFI_STA);
-    esp_wifi_set_max_tx_power(RADIO_TX_POWER);   // full power never arrives (radio.h)
+    esp_wifi_set_max_tx_power(RADIO_TX_POWER_GATE);   // full power never arrives (radio.h)
     esp_wifi_set_channel(gate::ESPNOW_CHANNEL, WIFI_SECOND_CHAN_NONE);
     if (esp_now_init() != ESP_OK) {
         Serial.println("[ESP-NOW] init failed");
@@ -193,17 +194,23 @@ static void rs485Poll(uint32_t now) {
     }
 }
 
+static GateState gateState(uint32_t now);
+
+// The link check carries this controller's battery and state, which the light shows on its rings.
 static void pingLight(uint32_t now) {
-    if (now - lastPingMs < LIGHT_PING_MS) return;
+    static GateState sentState = GateState::Unknown;
+    // During a start the light's mark stays dark: riders should see nothing but the start light.
+    GateState state = controller.phase() == gate::RunPhase::Idle ? gateState(now) : GateState::Running;
+    if (state == sentState && now - lastPingMs < LIGHT_PING_MS) return;     // a new state goes at once
     // Keep the radio free for "go", which follows the tones.
     if (controller.phase() == gate::RunPhase::Go) return;
     lastPingMs = now;
+    sentState = state;
 
-    // The link check carries this controller's battery, which the light shows on its rings.
     bool known = battery.level() != BatteryLevel::Unknown;
     char msg[gate::MAX_MESSAGE];
     int len = gate::formatLightStatus(msg, sizeof(msg), known ? (unsigned)(battery.volts() * 10.0f + 0.5f) : 0u,
-                                      (unsigned)battery.level());
+                                      (unsigned)battery.level(), state);
     sendToLight(msg, len);
 }
 
@@ -252,13 +259,70 @@ static DebouncedButton foot(FOOT_PIN, BUTTON_DEBOUNCE_MS, true);         // to 3
 static DebouncedButton volUp(VOL_UP_PIN, BUTTON_DEBOUNCE_MS, true);
 static DebouncedButton volDown(VOL_DOWN_PIN, BUTTON_DEBOUNCE_MS, true);
 
+// Every change at the three input pins, as the chip sees it, so a wiring fault shows on the serial monitor.
+static const struct { uint8_t pin; const char *name; } INPUTS[] = {
+    {FOOT_PIN, "pedal"}, {VOL_UP_PIN, "volume up"}, {VOL_DOWN_PIN, "volume down"}};
+static bool     inputWas[3];                           // the level last seen
+static bool     inputTold[3];                          // the level last printed: shorter changes are only counted
+static uint32_t inputAt[3];                            // when the pin last changed
+static uint32_t inputSpikes[3];
+constexpr uint32_t INPUT_SPIKE_MS = 10;                // under the buttons' debounce time: it cannot count as a press
+
+// Before the buttons start. Each pin has a 10k pull-down, which wins over the chip's weak pull-up.
+static void probeInputs() {
+    for (int i = 0; i < 3; i++) {
+        uint8_t pin = INPUTS[i].pin;
+        pinMode(pin, INPUT_PULLUP);
+        delay(5);
+        bool highPulledUp = digitalRead(pin);
+        pinMode(pin, INPUT_PULLDOWN);
+        delay(5);
+        inputWas[i] = inputTold[i] = digitalRead(pin);
+        Serial.printf("[INPUT] %s (GPIO%u): %s\n", INPUTS[i].name, pin,
+                      inputWas[i]    ? "HIGH at rest, so pressed or shorted to 3V3"
+                      : highPulledUp ? "no pull-down on the pin, its wiring is open"
+                                     : "low at rest, held by its pull-down (correct)");
+    }
+}
+
+static void logInputs(uint32_t now) {
+    static uint32_t summaryAt = 0;
+    for (int i = 0; i < 3; i++) {
+        bool high = digitalRead(INPUTS[i].pin);
+        if (high != inputWas[i]) {
+            if (inputWas[i] != inputTold[i]) inputSpikes[i]++;   // it went back before it was worth a line
+            inputWas[i] = high;
+            inputAt[i] = now;
+        }
+        if (high != inputTold[i] && now - inputAt[i] >= INPUT_SPIKE_MS) {
+            static uint32_t toldAt[3];
+            Serial.printf("[INPUT] %s pin %s after %lu ms\n", INPUTS[i].name, high ? "HIGH (pressed)" : "LOW (released)",
+                          (unsigned long)(inputAt[i] - toldAt[i]));
+            toldAt[i] = inputAt[i];
+            inputTold[i] = high;
+        }
+    }
+    if (now - summaryAt >= 10000) {
+        summaryAt = now;
+        for (int i = 0; i < 3; i++) {
+            if (inputSpikes[i] == 0) continue;
+            Serial.printf("[INPUT] %s pin: %lu spikes under %lu ms in the last 10 s\n", INPUTS[i].name,
+                          (unsigned long)inputSpikes[i], (unsigned long)INPUT_SPIKE_MS);
+            inputSpikes[i] = 0;
+        }
+    }
+}
+
 static void changeVolume(int step) {
-    int next = constrain((int)volume + step, 0, VOLUME_MAX);
-    if (next == volume) return;
-    volume = (uint8_t)next;
-    audioSetVolume(volume);
-    prefs.putUChar("volume", volume);
-    Serial.printf("[VOLUME] %u/%u\n", volume, VOLUME_MAX);
+    int next = constrain((int)volume + step, VOLUME_MIN, VOLUME_MAX);
+    if (next != volume) {
+        volume = (uint8_t)next;
+        audioSetVolume(volume);
+        prefs.putUChar("volume", volume);
+        Serial.printf("[VOLUME] %u/%u\n", volume, VOLUME_MAX);
+    }
+    // Every press is heard, also at either end. During a start only the loudness changes.
+    if (controller.phase() == gate::RunPhase::Idle) audioBeep(volume);
 }
 
 // ---------------------------------------------------------------------------
@@ -281,6 +345,7 @@ void setup() {
     };
     battery.begin(batteryConfig);
 
+    probeInputs();
     foot.begin();                         // the external 10k pull-down is the main one
     volUp.begin();
     volDown.begin();
@@ -289,7 +354,7 @@ void setup() {
     selfId = nodeId();
 
     prefs.begin("bmx-gate", false);
-    volume = constrain((int)prefs.getUChar("volume", VOLUME_DEFAULT), 0, VOLUME_MAX);
+    volume = constrain((int)prefs.getUChar("volume", VOLUME_DEFAULT), VOLUME_MIN, VOLUME_MAX);
     audioSetVolume(volume);
     audioOk = audioBegin();
 
@@ -308,7 +373,7 @@ void setup() {
     timing.masterHoldMs = MASTER_HOLD_MS;
     timing.slaveAfterMs = SLAVE_AFTER_MS;
     timing.masterClipMs = audioClipMs(Clip::Master);
-    timing.dropAtMs = GATE_DROP_AT_MS;
+    timing.dropAtMs = GATE_DROP_AT_MS - GATE_LEAD_MS;
     timing.dropMs = GATE_DROP_MS;
     timing.followTimeoutMs = FOLLOW_TIMEOUT_MS;
     controller.begin(selfId, audioOk, timing, millis());
@@ -320,6 +385,7 @@ void loop() {
     rs485Poll(now);
     if (lightPairing.pollConsole()) syncLightPeer();
 
+    logInputs(now);
     foot.pressed(now);                    // updates the debounced level
     controller.pedal(foot.down(), now);
     controller.update(now);

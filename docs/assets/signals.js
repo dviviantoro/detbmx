@@ -1,5 +1,5 @@
 /* The "lights & signals" page: which of its two sets is shown, the light towers, the cycling display and the sound
-   buttons. The battery pictures on the rings are drawn by the same code as the light indicator program
+   buttons. The battery and state pictures on the rings are drawn by the same code as the light indicator program
    (lib/gate_protocol/light_view.h, ported in gate-core.js), so they show what the real rings show. */
 (function () {
   'use strict';
@@ -17,7 +17,7 @@
   };
 
   // ======================= the light towers: four rings of 12 LEDs, the first ring at the top =======================
-  var COLORS = { off: '#262b36', red: '#ff3b30', yellow: '#ffc414', green: '#2ee59d', purple: '#b06aff' };
+  var COLORS = { off: '#262b36', red: '#ff3b30', yellow: '#ffc414', green: '#2ee59d', purple: '#b06aff', white: '#ffffff', blue: '#3ea6ff', cyan: '#22e3ff' };
   var DARK = { tint: 'off', leds: 0 };
 
   function tower(svg) {
@@ -56,17 +56,20 @@
     };
   }
 
-  function whole(upTo) {                                    // the start sequence: whole rings, red from the top
-    return Core.RING_COLORS.map(function (c, r) { return r < upTo ? { tint: c, leds: CFG.RING_LEDS } : DARK; });
+  function whole(upTo) {                                    // the start sequence: whole rings, from the bottom (red) up
+    return Core.RING_COLORS.map(function (c, r) { return r >= 4 - upTo ? { tint: c, leds: CFG.RING_LEDS } : DARK; });
   }
-  // the battery view. own / ctrl: { v: volts } or null for "no reading"; asked: held both volume buttons
-  function gauges(now, asked, own, ctrl) {
+  // the battery view and the controller's mark. own / ctrl: { v: volts } or null for "no reading"; asked: held both volume
+  // buttons; state: what the controller says it is doing (GateState, master if left out), null when it is not heard
+  var WAITING = 1, ALONE = 2, NO_MASTER = 3, MASTER = 4, SLAVE = 5, FAULT = 6;
+  var FINE = { v: 12.1 }, FINE2 = { v: 12.2 };
+  function gauges(now, asked, own, ctrl, state) {
     var view = new Core.LightView();
     view.begin(0, CFG.BAT_EMPTY_MV, CFG.BAT_FULL_MV);
     if (!asked) view.checking_ = false;
     var level = function (b) { return b ? Core.classifyBattery(b.v) : Core.BAT_UNKNOWN; };
     view.setOwn(level(own), own ? Math.round(own.v * 1000) : 0);
-    view.setController(now, ctrl ? Math.round(ctrl.v * 10) : 0, level(ctrl));
+    if (state !== null) view.setController(now, ctrl ? Math.round(ctrl.v * 10) : 0, level(ctrl), state === undefined ? MASTER : state);
     if (asked) view.requestCheck(now);
     return view.frame(now);
   }
@@ -75,7 +78,7 @@
     boot: function (ms) {
       var step = CFG.RING_TEST_STEP_MS, x = ms % (4 * step + 3000);
       if (x < 4 * step) return whole(Math.floor(x / step) + 1);
-      return x < 4 * step + 2200 ? gauges(ms, true, { v: 12.2 }, { v: 12.3 }) : whole(0);
+      return x < 4 * step + 2200 ? gauges(ms, true, { v: 12.2 }, { v: 12.3 }) : gauges(ms, false, { v: 12.2 }, { v: 12.3 });
     },
     start: function (ms) {
       var x = ms % 4600;
@@ -83,13 +86,18 @@
       return whole(Math.min(4, Math.floor((x - 900) / CFG.LIGHT_STEP_MS) + 1));
     },
     check: function (ms) { return gauges(ms, true, { v: 12.1 }, { v: 11.2 }); },
-    idle: function () { return whole(0); },
+    idle: function (ms) { return gauges(ms, false, FINE, FINE2); },
+    status: function (ms) {                                  // every state in turn
+      var states = [WAITING, ALONE, NO_MASTER, MASTER, SLAVE, FAULT, null];
+      return gauges(ms, false, FINE, FINE2, states[Math.floor(ms / 1400) % states.length]);
+    },
     low: function (ms) { return gauges(ms, false, { v: 12.1 }, { v: 10.5 }); },
     crit: function (ms) { return gauges(ms, false, { v: 12.1 }, { v: 10.0 }); },
-    none: function (ms) { return gauges(ms, true, null, null); }
+    none: function (ms) { return gauges(ms, true, null, null, null); }
   };
   // what to show when the reader asked for no motion
-  var STILL = { boot: whole(4), start: whole(4), low: gauges(0, true, { v: 12.1 }, { v: 10.5 }), crit: gauges(0, true, { v: 12.1 }, { v: 10.0 }) };
+  var STILL = { boot: whole(4), start: whole(4), low: gauges(0, true, { v: 12.1 }, { v: 10.5 }), crit: gauges(0, true, { v: 12.1 }, { v: 10.0 }),
+                status: gauges(0, false, FINE, FINE2) };
 
   var towers = [].map.call(page.querySelectorAll('svg[data-tower]'), function (svg) {
     var name = svg.getAttribute('data-tower');

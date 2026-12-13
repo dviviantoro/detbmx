@@ -1,18 +1,13 @@
 #pragma once
 #include <Arduino.h>
 #include <battery_level.h>
+#include <gate_protocol.h>
 #include <indicator_leds.h>
 
 // Three WS2818 LEDs. README.md has the color table.
 
-enum class GateState : uint8_t {
-    AudioFault,   // blinking red: starts disabled
-    Master,       // white: the master (or a run from this gate's own pedal)
-    Slave,        // blue: follows the master
-    NoMaster,     // green: another controller is connected, nobody is master yet
-    Alone,        // yellow: no other controller heard
-    Waiting,      // purple: just powered up, nothing heard yet
-};
+// Colors of LED 3: AudioFault blinking red, Master white, Slave blue, NoMaster green, Alone yellow, Waiting purple.
+using gate::GateState;
 
 struct Status {
     BatteryLevel battery;     // LED 1
