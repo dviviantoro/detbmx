@@ -344,11 +344,11 @@ A wireless race timer made of three devices:
 - **1 display unit** (ESP32-C3) that drives a large 4-digit 7-segment display laid out `MM:SS`.
 - **2 checkpoint units** (ESP32-C3 + VL53L0X time-of-flight sensor) that detect someone passing through.
 
-All three devices are battery powered and measure their own battery. The big display is the one indicator of the whole system: before a race it shows whether each checkpoint is connected, whether its distance sensor works, whether its idle distance is in the range set for it (1.5 - 2 m unless changed), and the battery level of every device. A checkpoint that is not ready makes its half of the display blink.
+All three devices are battery powered and measure their own battery. The big display is the one indicator of the whole system: before a race it shows whether each checkpoint is connected, whether its distance sensor works, whether a board stands behind its beam (30 cm to 1.8 m away unless changed), and the battery level of every device. A checkpoint that is not ready makes its half of the display blink.
 
 The two checkpoints are **not labeled**. The first one triggered starts the timer, the other one stops it. You can swap them or run the course in the opposite direction without changing anything.
 
-> **Status:** the display driver and digit mapping were tested on the real display (segment order and digit order confirmed). On 2026-12-13 the display and one checkpoint were run together on a desk: the long range ESP-NOW link worked (500 of 500 packets each way) and the displayed times matched timed test runs, also with messages held back and after a checkpoint restart. In those runs the sensor reading and the finish were faked. The settings, the 70 % trigger rule and the console came after that and have been checked on a computer and in a headless browser only. **Not yet tested on hardware:** the settings and the console, a real crossing, the second checkpoint, range on a track, and the display's status screens. The race logic is also checked in the in-browser simulator (`node tools/sim-test.js`) and with the real programs on a computer (`./tools/run-timer-host-tests.sh`).
+> **Status:** the display driver and digit mapping were tested on the real display (segment order and digit order confirmed). On 2026-12-13 the display and one checkpoint were run together on a desk: the long range ESP-NOW link worked (500 of 500 packets each way) and the displayed times matched timed test runs, also with messages held back and after a checkpoint restart. In those runs the sensor reading and the finish were faked. The settings, the 70 % trigger rule, the ready-after-5-seconds rule and the console came after that and have been checked on a computer and in a headless browser only (the ready rule also against 100 s of readings recorded from a real checkpoint). **Not yet tested on hardware:** the settings and the console, a real crossing, the second checkpoint, range on a track, and the display's status screens. The race logic is also checked in the in-browser simulator (`node tools/sim-test.js`) and with the real programs on a computer (`./tools/run-timer-host-tests.sh`).
 
 ---
 
@@ -394,12 +394,12 @@ flowchart LR
 
 #### Checkpoint
 
-1. At boot it starts the VL53L0X in its **long-range profile** (`LONG_RANGE_MODE`, reaches about 2 m) and reads it 30 times; the average is the **baseline** distance (keep the path clear during this).
-2. It keeps measuring continuously (about 33 ms per reading).
-3. If something is closer than a set share of the baseline (**70 %** unless changed, see [Checkpoint settings](#checkpoint-settings)) for `CONFIRM_SAMPLES` (3) readings in a row, it counts as a crossing. A reading farther than usual never does. The **time** of the crossing is the first of those readings. Readings the sensor itself marks as failed are left out: in bright light it fails often and answers "nothing in range", which must not count as a rider. Only where nothing in range is the normal state (no target behind the beam) does such a reading count, as a clear path.
+1. It starts the VL53L0X in its **long-range profile** (`LONG_RANGE_MODE`, reaches about 2 m) and reads it continuously (about 33 ms per reading).
+2. **Getting ready.** Once a second it takes the middle value of that second's good readings. When 5 values in a row agree within 5 cm (`STILL_MM`) and their average is inside the checkpoint's range (30 to 180 cm unless changed, with 5 cm to spare at both ends), it is **ready**: that average is the **normal** distance, the board. Standing still for 5 s means the checkpoint, the board and the track are ready to race.
+3. **While ready**, something closer than a set share of the normal distance (**70 %** unless changed, see [Checkpoint settings](#checkpoint-settings)) for `CONFIRM_SAMPLES` (3) readings in a row counts as a crossing. A reading farther than usual never does. The **time** of the crossing is the first of those readings. Readings the sensor itself marks as failed are left out: in bright light it fails often and answers "nothing in range", which must not count as a rider. **While not ready it reports no crossings at all**, so carrying the board around does not start the timer.
 4. It sends a trigger packet over ESP-NOW, with that time on its own clock, to the timer it is registered to (sent 3 times, to survive a lost packet) and will not trigger again until the path is clear and 500 ms have passed.
-5. While idle, the baseline slowly follows drift. It follows farther readings always (nothing can be behind the board, so a baseline measured too short corrects itself) and nearer ones only within `DRIFT_MM` (250 mm).
-6. Once a second it sends a **status packet** (heartbeat) with its battery voltage and percentage, its current **idle distance** (smoothed) and a **sensor fault flag**. The display uses this to know the checkpoint is connected and ready.
+5. The normal distance follows slow drift. If the middle value is more than 10 cm (`MOVED_MM`) away from it, or there is no board at all, for 2 seconds in a row, the board was moved or taken away: not ready, until it stands still for 5 s again.
+6. Once a second it sends a **status packet** (heartbeat) with its battery voltage and percentage, its current **idle distance** (smoothed), whether it is **ready** and a **sensor fault flag**. The display uses this to know the checkpoint is connected and ready.
 7. If the sensor is missing or stops answering for 1.5 s, the checkpoint does **not** halt: it keeps sending heartbeats with the fault flag (so the display can say so) and tries to start the sensor again every 2 s.
 
 Both checkpoints run **identical firmware** and are told which timer to talk to when they are flashed (see [Registering the timer](#registering-the-timer)). The timer needs no list of checkpoints: it learns their addresses by itself.
@@ -408,7 +408,7 @@ Both checkpoints run **identical firmware** and are told which timer to talk to 
 
 1. Receives packets and notes when they arrive. Every packet also says when it was sent on the checkpoint's clock, so the display keeps track of the difference between the two clocks ([include/clock_sync.h](include/clock_sync.h)) and times a crossing by **when it happened**: a message that arrives late does not change the race time.
 2. Identifies each checkpoint by the sender's MAC address (learned automatically). The first checkpoint heard is called **checkpoint 1**, the second **checkpoint 2**. This is only a display label, it has nothing to do with start or finish.
-3. Treats a checkpoint as **connected** while it has sent any packet in the last 3.5 s, and as **ready** when it is connected, its sensor works and its idle distance is inside the range set for that checkpoint (see [Ready check](#ready-check)).
+3. Treats a checkpoint as **connected** while it has sent any packet in the last 3.5 s, and as **ready** when it is connected, its sensor works and it says its board is in place (see [Ready check](#ready-check)).
 4. Measures its own battery every 2 s.
 5. Applies the race rules:
 
@@ -428,7 +428,7 @@ While the timer is ready (not started), the display cycles through status screen
 
 | Screen | Example | Meaning | Time |
 |---|---|---|---|
-| Link | `1o2o` | Checkpoint 1 and 2. `o` = ready, `-` = no signal, `E` = sensor not available, `r` = idle distance out of range. `1o2-` means checkpoint 2 is offline. | 2 s |
+| Link | `1o2o` | Checkpoint 1 and 2. `o` = ready, `-` = no signal, `E` = sensor not available, `r` = no board in place. `1o2-` means checkpoint 2 is offline. | 2 s |
 | Battery, this display | `b0:85` | `b` = battery, `0` = this display unit, then percent | 1.5 s |
 | Battery, checkpoint 1 | `b1:72` | Only shown while checkpoint 1 is connected | 1.5 s |
 | Battery, checkpoint 2 | `b2:FU` | Only shown while checkpoint 2 is connected. `FU` = 100 % (full) | 1.5 s |
@@ -442,7 +442,7 @@ The display tells you whether the system is ready to race. A checkpoint is **rea
 
 1. it is **connected** (a packet in the last 3.5 s),
 2. its **distance sensor works** (not unplugged, not failed),
-3. its **idle distance** (what the sensor sees while nobody crosses) is inside its range: **1.5 m to 2.0 m** unless set otherwise. Every packet carries the range, so each checkpoint can have its own.
+3. its **board is in place**: it has stood still for 5 seconds inside the range, **30 cm to 1.8 m** unless set otherwise. The checkpoint decides this itself (see [How it works](#checkpoint)), so each one can have its own range.
 
 While a checkpoint is **not** ready, its half of the display blinks on every status screen, before the race starts:
 
@@ -460,24 +460,24 @@ The **link screen** says why, with a letter in place of the `o`:
 | `1o2o` | both ready | |
 | `1-2o` | checkpoint 1 offline: switched off, out of radio range, or another channel | power it, check `ESPNOW_CHANNEL` |
 | `1E2o` | checkpoint 1 is connected but its sensor is not available | check SDA / SCL / 3.3 V / GND of the VL53L0X (the checkpoint retries every 2 s, no restart needed) |
-| `1r2o` | checkpoint 1's idle distance is outside its range: too near, too far, or nothing in range | move the target, or change the range; read `idle=... mm` in its log |
+| `1r2o` | checkpoint 1 has no board in place: not still for 5 s yet, or too near, too far, or nothing to see | hold the board still; read the end of its `status` lines (`still 3 of 5 s`, `board outside 30-180 cm`, `no board seen`) |
 
 Notes:
 
-- It is an **indicator, not a lock**: a trigger still starts the timer even if a checkpoint is not ready, so a rider is never lost. It only shows before the start; a running race or a result is never blanked.
+- A checkpoint that is not ready **sends no crossings**, so it can neither start nor stop the timer. The display itself does not lock anything: it times whatever it receives, and the button always works. The blinking only shows before the start; a running race or a result is never blanked.
 - Digits 1-2 mean checkpoint **1** and digits 3-4 checkpoint **2**: the numbering is the order the display first heard them (see above), not the physical position.
-- **Hysteresis:** once ready, a checkpoint needs to leave the window by `IDLE_HYST_MM` (50 mm) before it counts as not ready, so a reading that wobbles at an edge does not flicker the display. Coming back needs the reading to be inside the window itself.
-- The display's serial port logs every change, for example `checkpoint 1: NOT READY, idle distance 1200 mm is outside 1500-2000 mm`, and every 5 s it prints what each checkpoint last reported.
+- **Setting up at the track:** switch the checkpoint on and move the board until its half stops blinking. After moving a board that was already ready, wait until nothing blinks and press the timer's button once: moving a board *closer* looks like a rider to the sensor.
+- The display's serial port logs every change, for example `checkpoint 1: NOT READY, board not in place: idle 2200 mm (wanted 300-1800 mm, still for 5 s)`, and every 5 s it prints what each checkpoint last reported.
 - Set `READY_INDICATOR` to `false` to switch the blinking off.
 
 #### Checkpoint settings
 
 | Setting | Default | Range | Meaning |
 |---|---|---|---|
-| Board from / to | 150 / 200 cm | 10 - 250 cm, from < to | The checkpoint is **ready** while its board is inside this range |
-| Trigger | 70 % | 10 - 95 % | A crossing is something **closer than this share of the normal distance**. With the board at 175 cm: closer than 123 cm. Higher = more sensitive |
+| Board from / to | 30 / 180 cm | 10 - 250 cm, from < to | Where the board may stand (5 cm more or less at both ends). The checkpoint is **ready** once it has stood still there for 5 s |
+| Trigger | 70 % | 10 - 95 % | A crossing is something **closer than this share of the normal distance**. With the board at 150 cm: closer than 105 cm. Higher = more sensitive |
 
-They are chosen on the website (*Load programs*, part C) and written into the checkpoint together with the timer's address, so each checkpoint can have its own. To change them later without installing again, send `set 150 200 70` over USB (the website's console has a button for it). Choosing the range outside what the sensor can reach only means the checkpoint never shows as ready.
+They are chosen on the website (*Load programs*, part C) and written into the checkpoint together with the timer's address, so each checkpoint can have its own. To change them later without installing again, send `set 30 180 70` over USB (the website's console has a button for it). Choosing the range outside what the sensor can reach only means the checkpoint never shows as ready.
 
 #### Low-battery dots
 
@@ -518,10 +518,10 @@ Defined in [include/protocol.h](include/protocol.h). All packets are **ESP-NOW**
 | `type` | 1 byte | `1` = trigger (crossing), `2` = status (heartbeat, every 1 s) |
 | `seq` | 2 bytes | trigger only: increments per trigger; the 3 repeats share one value |
 | `distanceMm` | 2 bytes | trigger: the reading that caused it. Status: the current idle distance (smoothed); `0` = sensor unavailable, `8190` = nothing in range |
-| `baselineMm` | 2 bytes | normal distance (for debugging) |
+| `baselineMm` | 2 bytes | normal distance (for debugging); `0` = not ready |
 | `batteryMv` | 2 bytes | battery voltage in millivolts |
 | `batteryPct` | 1 byte | battery charge, 0 to 100 |
-| `flags` | 1 byte | bit 0 (`FLAG_SENSOR_FAULT`) = the distance sensor does not answer |
+| `flags` | 1 byte | bit 0 (`FLAG_SENSOR_FAULT`) = the distance sensor does not answer; bit 1 (`FLAG_READY`) = the board is in place |
 | `sentMs` | 4 bytes | the checkpoint's clock (`millis()`) when this copy was handed to the radio |
 | `eventMs` | 4 bytes | trigger: its clock when the sensor first saw the crossing. Status: the same as `sentMs` |
 | `boardMinMm` | 2 bytes | the checkpoint's own ready range: from |
@@ -599,8 +599,8 @@ The serial monitor also prints the voltage, the percent and the millivolts GPIO1
 
 GPIO8 and GPIO9 are read by the chip while it starts. The pull-ups on the sensor breakout keep both high, which is a normal start; do not hold GPIO9 low at power-up.
 
-- Point the sensor across the path at a wall, post or reflector on the opposite side, **1.5 to 2 m away**: the display only calls a checkpoint ready inside that window. The runner breaks the beam and the reading drops.
-- The VL53L0X reads up to about 1.2 m in its standard mode. The checkpoint firmware switches it to the long-range profile, which can reach about 2 m **only with a light, flat target facing the sensor and not in direct sunlight**. If a checkpoint shows `r` although the target really is at 1.5 - 2 m, read `idle=... mm` on its serial port; a VL53L1X (up to about 4 m) is the usual upgrade, but it needs a different library and firmware.
+- Point the sensor across the path at a wall, post or reflector on the opposite side, **30 cm to 1.8 m away**: the checkpoint becomes ready once the target has stood still there for 5 s. The runner breaks the beam and the reading drops.
+- The VL53L0X reads up to about 1.2 m in its standard mode. The checkpoint firmware switches it to the long-range profile, which can reach about 2 m **only with a light, flat target facing the sensor and not in direct sunlight**. If a checkpoint shows `r` although the target really is at 1.5 - 1.8 m and stands still, read `idle=... mm` on its serial port; a VL53L1X (up to about 4 m) is the usual upgrade, but it needs a different library and firmware.
 - **Battery monitor:** connect the battery through a voltage divider to GPIO 0 (see [Battery monitoring](#battery-monitoring)).
 - For another ESP32-C3 board layout, adjust `SDA_PIN` / `SCL_PIN` in [src/checkpoint/main.cpp](src/checkpoint/main.cpp).
 
@@ -665,17 +665,19 @@ On the website, under the three parts of *Load programs*, is one console for the
 | Board | Command | Effect |
 |---|---|---|
 | Display | `r` / `m` | reset the timer / next mode |
-| Checkpoint | `?` | show its address, timer, settings, normal distance, battery |
-| Checkpoint | `set 150 200 70` | board range in cm and trigger percent; stored and used at once |
-| Checkpoint | `c` | measure the normal distance again (after moving the board) |
+| Checkpoint | `?` | show its address, timer, settings, ready state, battery |
+| Checkpoint | `set 30 180 70` | board range in cm and trigger percent; stored and used at once (ready again after 5 s) |
+| Checkpoint | `c` | start over: ready again after 5 s of standing still |
 | Checkpoint | `p 7C:DF:A1:00:42:18` / `p` | register that timer / forget it (settings are kept; restarts) |
 
 | Line in the log | Meaning |
 |---|---|
-| `status battery=3900 mV (63%) idle=1752 mm failed=2/30` | every second: battery, distance seen now, readings the sensor marked as failed since the last line |
+| `status battery=3900 mV (63%) idle=1752 mm failed=2/30  READY normal=1750 mm` | every second: battery, distance seen now, readings the sensor marked as failed since the last line, ready state (or `not ready: still 3 of 5 s`, `not ready: board outside 30-180 cm`, `not ready: no board seen`) |
+| `READY: normal distance 1750 mm, triggers below 1225 mm` | the board is in place: ready to race |
+| `NOT READY: the board moved, from 1750 to 1000 mm` | no longer ready (also `NOT READY: no board seen`) |
 | `TRIGGER seq=3 distance=640 baseline=1750 limit=1225` | a crossing: something at 640 mm, closer than the limit of 1225 mm |
 | `path clear again` | armed for the next crossing |
-| `checkpoint 1 AA:..: heard 400 ms ago, idle 1752 mm (wanted 1500-2000), sensor ok, battery 63% (3900 mV)` | display, every 5 s |
+| `checkpoint 1 AA:..: heard 400 ms ago, ready, idle 1752 mm (wanted 300-1800), sensor ok, battery 63% (3900 mV)` | display, every 5 s |
 | `START by ...` / `FINISH by ...` | display; `heard N ms after the crossing` is the delay that was taken out of the time |
 
 ### Registering the timer
@@ -739,8 +741,12 @@ The port on macOS looks like `/dev/cu.usbmodemXXXX`. Do not use `/dev/cu.Bluetoo
 | `REVERSE_DIGITS` | display | true | Digit order (digit 1 = leftmost) |
 | `ROTATED_DIGITS_MASK` | display | `0x04` | Which digits are mounted upside down |
 | `TRIGGER_PCT_DEFAULT` | [protocol.h](include/protocol.h) | 70 | Trigger percent of a checkpoint that was given none |
-| `BOARD_MIN_MM_DEFAULT`, `BOARD_MAX_MM_DEFAULT` | [protocol.h](include/protocol.h) | 1500, 2000 | Ready range of a checkpoint that was given none |
-| `DRIFT_MM` | checkpoint | 250 | Nearer readings move the normal distance only within this |
+| `BOARD_MIN_MM_DEFAULT`, `BOARD_MAX_MM_DEFAULT` | [protocol.h](include/protocol.h) | 300, 1800 | Board range of a checkpoint that was given none |
+| `SLICE_MS` | checkpoint | 1000 | The readings of this long give one value (their median) |
+| `READY_SLICES` | checkpoint | 5 | Ready after this many of those values agree (5 s) |
+| `STILL_MM` | checkpoint | 50 | How closely they must agree |
+| `RANGE_SLACK_MM` | checkpoint | 50 | The board may stand this far outside its range |
+| `MOVED_MM`, `MOVED_SLICES` | checkpoint | 100, 2 | While ready: this far from normal for this many seconds = moved |
 | `CONFIRM_SAMPLES` | checkpoint | 3 | Consecutive readings needed |
 | `LONG_RANGE_MODE` | checkpoint | true | VL53L0X long-range profile (about 2 m, noisier, sensitive to light) |
 | `TIMING_BUDGET_US` | checkpoint | 33000 | Sensor measurement time (lower is faster but shorter range and noisier) |
@@ -748,7 +754,6 @@ The port on macOS looks like `/dev/cu.usbmodemXXXX`. Do not use `/dev/cu.Bluetoo
 | `SENSOR_RETRY_MS` | checkpoint | 2000 | How often a missing sensor is tried again |
 | `REARM_MS` | checkpoint | 500 | Minimum time between triggers |
 | `LINK_TIMEOUT_MS` | display | 3500 | Checkpoint is "disconnected" after this long without a packet |
-| `IDLE_HYST_MM` | display | 50 | Once ready, leave the range by this much to become not ready |
 | `READY_INDICATOR` | display | true | `false` switches the blinking "not ready" halves off |
 | `READY_BLINK_MS` | display | 500 | Time the digits stay on, and then off, while not ready |
 | `LOW_BATTERY_PCT` | display | 15 | Battery page and the device's dot blink below this |
@@ -771,7 +776,7 @@ Open the display's serial monitor (115200) and type:
 |---|---|
 | `a` | Simulate a trigger from checkpoint A (preceded by a ready heartbeat) |
 | `b` | Simulate a trigger from checkpoint B (preceded by a ready heartbeat) |
-| `A` | Simulate one heartbeat of a ready checkpoint A (idle 1.75 m, sensor ok) |
+| `A` | Simulate one heartbeat of a ready checkpoint A (idle 1.75 m, board in place) |
 | `B` | Simulate one heartbeat of a ready checkpoint B |
 | `r` | Reset |
 | `m` | Next mode |
@@ -779,7 +784,7 @@ Open the display's serial monitor (115200) and type:
 The website simulator and the logic behind it are checked from the command line:
 
 ```bash
-node tools/sim-test.js     # the in-browser port of the display firmware: 141 checks
+node tools/sim-test.js     # the in-browser port of the display firmware: 143 checks
 node tools/peer-test.js    # the address image, the partition table and the install manifest against the real protocol.h
 ```
 
@@ -797,11 +802,11 @@ The checkpoint prints `TRIGGER seq=... distance=... baseline=... limit=...` on i
 | Digits scrambled or segments wrong | Check `HW_BIT`, `MSB_FIRST` and `SEG_ACTIVE_HIGH` |
 | Digits appear right-to-left | Toggle `REVERSE_DIGITS` |
 | Checkpoint prints "VL53L0X not found - check wiring (retrying)", display shows `E` | I2C wiring, wrong SDA/SCL pins, or no 3.3 V on the sensor. The checkpoint keeps retrying, no restart needed |
-| Display blinks and the link screen shows `r` | The idle distance is outside the checkpoint's range. Read `idle=... mm` in its log, and re-aim or move the target, or change the range. Under bright light the long-range profile may not reach 2 m |
+| Display blinks and the link screen shows `r` | No board in place. Hold it still for 5 s; read the end of the checkpoint's `status` lines. Too far or nothing seen: re-aim, move the board closer, or change the range. Under bright light the long-range profile may not reach 1.8 m |
 | Whole display blinks | No checkpoint has been heard yet (power them) or neither is ready; see the link screen |
-| Checkpoint triggers constantly | Baseline measured while something was moving: send `c` with the path clear. Otherwise lower the trigger percent |
-| Checkpoint never triggers | The runner does not come closer than the limit (see `TRIGGER ... limit=` and `Baseline = ...` in its log): raise the trigger percent, or move the checkpoint |
-| The timer starts although nobody passed | Install the current checkpoint program (older ones counted failed readings as a rider). Then check that the checkpoint and its target do not move: restart the checkpoint after moving either |
+| Checkpoint triggers constantly | Something keeps coming closer than the limit (grass, a flag, people): clear the beam, or lower the trigger percent |
+| Checkpoint never triggers | It is not ready (see `status`), or the runner does not come closer than the limit (see `READY: ... triggers below` in its log): raise the trigger percent, or move the checkpoint |
+| The timer starts although nobody passed | Install the current checkpoint program (older ones counted failed readings as a rider). Then check that nobody moved a board and that neither the checkpoint nor its board shakes |
 | Link screen shows `1-2-` | The checkpoints are off, out of radio range, on a different channel, or run a program from before the radio power fix (install the display and both checkpoints again). Check each checkpoint's serial output for `status battery=...` lines |
 | Battery shows 0 % or a wrong value | Divider not connected, wrong ADC pin, or wrong `BATTERY_DIVIDER_RATIO`. The checkpoint prints the voltage as `status battery=<mV>`; compare it with a multimeter |
 | Display does not react to checkpoints | Different Wi-Fi channel, a Wi-Fi mode other than station set on one device, or the checkpoint is registered to a different timer (type `p` on the checkpoint, then register again) |
@@ -815,4 +820,5 @@ The checkpoint prints `TRIGGER seq=... distance=... baseline=... limit=...` on i
 - **Same latency for both checkpoints:** the shortest radio travel time is the same at both ends and cancels out in the elapsed time.
 - **No encryption or authentication:** any ESP-NOW device on channel 1 with the right packet format can trigger the display.
 - **Fast or narrow objects:** an object passing through the beam faster than the sensor's sample time may be missed.
-- **1.5 - 2 m is the edge of the VL53L0X:** the long-range profile reaches it only with a good target and little sunlight, and it is noisier there (hence the 3-sample confirmation). Indoors in daylight, with a target only 74 cm away, one reading in six failed; those are ignored, but a rider whose every reading failed would be missed. If it is not reliable outdoors, a VL53L1X sensor is the usual upgrade.
+- **1.8 m is near the edge of the VL53L0X:** the long-range profile reaches it only with a good target and little sunlight, and it is noisier there (hence the 3-sample confirmation and the one-second middle values). Indoors in daylight, with a target only 74 cm away, one reading in six failed; those are ignored, but a rider whose every reading failed would be missed. If it is not reliable outdoors, a VL53L1X sensor is the usual upgrade.
+- **A board moved closer looks like a rider** for the first 2 seconds, until the checkpoint sees that it stays there. Press the button after adjusting boards.

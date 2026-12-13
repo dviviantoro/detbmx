@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <deque>
 #include <functional>
+#include <random>
 #include <string>
 #include <vector>
 #include "Arduino.h"
@@ -44,6 +45,9 @@ struct Board {
   std::deque<Reading> script;    // readings to give first, before it goes back to `distance`
   uint8_t status = 11;           // of the last reading
   double sawRider = -1;          // world time of the first reading that saw somebody
+  double noiseMm = 0;            // how much its readings jump (standard deviation)
+  int failEvery = 0;             // every n-th reading is marked as failed, as in daylight
+  int readings = 0;
   uint8_t mac[6] = {};
   uint8_t protocols = 0;         // set by esp_wifi_set_protocol
   int rateMode = 0, rate_ = 0;   // set by esp_now_set_peer_rate_config
@@ -120,6 +124,12 @@ uint16_t VL53L0X::readRangeContinuousMillimeters() {
   Board &b = boards[running];
   Reading r = {b.distance, (uint8_t)(b.distance >= 8000 ? 4 : 11)};
   if (!b.script.empty()) { r = b.script.front(); b.script.pop_front(); }
+  else if (b.noiseMm > 0 && r.mm < 8000) {
+    static std::mt19937 random(1);      // the same numbers every run
+    std::normal_distribution<double> jump(0, b.noiseMm);
+    r.mm = (uint16_t)std::max(30.0, r.mm + jump(random));
+  }
+  if (b.failEvery && ++b.readings % b.failEvery == 0) r = FAILED;
   b.status = r.status;
   if (r.status == 11 && r.mm < 1000 && b.sawRider < 0) b.sawRider = world;
   return r.mm;
@@ -167,8 +177,8 @@ static void boot(BoardId id, double at, double ppm, uint16_t idle = 1750) {
   world = at;
   running = id;
   if (id == DISPLAY) display::setup();
-  else if (id == CP1) first::setup();
-  else second::setup();
+  else if (id == CP1) { first::lastTriggerMs = first::lastStatusMs = 0; first::setup(); }     // a restart
+  else { second::lastTriggerMs = second::lastStatusMs = 0; second::setup(); }               // clears these
   b.nextLoop = world + 1;
 }
 
@@ -191,6 +201,23 @@ static bool seen(BoardId id, uint16_t mm) {
   boards[id].distance = idle;
   runUntil(world + 900);
   return seq != before;
+}
+
+// What the display says about checkpoint 1 or 2 (slot 0 or 1).
+static bool isReady(int slot) {
+  return display::sensorState(slot, display::sources[slot].lastSeen) == display::SS_READY;
+}
+
+// Switch a checkpoint on with its board at `mm`, and wait long enough for it to be ready.
+static void bootAndWait(BoardId id, uint16_t mm, double wait = 8000) {
+  boot(id, world + 100, id == CP1 ? +30 : -30, mm);
+  runUntil(world + wait);
+}
+
+// Put the board of a running checkpoint somewhere else.
+static void moveBoard(BoardId id, uint16_t mm, double wait = 10000) {
+  boards[id].distance = mm;
+  runUntil(world + wait);
 }
 
 // Type a line into a board's serial port.
@@ -281,11 +308,11 @@ int main() {
   report("a long race, 4 minutes", race(120000, 240000), 15);
 
   boot(CP2, world + 100, -30);       // checkpoint 2 restarts: its clock starts from 0 again
-  runUntil(world + 4000);
+  runUntil(world + 8000);
   report("after checkpoint 2 restarted", race(world + 1000, 5000), 5);
 
-  boot(CP1, world + 100, +30);       // and checkpoint 1, with its first trigger soon after
-  runUntil(world + 2500);
+  boot(CP1, world + 100, +30);       // and checkpoint 1, with its first trigger soon after it is ready
+  runUntil(world + 7000);
   report("right after checkpoint 1 restarted", race(world + 500, 5000), 12);
 
   // ---- readings the sensor itself marks as failed ----
@@ -304,33 +331,68 @@ int main() {
   runUntil(world + 1500);
   check(first::seq == again + 1, "a rider is still seen when some of the readings fail in between");
 
-  boot(CP2, world + 100, -30, 8190);         // nothing behind the beam at all
-  runUntil(world + 4000);
-  const uint16_t open = second::seq;
-  cross(CP2, world + 100);
-  runUntil(world + 1500);
-  cross(CP2, world + 100);
-  runUntil(world + 1500);
-  check(second::seq == open + 2, "with nothing behind the beam, two riders are two crossings");
+  bootAndWait(CP2, 8190);                    // nothing behind the beam at all
+  check(!isReady(1), "without a board a checkpoint is not ready");
+  check(!seen(CP2, 500), "and it reports no crossing");
 
   // ---- how close something must come: by default closer than 70% of the normal distance ----
-  boot(CP1, world + 100, +30);                       // its board is at 1750 mm, nothing installed
-  runUntil(world + 4000);
+  bootAndWait(CP1, 1750);                            // nothing installed: the defaults
   check(!seen(CP1, 1312), "something at 75% of the distance is not a crossing");
   check(seen(CP1, 1140), "something at 65% of the distance is");
   check(!seen(CP1, 2500), "a reading farther than usual is not a crossing");
 
-  // ---- somebody stood in the beam while it measured the normal distance ----
-  boot(CP1, world + 100, +30, 900);                  // it learns 900 mm
+  // ---- ready: the board stands still for 5 s between 30 and 180 cm ----
+  bootAndWait(CP1, 1000, 4000);
+  check(!isReady(0) && !seen(CP1, 300), "after 4 s it is not ready yet, and reports no crossing");
   runUntil(world + 4000);
-  boards[CP1].distance = 1750;                       // they walk away: the board is at 1750 mm
-  runUntil(world + 8000);
-  check(seen(CP1, 1140), "a normal distance measured too short is corrected, and riders are seen");
+  check(isReady(0) && seen(CP1, 300), "after 5 s of standing still it is ready and reports crossings");
+
+  bootAndWait(CP1, 1000, 500);
+  bool everReady = false;
+  for (int i = 0; i < 15; i++) {             // somebody is still shifting the board about
+    moveBoard(CP1, i % 2 ? 1000 : 1200, 900);
+    everReady |= isReady(0);
+  }
+  check(!everReady, "a board that keeps moving never counts as ready");
+  moveBoard(CP1, 1100);
+  check(isReady(0), "and does once it is left alone");
+
+  const struct { uint16_t mm; bool ready; const char *what; } PLACES[] = {
+    {230, false, "23 cm is too near"},        {260, true, "26 cm is inside the 5 cm slack"},
+    {1840, true, "184 cm is inside the slack"}, {1870, false, "187 cm is too far"},
+    {2200, false, "220 cm is too far"},
+  };
+  for (const auto &place : PLACES) {
+    bootAndWait(CP1, place.mm);
+    check(isReady(0) == place.ready, place.what);
+  }
+  moveBoard(CP1, 900);                       // the board that was too far is brought closer
+  check(isReady(0), "a board moved into the range becomes ready, without a restart");
+
+  // ---- the board is moved while ready ----
+  bootAndWait(CP1, 1750);
+  moveBoard(CP1, 1000, 3500);
+  check(!isReady(0), "moving the board ends ready within a few seconds");
+  moveBoard(CP1, 1000, 7000);
+  check(isReady(0), "ready again once it stands still at the new place");
+  check(!seen(CP1, 800) && seen(CP1, 650), "and the trigger works from the new distance");
+  moveBoard(CP1, 8190, 4000);
+  check(!isReady(0) && !seen(CP1, 500), "board taken away: not ready, no crossings");
+
+  // ---- a sensor as jumpy as the real one was on 2026-12-13 in daylight ----
+  boot(CP1, world + 100, +30, 740);
+  boards[CP1].noiseMm = 50;
+  boards[CP1].failEvery = 6;
+  runUntil(world + 9000);
+  check(isReady(0), "noisy readings with failures still become ready");
+  const uint16_t calm = first::seq;
+  int unready = 0;
+  for (int i = 0; i < 120; i++) { runUntil(world + 1000); unready += !isReady(0); }
+  check(unready == 0 && first::seq == calm, "and stay ready for 2 minutes without a false crossing");
 
   // ---- settings installed with the program: 40%, board between 50 and 90 cm ----
   install(CP2, 2, 40, 500, 900);
-  boot(CP2, world + 100, -30, 750);
-  runUntil(world + 4000);
+  bootAndWait(CP2, 750);
   check(!seen(CP2, 340), "set to 40%: something at 45% is not a crossing");
   check(seen(CP2, 260), "set to 40%: something at 35% is");
   check(display::sensorState(1, display::sources[1].lastSeen) == display::SS_READY,
@@ -340,20 +402,20 @@ int main() {
 
   // ---- a checkpoint installed before there were settings keeps working ----
   install(CP2, 1);
-  boot(CP2, world + 100, -30, 750);
-  runUntil(world + 4000);
+  bootAndWait(CP2, 750);
   check(second::registered && second::target[0] == 0xAA, "an address-only record is still read");
   check(seen(CP2, 500) && !seen(CP2, 600), "and it works with 70%");
-  check(display::sensorState(1, display::sources[1].lastSeen) == display::SS_RANGE,
-        "and with the board range 150 to 200 cm");
+  check(isReady(1), "and with the board range 30 to 180 cm");
 
   // ---- changing them over USB ----
+  type(CP2, "set 90 120 50");
+  runUntil(world + 8000);
+  check(!isReady(1), "set 90 120 50: a board at 75 cm is now outside the range");
   type(CP2, "set 60 90 50");
-  runUntil(world + 1500);
-  check(!seen(CP2, 450) && seen(CP2, 340), "set 60 90 50 applies at once");
+  runUntil(world + 8000);
+  check(!seen(CP2, 450) && seen(CP2, 340), "set 60 90 50 applies");
   check(display::sensorState(1, display::sources[1].lastSeen) == display::SS_READY, "and the display follows");
-  boot(CP2, world + 100, -30, 750);
-  runUntil(world + 4000);
+  bootAndWait(CP2, 750);
   check(!seen(CP2, 450) && seen(CP2, 340), "and it survives a restart");
   check(second::registered && second::target[0] == 0xAA, "with the address still there");
   type(CP2, "set 200 100 70");
@@ -361,8 +423,7 @@ int main() {
   runUntil(world + 1500);
   check(!seen(CP2, 450) && seen(CP2, 340), "settings that make no sense are refused");
   type(CP2, "p");
-  boot(CP2, world + 100, -30, 750);
-  runUntil(world + 4000);
+  bootAndWait(CP2, 750);
   check(!second::registered && !seen(CP2, 450) && seen(CP2, 340), "forgetting the address keeps the settings");
 
   // ---- the display says why it hears nothing from a board with an older program ----

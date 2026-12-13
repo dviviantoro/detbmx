@@ -319,10 +319,10 @@
       g.add(panel);
       pickAll(g, 'board', i);
       proxy(g, new THREE.BoxGeometry(1.3, 0.9, 0.3), 0, 0.45, 0, 'board', i);
-      var zone = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.5), new THREE.MeshBasicMaterial({ color: 0x2ee59d, transparent: true, opacity: 0.22, depthWrite: false, toneMapped: false }));
+      var zone = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.5), new THREE.MeshBasicMaterial({ color: 0x2ee59d, transparent: true, opacity: 0.22, depthWrite: false, toneMapped: false }));
       zone.rotation.x = -Math.PI / 2;
       scene.add(zone);
-      var zoneEdge = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(1.3, 0.5)), new THREE.LineBasicMaterial({ color: 0x2ee59d, toneMapped: false }));
+      var zoneEdge = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(1.3, 1.5)), new THREE.LineBasicMaterial({ color: 0x2ee59d, toneMapped: false }));
       zoneEdge.rotation.x = -Math.PI / 2;
       scene.add(zoneEdge);
       return { i: i, group: g, zone: zone, zoneEdge: zoneEdge };
@@ -450,7 +450,7 @@
       return addTag('dist', function () { return tmpV.set(c.group.position.x, 0.86, c.group.position.z); }, function () { return distText(c.i); });
     });
     var zoneTags = boards.map(function (b) {
-      return addTag('zone', function () { return tmpV.set(b.group.position.x + 0.7, 0.02, b.group.position.z + BOARD_THICK / 2 + 1.75); }, function () { return t('zoneTag'); }, 'left');
+      return addTag('zone', function () { return tmpV.set(b.group.position.x + 0.7, 0.02, b.group.position.z + BOARD_THICK / 2 + 1.05); }, function () { return t('zoneTag'); }, 'left');
     });
     var holdTag = addTag('hold', function () { return tmpV.set(timer.position.x + 0.5, 1.15, timer.position.z); }, function () {
       var held = Math.max(0, Math.min(CFG.LONG_PRESS_MS, sim.now - sim.btn.downAt)) / 1000;
@@ -495,7 +495,7 @@
 
     // ---------------------------------------------------------------- the checkpoint program (a port of the rules)
     var st = cps.map(function () {
-      return { calibrated: false, bootAt: 0, baseline: 0, idle: 0, noTarget: 0, triggered: false, confirm: 0, lastTrig: -1e9, acc: 0, lastOk: false, lastTrigSeen: -1e9 };
+      return { idle: 0, noTarget: 0, triggered: false, confirm: 0, lastTrig: -1e9, acc: 0 };
     });
     var beamMid = cps.map(function () { return new V3(); });
     var reading = cps.map(function () { return { mm: 8190, what: null, ox: 0 }; });
@@ -541,35 +541,32 @@
       return r;
     }
 
-    function relearnAll() { st.forEach(function (s) { s.calibrated = false; s.bootAt = sim.now + 250; }); }
+    // after a drag or a reset: a checkpoint whose board is now somewhere else is no longer ready
+    function placedAgain() {
+      for (var i = 0; i < 2; i++) { measure(i); st[i].idle = 0; sim.carried(i, Math.round(reading[i].mm)); }
+    }
 
     function stepCheckpoint(i, vdt) {
       var cp = sim.cps[i], s = st[i], c = cps[i];
       var live = cp.on && cp.sensorWanted && cp.sensorOk;
-      if (!cp.on) { s.calibrated = false; s.bootAt = 0; s.lastOk = false; s.triggered = false; s.confirm = 0; return; }
-      if (live && !s.lastOk) { s.calibrated = false; s.bootAt = sim.now + CFG.CHECKPOINT_BOOT_MS * 0.6; }   // (re)started: learns "normal" again
-      s.lastOk = live;
-      if (!live) return;
+      if (!cp.on || !live) { s.idle = 0; s.noTarget = 0; s.triggered = false; s.confirm = 0; return; }
       s.acc += vdt;
       if (s.acc > 2000) s.acc = 2000;
       while (s.acc >= SAMPLE_MS) {
         s.acc -= SAMPLE_MS;
         var d = reading[i].mm;
-        if (!s.calibrated) {
-          if (sim.now >= s.bootAt) { s.calibrated = true; s.baseline = d; s.idle = d > 8000 ? 8190 : d; s.noTarget = d > 8000 ? 5 : 0; s.triggered = false; s.confirm = 0; }
-          continue;
-        }
         if (d > 8000) { d = 8190; if (s.noTarget < 255) s.noTarget++; }
         else { s.noTarget = 0; s.idle = s.idle > 8000 || s.idle <= 0 ? d : s.idle + (d - s.idle) * 0.25; }
-        if (dragging) { s.baseline = d; s.confirm = 0; s.triggered = false; continue; }   // somebody is holding a device: ignore
-        var closeBy = d < s.baseline * CFG.TRIGGER_PCT / 100;      // farther than usual is never a crossing
+        // no board in place yet, or somebody is holding a device: nothing is a crossing
+        if (!cp.ready || dragging) { s.confirm = 0; s.triggered = false; continue; }
+        var closeBy = d < cp.normal * CFG.TRIGGER_PCT / 100;      // farther than usual is never a crossing
         if (!s.triggered) {
           if (closeBy) {
             if (++s.confirm >= CONFIRM && sim.now - s.lastTrig > REARM) {
               s.triggered = true; s.lastTrig = sim.now; s.confirm = 0;
               if (sim.cross(i)) { c.flash = 0.4; if (o.onEvent) o.onEvent({ type: 'trigger', i: i }); }
             }
-          } else { s.confirm = 0; if (d < 8000 && s.baseline - d <= CFG.DRIFT_MM) s.baseline += (d - s.baseline) * 0.02; }
+          } else s.confirm = 0;
         } else if (!closeBy) s.triggered = false;
       }
       sim.setIdleMm(i, s.noTarget >= 5 ? 8190 : Math.round(s.idle));
@@ -604,7 +601,7 @@
       rider.run = null;
       rider.group.position.set(RIDER_START, 0, 0);
       rider.targetYaw = rider.yaw = 0;
-      relearnAll();
+      placedAgain();
       setTimerPower(true);
       setView('overview');
     }
@@ -707,7 +704,7 @@
       var k = drag.kind;
       drag = null;
       dragging = false;
-      if (k === 'cp' || k === 'board' || k === 'timer') relearnAll();
+      if (k === 'cp' || k === 'board') placedAgain();
       canvas.style.cursor = '';
     }
 
@@ -837,10 +834,10 @@
       var r = reading[i];
       if (r.mm > 8000) return t('dNone');
       var m = r.mm / 1000, num = App.getLang() === 'id' ? m.toFixed(2).replace('.', ',') : m.toFixed(2);
-      var lab = r.mm < CFG.IDLE_MIN_MM - CFG.IDLE_HYST_MM ? t('dNear') : r.mm > CFG.IDLE_MAX_MM + CFG.IDLE_HYST_MM ? t('dFar') : '';
+      var lab = r.mm < CFG.IDLE_MIN_MM - CFG.RANGE_SLACK_MM ? t('dNear') : r.mm > CFG.IDLE_MAX_MM + CFG.RANGE_SLACK_MM ? t('dFar') : '';
       return num + ' m' + (lab ? ' · ' + lab : '');
     }
-    function distOk(i) { var mm = reading[i].mm; return mm >= CFG.IDLE_MIN_MM - CFG.IDLE_HYST_MM && mm <= CFG.IDLE_MAX_MM + CFG.IDLE_HYST_MM; }
+    function distOk(i) { var mm = reading[i].mm; return mm >= CFG.IDLE_MIN_MM - CFG.RANGE_SLACK_MM && mm <= CFG.IDLE_MAX_MM + CFG.RANGE_SLACK_MM; }
 
     // ---------------------------------------------------------------- per-frame update
     var lastNow = sim.now, seen = cps.map(function () { return { seen: -1, seq: -1 }; });
@@ -931,7 +928,7 @@
 
       // good zones follow their boards
       boards.forEach(function (bd) {
-        var zx = bd.group.position.x, zz = bd.group.position.z + BOARD_THICK / 2 + 1.75;
+        var zx = bd.group.position.x, zz = bd.group.position.z + BOARD_THICK / 2 + 1.05;
         bd.zone.position.set(zx, 0.015, zz);
         bd.zoneEdge.position.set(zx, 0.016, zz);
         var good = false;

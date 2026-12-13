@@ -24,6 +24,7 @@
 
 // CheckpointPacket.flags
 #define FLAG_SENSOR_FAULT 0x01   // the distance sensor does not answer (unplugged, bad wiring, failed)
+#define FLAG_READY        0x02   // the board has stood still in its range: crossings are being watched for
 
 struct __attribute__((packed)) CheckpointPacket {
   uint8_t  magic;       // PACKET_MAGIC
@@ -32,14 +33,14 @@ struct __attribute__((packed)) CheckpointPacket {
   uint16_t distanceMm;  // trigger: the reading that caused it
                         // status: current idle distance (smoothed). 0 = sensor unavailable,
                         //         8190 = nothing in range
-  uint16_t baselineMm;  // normal distance the checkpoint measured at start-up
+  uint16_t baselineMm;  // normal distance (where the board stands); 0 = not ready
   uint16_t batteryMv;   // battery voltage in millivolts
   uint8_t  batteryPct;  // battery charge 0..100
   uint8_t  flags;       // FLAG_*
   uint32_t sentMs;      // the checkpoint's millis() when this copy was handed to the radio
   uint32_t eventMs;     // trigger: its millis() when the sensor first saw the crossing. status: = sentMs
-  uint16_t boardMinMm;  // the checkpoint is ready when its idle distance is inside this window
-  uint16_t boardMaxMm;  // (its own setting, so each checkpoint can stand differently)
+  uint16_t boardMinMm;  // the range the board may stand in (this checkpoint's own setting)
+  uint16_t boardMaxMm;
 };
 
 // ---- Settings of a checkpoint ----
@@ -47,8 +48,8 @@ struct __attribute__((packed)) CheckpointPacket {
 #define TRIGGER_PCT_DEFAULT  70     // a crossing = something closer than this share of the normal distance
 #define TRIGGER_PCT_MIN      10
 #define TRIGGER_PCT_MAX      95
-#define BOARD_MIN_MM_DEFAULT 1500   // ready when the board behind the beam is this far away ...
-#define BOARD_MAX_MM_DEFAULT 2000   // ... up to this far
+#define BOARD_MIN_MM_DEFAULT 300    // the board behind the beam may stand this far away ...
+#define BOARD_MAX_MM_DEFAULT 1800   // ... up to this far
 #define BOARD_LIMIT_MIN_MM   100    // what the two may be set to
 #define BOARD_LIMIT_MAX_MM   2500
 

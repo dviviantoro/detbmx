@@ -12,7 +12,7 @@
 
   var KINDS = {
     display: /^(DETBMX timer=|Display MAC|ESP-NOW ready|new checkpoint |no checkpoint heard|checkpoint \d|START by|FINISH by|reset -> ready|mode \d)/,
-    checkpoint: /^(status battery=|TRIGGER seq=|Baseline = |Calibrating |Settings|Sensor OK|Sensor lost|VL53L0X not found|Registered to timer|Not registered|path clear|Triggers below|Normal distance|timer does not answer)/
+    checkpoint: /^(status battery=|TRIGGER seq=|Baseline = |Calibrating |Settings|Sensor OK|Sensor lost|VL53L0X not found|Registered to timer|Not registered|path clear|Triggers below|READY|NOT READY|not ready|Hold the board|timer does not answer)/
   };
 
   // `text` is what the program prints (a part of the line); `key` is the words shown for it (i18n.js).
@@ -20,7 +20,7 @@
     { kind: 'display', key: 'hStart', text: 'START by checkpoint' },
     { kind: 'display', key: 'hFinish', text: 'FINISH by checkpoint' },
     { kind: 'display', key: 'hOffline', text: 'NOT READY, offline' },
-    { kind: 'display', key: 'hRange', text: 'is outside' },
+    { kind: 'display', key: 'hRange', text: 'board not in place' },
     { kind: 'display', key: 'hFault', text: 'distance sensor not available' },
     { kind: 'display', key: 'hVersion', text: 'Install all three boards again' },
     { kind: 'display', key: 'hRadio', text: 'ESP-NOW init failed' },
@@ -29,6 +29,8 @@
     { kind: 'checkpoint', key: 'hNoSensor', text: 'VL53L0X not found' },
     { kind: 'checkpoint', key: 'hSensorLost', text: 'Sensor lost' },
     { kind: 'checkpoint', key: 'hTrigger', text: 'TRIGGER seq=' },
+    { kind: 'checkpoint', key: 'hNotReady', text: 'NOT READY: ' },      // before 'READY: ', which it contains
+    { kind: 'checkpoint', key: 'hReady', text: 'READY: normal distance' },
     { kind: 'checkpoint', key: 'hRefused', text: 'Not accepted' },
     { kind: 'checkpoint', key: 'hNotRegistered', text: 'Not registered to a timer' },
     { kind: 'checkpoint', key: 'hRadio', text: 'ESP-NOW init failed' }

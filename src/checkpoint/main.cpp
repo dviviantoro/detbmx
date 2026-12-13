@@ -11,14 +11,20 @@
 #include "radio.h"
 
 // Checkpoint: ESP32-C3 + VL53L0X. Flash the same firmware to BOTH checkpoints.
-// When something comes closer than a share of the normal (baseline) distance (70 % unless set otherwise),
-// it sends a trigger over ESP-NOW. The display decides which one is start/finish:
-// the first checkpoint triggered starts the timer, the other one stops it.
 //
-// Settings: that share, and the distance range in which the board behind the beam may stand. They are chosen
-// on the guide page and stored next to the timer's address, or typed over USB while it runs:
-//   set 150 200 70   board between 150 and 200 cm, trigger closer than 70 %
-//   c                measure the normal distance again (after moving the board)
+// READY: a board behind the beam must stand still (within 5 cm) for 5 s, between 30 and 180 cm away (both
+// with 5 cm to spare; the range can be set). That distance is the "normal" distance. While not ready it
+// reports no crossings, so placing and moving the board does not start the timer. A board that is moved
+// or taken away ends ready; it comes back after 5 s of standing still again.
+//
+// While ready, something closer than a share of the normal distance (70 % unless set otherwise) is a
+// crossing: it sends a trigger over ESP-NOW. The display decides which one is start/finish: the first
+// checkpoint triggered starts the timer, the other one stops it.
+//
+// Settings: that share, and the board's range. They are chosen on the guide page and stored next to the
+// timer's address, or typed over USB while it runs:
+//   set 30 180 70    board between 30 and 180 cm, trigger closer than 70 %
+//   c                start over: ready again after 5 s of standing still
 //   ?                show what this checkpoint is set to
 //
 // Registering: the checkpoint sends only to ONE display, whose address is stored in the "peer" flash area
@@ -27,8 +33,9 @@
 // Because the checkpoint sends to a single address, it also learns whether the display really received each
 // packet and reports "timer does not answer" in the serial log when it did not.
 //
-// By default the board stands 1.5 to 2 m away. The VL53L0X only reaches that in its
-// long-range mode (LONG_RANGE_MODE) and with a good target, so this firmware enables it.
+// The VL53L0X only reaches 1.8 m in its long-range mode (LONG_RANGE_MODE) and with a good target, so this
+// firmware enables it. Its readings jump by several centimetres (much more in daylight), so "stands still"
+// is judged on one middle value per second, not on single readings.
 //
 // Every STATUS_INTERVAL_MS it also reports its current idle distance and whether the sensor works.
 // If the sensor is missing or stops answering, the checkpoint keeps running (so the display can show
@@ -38,7 +45,13 @@
 
 #define SDA_PIN 8
 #define SCL_PIN 9
-#define DRIFT_MM          250    // closer readings move the normal distance only within this (temperature, light)
+#define SLICE_MS          1000   // the readings of this long give one value: their middle one (median)
+#define SLICE_MIN_GOOD    5      // fewer good readings than this in a slice = no board seen
+#define READY_SLICES      5      // ready after this many slices in a row (5 s) ...
+#define STILL_MM          50     // ... that all lie within this of their average
+#define RANGE_SLACK_MM    50     // the board may stand this far outside its range
+#define MOVED_MM          100    // while ready: this far from the normal distance ...
+#define MOVED_SLICES      2      // ... for this many slices = the board was moved or taken away
 #define CONFIRM_SAMPLES   3      // consecutive readings needed (filters noise and range-edge dropouts)
 #define LONG_RANGE_MODE   true   // VL53L0X long-range profile: reaches about 2 m, noisier and more sensitive to light
 #define TIMING_BUDGET_US  33000  // measurement time; lower = faster response, shorter range, noisier
@@ -61,7 +74,14 @@ volatile uint16_t sendOk = 0, sendFail = 0;                  // delivery results
 CheckpointSettings settings = defaultSettings();
 uint8_t savedMac[6] = {0};   // the timer address in flash (all zero = none)
 
-float baseline = 0;
+float baseline = 0;           // normal distance (where the board stands), only meaningful while ready
+bool ready = false;
+uint16_t slice[48];           // good readings of the current slice
+uint8_t sliceCount = 0;
+uint32_t sliceStartMs = 0;
+float recent[READY_SLICES];   // the values of the latest slices, oldest first
+uint8_t recentCount = 0;
+uint8_t movedSlices = 0;
 bool triggered = false;      // true while the beam is broken; re-arms when nothing is that close any more
 uint8_t confirmCount = 0;
 uint32_t lastTriggerMs = 0;
@@ -91,14 +111,94 @@ uint16_t reportedIdleMm() {
   return (uint16_t)idleMm;
 }
 
-uint8_t currentFlags() { return sensorOk ? 0 : FLAG_SENSOR_FAULT; }
+uint8_t currentFlags() { return (sensorOk ? 0 : FLAG_SENSOR_FAULT) | (ready ? FLAG_READY : 0); }
 
 // Anything closer than this is a crossing.
 float triggerBelowMm() { return baseline * settings.triggerPct / 100.0f; }
 
 CheckpointPacket newPacket(uint8_t type, uint16_t number, uint16_t distance) {
-  return {PACKET_MAGIC, type, number, distance, (uint16_t)baseline, batteryMv, batteryPct, currentFlags(), 0, 0,
+  return {PACKET_MAGIC, type, number, distance, (uint16_t)(ready ? baseline : 0), batteryMv, batteryPct, currentFlags(), 0, 0,
           settings.boardMinMm, settings.boardMaxMm};
+}
+
+// ---------- ready: is the board standing still where it may? ----------
+bool inRange(float mm) {
+  return mm + RANGE_SLACK_MM >= settings.boardMinMm && mm <= settings.boardMaxMm + RANGE_SLACK_MM;
+}
+
+// Forget everything about the board: not ready until it has stood still again.
+void startOver() {
+  ready = false;
+  triggered = false;
+  confirmCount = 0;
+  recentCount = 0;
+  movedSlices = 0;
+  sliceCount = 0;
+  sliceStartMs = millis();
+}
+
+// The middle value of the slice's readings (sorts them).
+float sliceMedian() {
+  for (int i = 1; i < sliceCount; i++) {
+    const uint16_t v = slice[i];
+    int j = i;
+    for (; j > 0 && slice[j - 1] > v; j--) slice[j] = slice[j - 1];
+    slice[j] = v;
+  }
+  return (slice[(sliceCount - 1) / 2] + slice[sliceCount / 2]) / 2.0f;
+}
+
+// How many of the latest slices agree with the newest one: the seconds the board has been still.
+uint8_t stillFor() {
+  uint8_t n = 0;
+  while (n < recentCount && fabsf(recent[recentCount - 1 - n] - recent[recentCount - 1]) <= STILL_MM) n++;
+  return n;
+}
+
+// Once per slice: keeps the normal distance of a ready checkpoint, or looks for a board that stands still.
+void endSlice() {
+  const bool seen = sliceCount >= SLICE_MIN_GOOD;
+  const float value = seen ? sliceMedian() : 0;
+  sliceCount = 0;
+
+  if (ready) {
+    if (seen && fabsf(value - baseline) <= MOVED_MM) {
+      movedSlices = 0;
+      baseline += (value - baseline) * 0.2f;   // follow slow drift (temperature, light)
+    } else if (++movedSlices >= MOVED_SLICES) {
+      const float was = baseline;
+      startOver();
+      if (seen) Serial.printf("NOT READY: the board moved, from %.0f to %.0f mm\n", was, value);
+      else Serial.println("NOT READY: no board seen");
+    }
+    return;
+  }
+
+  if (!seen) { recentCount = 0; return; }
+  if (recentCount == READY_SLICES) {
+    memmove(recent, recent + 1, (READY_SLICES - 1) * sizeof(recent[0]));
+    recentCount--;
+  }
+  recent[recentCount++] = value;
+  if (recentCount < READY_SLICES) return;
+  float average = 0;
+  for (int i = 0; i < READY_SLICES; i++) average += recent[i] / READY_SLICES;
+  for (int i = 0; i < READY_SLICES; i++)
+    if (fabsf(recent[i] - average) > STILL_MM) return;
+  if (!inRange(average)) return;
+  ready = true;
+  baseline = average;
+  movedSlices = 0;
+  Serial.printf("READY: normal distance %.0f mm, triggers below %.0f mm\n", baseline, triggerBelowMm());
+}
+
+// For the serial log: ready, or what it is waiting for.
+void readyText(char *text, size_t size) {
+  if (ready) snprintf(text, size, "READY normal=%.0f mm", baseline);
+  else if (!recentCount) snprintf(text, size, "not ready: no board seen");
+  else if (!inRange(recent[recentCount - 1]))
+    snprintf(text, size, "not ready: board outside %u-%u cm", settings.boardMinMm / 10, settings.boardMaxMm / 10);
+  else snprintf(text, size, "not ready: still %u of %d s", stillFor(), READY_SLICES);
 }
 
 void sendTrigger(uint16_t distance) {
@@ -118,8 +218,10 @@ void sendStatus() {
   CheckpointPacket p = newPacket(PKT_STATUS, 0, reportedIdleMm());
   p.sentMs = p.eventMs = millis();
   esp_now_send(target, (const uint8_t *)&p, sizeof(p));
-  Serial.printf("status battery=%u mV (%u%%) idle=%u mm failed=%u/%u%s\n", batteryMv, batteryPct, reportedIdleMm(),
-                failedReadings, readings, sensorOk ? "" : "  SENSOR UNAVAILABLE");
+  char state[64];
+  readyText(state, sizeof(state));
+  Serial.printf("status battery=%u mV (%u%%) idle=%u mm failed=%u/%u  %s\n", batteryMv, batteryPct, reportedIdleMm(),
+                failedReadings, readings, sensorOk ? state : "SENSOR UNAVAILABLE");
   readings = failedReadings = 0;
   if (registered && sendFail > 0 && sendOk == 0)
     Serial.println("timer does not answer: is it switched on, and is this the right address? (type  p <address>  to change it)");
@@ -195,31 +297,28 @@ void onSent(const uint8_t *, esp_now_send_status_t status) {
   if (status == ESP_NOW_SEND_SUCCESS) sendOk++; else sendFail++;
 }
 
-void calibrate();   // below
-
-// "set 150 200 70": board range in cm and the trigger share in percent. Stored, and used at once.
+// "set 30 180 70": board range in cm and the trigger share in percent. Stored, and used at once.
 void changeSettings(const char *text) {
   unsigned minCm = 0, maxCm = 0, pct = 0;
   CheckpointSettings s = {};
   if (sscanf(text, "%u %u %u", &minCm, &maxCm, &pct) == 3 && minCm <= 1000 && maxCm <= 1000 && pct <= 100)
     s = {(uint8_t)pct, (uint16_t)(minCm * 10), (uint16_t)(maxCm * 10)};
   if (!validSettings(s)) {
-    Serial.printf("Not accepted. Example:  set 150 200 70   (board %d to %d cm, first number smaller; %d to %d %%)\n",
+    Serial.printf("Not accepted. Example:  set 30 180 70   (board %d to %d cm, first number smaller; %d to %d %%)\n",
                   BOARD_LIMIT_MIN_MM / 10, BOARD_LIMIT_MAX_MM / 10, TRIGGER_PCT_MIN, TRIGGER_PCT_MAX);
     return;
   }
   settings = s;
-  triggered = false;
-  confirmCount = 0;
+  startOver();
   if (savePeerRecord(savedMac, settings)) Serial.println("Settings saved.");
   else Serial.println("Could not store the settings: they hold until the next restart");
   printSettings();
-  Serial.printf("Triggers below %.0f mm now\n", triggerBelowMm());
+  Serial.printf("Hold the board still: ready after %d s\n", READY_SLICES);
 }
 
 // Serial, one command per line:
 //   p 7C:DF:A1:00:42:18   register that display        p    forget it (back to broadcast)
-//   set 150 200 70        board range (cm) and share   c    measure the normal distance again
+//   set 30 180 70         board range (cm) and share   c    start over: ready again after 5 s
 //   ?                     show everything
 void handleSerial() {
   static char line[40];
@@ -232,14 +331,17 @@ void handleSerial() {
     if (strncmp(line, "set ", 4) == 0) {
       changeSettings(line + 4);
     } else if (strcmp(line, "c") == 0) {
-      if (sensorOk) { calibrate(); triggered = false; confirmCount = 0; lastGoodMs = millis(); }
-      else Serial.println("The distance sensor is not available");
+      startOver();
+      Serial.printf("Hold the board still: ready after %d s\n", READY_SLICES);
     } else if (strcmp(line, "?") == 0) {
       Serial.print("MAC: ");
       Serial.println(WiFi.macAddress());
       printTimer();
       printSettings();
-      Serial.printf("Normal distance %.0f mm, triggers below %.0f mm\n", baseline, triggerBelowMm());
+      char state[64];
+      readyText(state, sizeof(state));
+      Serial.printf("%s%s\n", state, ready ? "" : " (no crossings are reported)");
+      if (ready) Serial.printf("Triggers below %.0f mm\n", triggerBelowMm());
       Serial.printf("Battery %u mV (%u%%), sensor %s\n", batteryMv, batteryPct, sensorOk ? "OK" : "NOT AVAILABLE");
     } else if (line[0] == 'p' || line[0] == 'P') {
       uint8_t mac[6] = {0};
@@ -270,21 +372,6 @@ uint16_t readMm(bool &valid) {
   return d;
 }
 
-void calibrate() {
-  Serial.println("Calibrating baseline, keep the path clear...");
-  float sum = 0;
-  int n = 0;
-  for (int i = 0; i < 30; i++) {
-    bool valid;
-    uint16_t d = readMm(valid);
-    if (valid && d < 8000) { sum += d; n++; }
-  }
-  baseline = n ? sum / n : 8190;  // nothing in range -> sensor's "far" value
-  idleMm = n ? baseline : 0;
-  noTargetStreak = n ? 0 : 5;
-  Serial.printf("Baseline = %.0f mm (triggers below %.0f mm)\n", baseline, triggerBelowMm());
-}
-
 // Start (or restart) the sensor. Returns false if it does not answer.
 bool startSensor() {
   sensor.setTimeout(100);
@@ -296,8 +383,11 @@ bool startSensor() {
   }
   sensor.setMeasurementTimingBudget(TIMING_BUDGET_US);
   sensor.startContinuous();
-  calibrate();
+  startOver();
+  idleMm = 0;
+  noTargetStreak = 0;
   lastGoodMs = millis();
+  Serial.printf("Hold the board still: ready after %d s\n", READY_SLICES);
   return true;
 }
 
@@ -361,8 +451,7 @@ void loop() {
   if (!valid) {
     if (millis() - lastGoodMs > SENSOR_FAULT_MS) {
       sensorOk = false;
-      triggered = false;
-      confirmCount = 0;
+      startOver();
       Serial.println("Sensor lost");
     }
     return;
@@ -376,9 +465,13 @@ void loop() {
     idleMm = idleMm <= 0 ? d : idleMm + (d - idleMm) * 0.25f;   // smoothed current distance
   }
 
-  // A failed reading usually says "nothing in range": not a rider. It tells nothing about the path, so leave it
-  // out. Only where nothing in range is the normal state (no target behind the beam) does it count, as "clear".
-  if (readingFailed && baseline < 8000) return;
+  // A failed reading (bright light does that often) says nothing about the path: leave it out.
+  if (!readingFailed && d < 8000 && sliceCount < sizeof(slice) / sizeof(slice[0])) slice[sliceCount++] = d;
+  if (millis() - sliceStartMs >= SLICE_MS) {
+    sliceStartMs = millis();
+    endSlice();
+  }
+  if (!ready || readingFailed) return;   // not ready: there is no normal distance to compare with
 
   const bool closeBy = d < triggerBelowMm();   // farther than usual is never a crossing
 
@@ -393,9 +486,6 @@ void loop() {
       }
     } else {
       confirmCount = 0;
-      // Follow the normal distance while idle. Farther than it is always the board (a rider is nearer), so a
-      // value measured too short at start-up corrects itself. Much nearer is something in the way: left alone.
-      if (d < 8000 && baseline - d <= DRIFT_MM) baseline += (d - baseline) * 0.02f;
     }
   } else if (!closeBy) {
     triggered = false;  // path clear again -> armed

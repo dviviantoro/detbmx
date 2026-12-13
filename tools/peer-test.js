@@ -42,7 +42,7 @@ const throws = f => { try { f(); return false; } catch (e) { return true; } };
 ok(throws(() => Peer.buildImage('nonsense')), 'refuses an invalid address');
 
 // ---- settings: board range in cm, trigger share in percent ----
-ok(JSON.stringify(Peer.DEFAULTS) === '{"minCm":150,"maxCm":200,"pct":70}', 'defaults: 150 to 200 cm, 70 %');
+ok(JSON.stringify(Peer.DEFAULTS) === '{"minCm":30,"maxCm":180,"pct":70}', 'defaults: 30 to 180 cm, 70 %');
 ok(Peer.checkSettings(Peer.DEFAULTS) === null, 'the defaults are accepted');
 ok(Peer.checkSettings({ minCm: '60', maxCm: ' 90 ', pct: '50' }) === null, 'text from a form field is accepted');
 ok(Peer.checkSettings({ minCm: 200, maxCm: 150, pct: 70 }) === 'order', 'the smaller distance must come first');
@@ -76,7 +76,7 @@ if (build.status !== 0) {
     const r = cp.spawnSync(exe, [f], { encoding: 'utf8' });
     return { status: r.status, lines: r.stdout.trim().split('\n') };
   };
-  ok(read(img).lines[2] === '1500 2000 70', 'without settings the firmware reads the defaults');
+  ok(read(img).lines[2] === '300 1800 70', 'without settings the firmware reads the defaults');
   for (const [settings, want] of [[{ minCm: 60, maxCm: 90, pct: 50 }, '600 900 50'],
                                   [{ minCm: 10, maxCm: 250, pct: 10 }, '100 2500 10'],
                                   [{ minCm: '249', maxCm: '250', pct: '95' }, '2490 2500 95']]) {
@@ -87,7 +87,7 @@ if (build.status !== 0) {
   const old = Buffer.alloc(4096, 0xFF);
   old.set([0x44, 0x42, 0x4D, 0x58, 1, 0x7C, 0xDF, 0xA1, 0x00, 0x42, 0x18], 0);
   old[11] = old.slice(4, 11).reduce((x, b) => x ^ b, 0xA5);
-  ok(read(old).lines[0] === mac && read(old).lines[2] === '1500 2000 70', 'an address-only record still works, with the defaults');
+  ok(read(old).lines[0] === mac && read(old).lines[2] === '300 1800 70', 'an address-only record still works, with the defaults');
 
   for (const m of ['7C:DF:A1:00:42:18', '24:6F:28:B1:3C:9E', '02:00:00:00:00:01', 'FC:FF:FF:FF:FF:FE']) {
     const f = path.join(dir, 'peer.bin');

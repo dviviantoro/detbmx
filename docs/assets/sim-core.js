@@ -23,9 +23,13 @@
     LOW_BATTERY_CLEAR_PCT: 18,
     LOW_BATTERY_DOTS: true,
     DOT_BLINK_MS: 400,
-    IDLE_MIN_MM: 1500,
-    IDLE_MAX_MM: 2000,
-    IDLE_HYST_MM: 50,
+    IDLE_MIN_MM: 300,           // checkpoint: default range the board may stand in
+    IDLE_MAX_MM: 1800,
+    RANGE_SLACK_MM: 50,         // checkpoint: RANGE_SLACK_MM
+    READY_SLICES: 5,            // checkpoint: one value a second; ready when the last 5 agree ...
+    STILL_MM: 50,               // ... within this
+    MOVED_MM: 100,              // checkpoint: while ready, this far from "normal" ...
+    MOVED_SLICES: 2,            // ... for this many seconds = the board was moved
     READY_INDICATOR: true,
     READY_BLINK_MS: 500,
     REVERSE_DIGITS: true,
@@ -34,11 +38,10 @@
     SEND_REPEATS: 3,            // checkpoint
     REARM_MS: 500,              // checkpoint
     TRIGGER_PCT: 70,            // checkpoint: default setting, a crossing is closer than this share of "normal"
-    DRIFT_MM: 250,              // checkpoint: nearer readings move "normal" only within this
     SENSOR_FAULT_MS: 1500,      // checkpoint: no valid reading for this long = sensor unavailable
     SENSOR_RETRY_MS: 2000,      // checkpoint: how often a missing sensor is tried again
     LAMP_TEST_MS: 1500,         // display setup()
-    CHECKPOINT_BOOT_MS: 1000    // checkpoint setup(): sensor init + 30 baseline readings
+    CHECKPOINT_BOOT_MS: 1000    // checkpoint: sensor start-up and its first slice
   };
   var NUM_DIGITS = 4;
   var FONT = [0x3F, 0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0x07, 0x7F, 0x6F];
@@ -46,7 +49,7 @@
   // logical segment (a b c d e f g dp) -> hardware bit, measured on the real display
   var HW_BIT = [6, 7, 0, 1, 2, 4, 3, 5];
   var PKT_TRIGGER = 1, PKT_STATUS = 2;
-  var FLAG_SENSOR_FAULT = 0x01;
+  var FLAG_SENSOR_FAULT = 0x01, FLAG_READY = 0x02;
   var SS_OFFLINE = 'offline', SS_FAULT = 'fault', SS_RANGE = 'range', SS_READY = 'ready';
   var MODE_STOPWATCH = 0, MODE_COUNTDOWN = 1, MODE_TEST = 2, MODE_COUNT = 3;
   var ST_READY = 0, ST_RUNNING = 1, ST_STOPPED = 2;
@@ -103,7 +106,11 @@
       idleMm: 1750,          // distance the sensor sees while nobody crosses
       sensorWanted: true,    // physically connected
       sensorOk: true,        // what the checkpoint firmware currently believes
-      sensorTok: 0
+      sensorTok: 0,
+      ready: false,          // the board has stood still in its range
+      normal: 0,             // its distance, while ready
+      recent: [],            // the latest one-second values
+      moved: 0
     };
   };
 
@@ -140,7 +147,7 @@
     this.sources = [];
     for (var i = 0; i < 4; i++) {
       this.sources.push({ used: false, mac: null, label: '', lastSeq: 0xFFFF, lastSeen: 0, mv: 0, pct: 0,
-                          idleMm: 0, flags: 0, rangeOk: false });
+                          idleMm: 0, flags: 0 });
     }
     this._lastReadiness = [null, null];
     this.ownPct = 0;
@@ -203,37 +210,24 @@
     return s.used && this.now - s.lastSeen < CFG.LINK_TIMEOUT_MS;
   };
 
-  // Why a checkpoint is (not) ready: 'offline' | 'fault' | 'range' | 'ready'
+  // Why a checkpoint is (not) ready: 'offline' | 'fault' | 'range' (board not in place) | 'ready'
   Sim.prototype.sensorState = function (slot) {
     var s = this.sources[slot];
     if (!this.connected(slot)) return SS_OFFLINE;
     if (s.flags & FLAG_SENSOR_FAULT) return SS_FAULT;
-    if (!s.rangeOk) return SS_RANGE;
+    if (!(s.flags & FLAG_READY)) return SS_RANGE;
     return SS_READY;
   };
-
-  // Inside the window = ready. Once ready, only leaving it by IDLE_HYST_MM undoes that (no flicker).
-  function updateRange(src) {
-    var d = src.idleMm;
-    if (src.flags & FLAG_SENSOR_FAULT) src.rangeOk = false;
-    else if (src.rangeOk) src.rangeOk = d + CFG.IDLE_HYST_MM >= CFG.IDLE_MIN_MM && d <= CFG.IDLE_MAX_MM + CFG.IDLE_HYST_MM;
-    else src.rangeOk = d >= CFG.IDLE_MIN_MM && d <= CFG.IDLE_MAX_MM;
-  }
 
   Sim.prototype._handleEvent = function (e) {
     var s = this._sourceSlot(e.mac, e.label);
     if (s < 0) return;
     var src = this.sources[s];
-    var wasUp = src.lastSeen !== 0 && e.t - src.lastSeen < CFG.LINK_TIMEOUT_MS;
     src.lastSeen = e.t;
     src.mv = e.mv;
     src.pct = e.pct;
     src.flags = e.flags;
-    if (!wasUp) src.rangeOk = false;             // (re)connecting: wait for a fresh idle distance
-    if (e.type === PKT_STATUS) {                 // heartbeat carries the idle distance
-      src.idleMm = e.dist;
-      updateRange(src);
-    }
+    if (e.type === PKT_STATUS) src.idleMm = e.dist;   // heartbeat carries the idle distance
     if (e.type !== PKT_TRIGGER) return;
     if (src.lastSeq === e.seq) return;           // repeat of a trigger already handled
     src.lastSeq = e.seq;
@@ -363,7 +357,7 @@
       this._lastReadiness[i] = st;
       var n = 'checkpoint ' + (i + 1) + ': ', idle = this.sources[i].idleMm;
       if (st === SS_READY) this.log('display', n + 'ready (idle ' + idle + ' mm)');
-      else if (st === SS_RANGE) this.log('display', n + 'NOT READY, idle distance ' + idle + ' mm is outside ' + CFG.IDLE_MIN_MM + '-' + CFG.IDLE_MAX_MM + ' mm');
+      else if (st === SS_RANGE) this.log('display', n + 'NOT READY, board not in place: idle ' + idle + ' mm (wanted ' + CFG.IDLE_MIN_MM + '-' + CFG.IDLE_MAX_MM + ' mm, still for 5 s)');
       else if (st === SS_FAULT) this.log('display', n + 'NOT READY, distance sensor not available');
       else this.log('display', n + 'NOT READY, offline');
     }
@@ -458,8 +452,40 @@
       mac: cp.mac, label: cp.name, type: type, seq: seq, t: this.now,
       mv: cp.mv, pct: batteryPercentFromMv(cp.mv),
       dist: type === PKT_STATUS ? (cp.sensorOk ? cp.idleMm : 0) : dist,
-      flags: cp.sensorOk ? 0 : FLAG_SENSOR_FAULT
+      flags: (cp.sensorOk ? 0 : FLAG_SENSOR_FAULT) | (cp.ready ? FLAG_READY : 0)
     });
+  };
+
+  // Checkpoint firmware endSlice(): once a second, is a board standing still where it may?
+  Sim.prototype._slice = function (cp) {
+    if (!cp.sensorOk) { this._startOver(cp); return; }
+    var seen = cp.idleMm > 0 && cp.idleMm < 8000, value = cp.idleMm;
+    if (cp.ready) {
+      if (seen && Math.abs(value - cp.normal) <= CFG.MOVED_MM) { cp.moved = 0; cp.normal += (value - cp.normal) * 0.2; }
+      else if (++cp.moved >= CFG.MOVED_SLICES) {
+        var was = Math.round(cp.normal);
+        this._startOver(cp);
+        this.log('cp' + cp.name, seen ? 'NOT READY: the board moved, from ' + was + ' to ' + value + ' mm' : 'NOT READY: no board seen');
+      }
+      return;
+    }
+    if (!seen) { cp.recent = []; return; }
+    cp.recent.push(value);
+    if (cp.recent.length > CFG.READY_SLICES) cp.recent.shift();
+    if (cp.recent.length < CFG.READY_SLICES) return;
+    var average = cp.recent.reduce(function (a, b) { return a + b; }, 0) / CFG.READY_SLICES;
+    if (cp.recent.some(function (v) { return Math.abs(v - average) > CFG.STILL_MM; })) return;
+    if (average + CFG.RANGE_SLACK_MM < CFG.IDLE_MIN_MM || average > CFG.IDLE_MAX_MM + CFG.RANGE_SLACK_MM) return;
+    cp.ready = true;
+    cp.normal = average;
+    cp.moved = 0;
+    this.log('cp' + cp.name, 'READY: normal distance ' + Math.round(average) + ' mm, triggers below ' + Math.round(average * CFG.TRIGGER_PCT / 100) + ' mm');
+  };
+
+  Sim.prototype._startOver = function (cp) {
+    cp.ready = false;
+    cp.recent = [];
+    cp.moved = 0;
   };
 
   Sim.prototype.setCpPower = function (i, on) {
@@ -467,11 +493,13 @@
     if (cp.on === on) return;
     cp.on = on;
     cp.gen++;
+    this._startOver(cp);
     if (!on) return;
     cp.sensorOk = cp.sensorWanted;     // setup() tries to start the sensor once
     var gen = cp.gen;
     function beat() {
       if (!cp.on || cp.gen !== gen) return;
+      self._slice(cp);
       self._deliver(cp, PKT_STATUS, 0);
       self.at(self.now + CFG.STATUS_INTERVAL_MS, beat);
     }
@@ -480,6 +508,16 @@
 
   // Checkpoint model: the distance the sensor sees while nobody crosses (mm). Reported at the next heartbeat.
   Sim.prototype.setIdleMm = function (i, mm) { this.cps[i].idleMm = mm; };
+
+  // The 3D model: a board or a checkpoint was dragged somewhere else. The firmware notices that
+  // within MOVED_SLICES seconds; a drag is a jump, so say it at once (or it would look like a rider).
+  Sim.prototype.carried = function (i, mm) {
+    var cp = this.cps[i];
+    if (!cp.ready || Math.abs(mm - cp.normal) <= CFG.MOVED_MM) return;
+    var was = Math.round(cp.normal);
+    this._startOver(cp);
+    this.log('cp' + cp.name, 'NOT READY: the board moved, from ' + was + ' to ' + mm + ' mm');
+  };
 
   // Plug / unplug the distance sensor. The checkpoint firmware notices after SENSOR_FAULT_MS and
   // finds a plugged-in sensor again at its next retry (SENSOR_RETRY_MS) plus its start-up (about 1 s).
@@ -492,6 +530,7 @@
     this.at(this.now + (ok ? CFG.SENSOR_RETRY_MS + CFG.CHECKPOINT_BOOT_MS : CFG.SENSOR_FAULT_MS), function () {
       if (cp.sensorTok !== tok) return;
       cp.sensorOk = ok;
+      self._startOver(cp);
       if (cp.on) self.log('cp' + cp.name, ok ? 'Sensor OK' : 'Sensor lost');
     });
   };
@@ -500,12 +539,14 @@
     var cp = this.cps[i], self = this;
     if (!cp.on) return false;
     if (!cp.sensorWanted || !cp.sensorOk) return false;     // no sensor, nothing is detected
+    if (!cp.ready) return false;                            // no board in place: there is no "normal" to compare with
     if (this.now - cp.lastTrig < CFG.REARM_MS) return false;
     cp.lastTrig = this.now;
     var seq = ++cp.seq;
-    var dist = Math.max(100, Math.round(cp.idleMm * (0.35 + Math.random() * 0.25)));
-    this.log('cp' + cp.name, 'TRIGGER seq=' + seq + ' distance=' + dist + ' baseline=' + cp.idleMm +
-      ' limit=' + Math.round(cp.idleMm * CFG.TRIGGER_PCT / 100));
+    var normal = Math.round(cp.normal);
+    var dist = Math.max(100, Math.round(normal * (0.35 + Math.random() * 0.25)));
+    this.log('cp' + cp.name, 'TRIGGER seq=' + seq + ' distance=' + dist + ' baseline=' + normal +
+      ' limit=' + Math.round(normal * CFG.TRIGGER_PCT / 100));
     for (var k = 0; k < CFG.SEND_REPEATS; k++) {
       this.at(this.now + 3 * k, function () { self._deliver(cp, PKT_TRIGGER, seq, dist); });
     }

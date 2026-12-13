@@ -8,7 +8,7 @@
   if (!App || !Peer) return;
   var t = App.t;
   var $ = function (id) { return document.getElementById(id); };
-  var KEY = 'detbmx-timer', SETTINGS_KEY = 'detbmx-settings';
+  var KEY = 'detbmx-timer', SETTINGS_KEY = 'detbmx-settings-2';   // -2: the range changed meaning, old values are not reused
 
   var show = $('addr-show'), input = $('addr-input'), msgEl = $('addr-msg'), readBtn = $('addr-read');
   var cpBtn = $('cp-btn'), cpAfter = $('cp-after'), cpInstall = $('cp-install');

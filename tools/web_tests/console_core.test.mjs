@@ -20,7 +20,8 @@ test("it can tell which kind of board a line comes from", () => {
     assert.equal(Console.kindOf(line), "display", line);
   }
   for (const line of ["status battery=3900 mV (63%) idle=1752 mm failed=0/30", "TRIGGER seq=1 distance=500 baseline=1750 limit=1225",
-    "Baseline = 1750 mm (triggers below 1225 mm)", "Settings: board 150-200 cm, trigger closer than 70 % of the normal distance",
+    "READY: normal distance 1000 mm, triggers below 700 mm", "NOT READY: no board seen",
+    "Hold the board still: ready after 5 s", "Settings: board 150-200 cm, trigger closer than 70 % of the normal distance",
     "VL53L0X not found - check wiring (retrying)"]) {
     assert.equal(Console.kindOf(line), "checkpoint", line);
   }
@@ -36,7 +37,10 @@ test("only the every-second lines count as routine, and never one that reports a
 
 test("lines that need explaining get a hint", () => {
   assert.equal(Console.hintFor("display", "checkpoint 2: NOT READY, offline"), "hOffline");
-  assert.equal(Console.hintFor("display", "checkpoint 1: NOT READY, idle distance 900 mm is outside 1500-2000 mm"), "hRange");
+  assert.equal(Console.hintFor("display", "checkpoint 1: NOT READY, board not in place: idle 2200 mm (wanted 300-1800 mm, still for 5 s)"), "hRange");
+  assert.equal(Console.hintFor("checkpoint", "READY: normal distance 1000 mm, triggers below 700 mm"), "hReady");
+  assert.equal(Console.hintFor("checkpoint", "NOT READY: the board moved, from 1750 to 1000 mm"), "hNotReady");
+  assert.equal(Console.hintFor("checkpoint", "NOT READY: no board seen"), "hNotReady");
   assert.equal(Console.hintFor("checkpoint", "timer does not answer: is it switched on, and is this the right address? (type  p <address>  to change it)"), "hNoAnswer");
   assert.equal(Console.hintFor("checkpoint", "status battery=3900 mV (63%) idle=0 mm failed=0/0  SENSOR UNAVAILABLE"), "hNoSensor");
   assert.equal(Console.hintFor("checkpoint", "TRIGGER seq=1 distance=500 baseline=1750 limit=1225"), "hTrigger");

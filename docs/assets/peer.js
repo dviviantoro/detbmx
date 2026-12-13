@@ -15,7 +15,7 @@
   var PEER_SIZE = 0x1000;
   var PEER_VERSION = 2;
   // Settings as the page shows them: distance to the board in cm, trigger share in percent (protocol.h: the same in mm)
-  var DEFAULTS = { minCm: 150, maxCm: 200, pct: 70 };
+  var DEFAULTS = { minCm: 30, maxCm: 180, pct: 70 };
   var LIMITS = { minCm: 10, maxCm: 250, pctMin: 10, pctMax: 95 };
 
   // "7c:df-a1 00:42:18" -> [0x7C,0xDF,0xA1,0x00,0x42,0x18], or null if it is not exactly 12 hex digits
