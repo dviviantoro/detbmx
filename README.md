@@ -66,6 +66,8 @@ After changing any firmware, rebuild its images. Otherwise the installer on the 
 
 ## Gate controller
 
+What changed last, how the set behaves and what is still open: [HANDOFF-GATE.md](HANDOFF-GATE.md).
+
 Two gates side by side on the start hill. Each gate is held up by an electromagnet and has a **controller** (the brain) and a **light indicator** (four LED rings on a stand). One controller is chosen as **master**, and its pedal starts both gates.
 
 ### How a run works
