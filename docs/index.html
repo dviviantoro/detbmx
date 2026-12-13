@@ -465,6 +465,17 @@
             <li data-t="s3b"></li>
             <li data-t="s3c"></li>
           </ol>
+          <fieldset class="settings">
+            <legend data-t="setTitle"></legend>
+            <div class="set-row">
+              <label class="field"><span data-t="setMin"></span><input type="number" id="set-min" inputmode="numeric" min="10" max="250" step="1" value="150"></label>
+              <label class="field"><span data-t="setMax"></span><input type="number" id="set-max" inputmode="numeric" min="10" max="250" step="1" value="200"></label>
+              <label class="field"><span data-t="setPct"></span><input type="number" id="set-pct" inputmode="numeric" min="10" max="95" step="1" value="70"></label>
+            </div>
+            <p class="msg" id="set-msg" aria-live="polite"></p>
+            <p class="small" data-t="setHelp"></p>
+            <button type="button" class="linkbtn" id="set-default" data-t="setDefault"></button>
+          </fieldset>
           <esp-web-install-button id="cp-install" manifest="firmware/checkpoint.json">
             <button slot="activate" type="button" class="btn primary wide" id="cp-btn" data-t="installCp" disabled></button>
             <span slot="unsupported" class="msg bad" data-t="unsupported"></span>
@@ -473,6 +484,31 @@
           <p class="after" id="cp-after" data-t="s3Locked"></p>
         </li>
       </ol>
+
+      <section class="consoles" id="consoles">
+        <h3 class="mid" data-t="conTitle"></h3>
+        <p data-t="conIntro"></p>
+        <p class="msg bad" id="con-unsupported" data-t="conNoSerial" hidden></p>
+        <div class="con-tools">
+          <label><input type="checkbox" id="con-hide"> <span data-t="conHide"></span></label>
+          <button type="button" class="btn ghost small" id="con-saveall" data-t="conSaveAll"></button>
+        </div>
+        <div class="con-grid" id="con-grid"></div>
+        <template id="con-template">
+          <article class="con">
+            <div class="con-head"><h4></h4><span class="con-state"></span></div>
+            <div class="con-row">
+              <button type="button" class="btn primary small con-connect"></button>
+              <button type="button" class="btn ghost small con-clear" data-t="conClear"></button>
+              <button type="button" class="btn ghost small con-save" data-t="conSave"></button>
+            </div>
+            <div class="con-log" tabindex="0" role="log"></div>
+            <div class="con-row con-quick"></div>
+            <form class="con-send"><input type="text" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="38"><button type="submit" class="btn ghost small" data-t="conSend"></button></form>
+            <p class="small con-help"></p>
+          </article>
+        </template>
+      </section>
 
       <div class="tip"><p data-t="whyAddr"></p><p data-t="sameDay"></p></div>
       <div class="tip"><p data-t="noPort"></p></div>
@@ -1465,6 +1501,7 @@
 <script src="assets/sim-core.js"></script>
 <script src="assets/gate-core.js"></script>
 <script src="assets/peer.js"></script>
+<script src="assets/console-core.js"></script>
 <script src="assets/i18n.js"></script>
 <script src="assets/i18n-gate.js"></script>
 <script src="assets/i18n-gate-build.js"></script>
@@ -1476,6 +1513,7 @@
 <script src="assets/gate-ui.js"></script>
 <script src="assets/steps.js"></script>
 <script src="assets/pair.js"></script>
+<script src="assets/console-ui.js"></script>
 <script src="assets/gate-install.js"></script>
 <script src="assets/gate-wiring.js"></script>
 <script src="assets/signals.js"></script>

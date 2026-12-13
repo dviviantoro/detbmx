@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <deque>
 #include <functional>
+#include <string>
 #include <vector>
 #include "Arduino.h"
 #include "WiFi.h"
@@ -46,6 +47,7 @@ struct Board {
   uint8_t mac[6] = {};
   uint8_t protocols = 0;         // set by esp_wifi_set_protocol
   int rateMode = 0, rate_ = 0;   // set by esp_now_set_peer_rate_config
+  std::string out, in;           // its serial port: what it printed, what was typed to it
 };
 static Board boards[BOARDS];
 static BoardId running = DISPLAY;
@@ -54,6 +56,7 @@ static esp_now_recv_cb_t displayReceive = nullptr;
 
 struct Packet { double at; int from; std::vector<uint8_t> data; };
 static std::vector<Packet> air;
+static uint8_t flash[BOARDS][4096];   // the "peer" area of each board
 
 // How late a packet arrives, in ms. The base is the shortest possible travel time, the same for every
 // packet; a test adds more for the packets it wants to be late.
@@ -67,13 +70,35 @@ HostWiFi WiFi;
 HostWire Wire;
 HostEsp ESP;
 void HostSerial::printf(const char *format, ...) {
-  if (!getenv("TIMER_TEST_LOG")) return;
   static const char *NAMES[BOARDS] = {"display", "cp1    ", "cp2    "};
+  char text[400];
   va_list args;
   va_start(args, format);
-  ::printf("%8.0f %s| ", world, NAMES[running]);
-  vprintf(format, args);
+  vsnprintf(text, sizeof(text), format, args);
   va_end(args);
+  boards[running].out += text;
+  if (getenv("TIMER_TEST_LOG")) ::printf("%8.0f %s| %s", world, NAMES[running], text);
+}
+int HostSerial::available() { return (int)boards[running].in.size(); }
+int HostSerial::read() {
+  if (boards[running].in.empty()) return -1;
+  const char c = boards[running].in.front();
+  boards[running].in.erase(0, 1);
+  return c;
+}
+static const esp_partition_t PEER_AREA = {4096};
+const esp_partition_t *esp_partition_find_first(int, int, const char *) { return &PEER_AREA; }
+esp_err_t esp_partition_read(const esp_partition_t *, size_t offset, void *out, size_t length) {
+  memcpy(out, flash[running] + offset, length);
+  return ESP_OK;
+}
+esp_err_t esp_partition_erase_range(const esp_partition_t *, size_t offset, size_t length) {
+  memset(flash[running] + offset, 0xFF, length);
+  return ESP_OK;
+}
+esp_err_t esp_partition_write(const esp_partition_t *, size_t offset, const void *data, size_t length) {
+  memcpy(flash[running] + offset, data, length);
+  return ESP_OK;
 }
 std::string HostWiFi::macAddress() { return "AA:BB:CC:00:00:00"; }
 esp_err_t esp_wifi_set_protocol(int, uint8_t protocols) { boards[running].protocols = protocols; return ESP_OK; }
@@ -157,6 +182,39 @@ static void cross(BoardId id, double at) {
   boards[id].distance = idle;
 }
 
+// Something stands at `mm` in front of checkpoint `id` for 0.3 s. True if the checkpoint reported a crossing.
+static bool seen(BoardId id, uint16_t mm) {
+  uint16_t &seq = id == CP1 ? first::seq : second::seq;
+  const uint16_t before = seq, idle = boards[id].distance;
+  boards[id].distance = mm;
+  runUntil(world + 300);
+  boards[id].distance = idle;
+  runUntil(world + 900);
+  return seq != before;
+}
+
+// Type a line into a board's serial port.
+static void type(BoardId id, const char *line) {
+  boards[id].in += line;
+  boards[id].in += '\n';
+  runUntil(world + 200);
+}
+
+// The address record the website writes at install time, laid out by hand: this pins the format.
+// Version 1 (before there were settings) is the address alone; version 2 adds the settings.
+static void install(BoardId id, int version, uint8_t percent = 0, uint16_t minMm = 0, uint16_t maxMm = 0) {
+  uint8_t r[17] = {'D', 'B', 'M', 'X', (uint8_t)version, 0xAA, 0xBB, 0xCC, 0, 0, 0, percent,
+                   (uint8_t)minMm, (uint8_t)(minMm >> 8), (uint8_t)maxMm, (uint8_t)(maxMm >> 8), 0};
+  const int end = version == 1 ? 11 : 16;    // where the check byte goes
+  uint8_t check = 0xA5;
+  for (int i = 4; i < end; i++) check ^= r[i];
+  r[end] = check;
+  memset(flash[id], 0xFF, sizeof(flash[id]));
+  memcpy(flash[id], r, end + 1);
+}
+
+static bool said(BoardId id, const char *text) { return boards[id].out.find(text) != std::string::npos; }
+
 // ======================= checks =======================
 static int passed = 0, failed = 0;
 static void check(bool ok, const char *what) {
@@ -184,6 +242,7 @@ static void report(const char *what, double error, double allowed) {
 }
 
 int main() {
+  memset(flash, 0xFF, sizeof(flash));
   boot(DISPLAY, 0, 0);
   boot(CP1, 500, +30);       // switched on at different moments, crystals that differ
   boot(CP2, 7300, -30);
@@ -253,6 +312,67 @@ int main() {
   cross(CP2, world + 100);
   runUntil(world + 1500);
   check(second::seq == open + 2, "with nothing behind the beam, two riders are two crossings");
+
+  // ---- how close something must come: by default closer than 70% of the normal distance ----
+  boot(CP1, world + 100, +30);                       // its board is at 1750 mm, nothing installed
+  runUntil(world + 4000);
+  check(!seen(CP1, 1312), "something at 75% of the distance is not a crossing");
+  check(seen(CP1, 1140), "something at 65% of the distance is");
+  check(!seen(CP1, 2500), "a reading farther than usual is not a crossing");
+
+  // ---- somebody stood in the beam while it measured the normal distance ----
+  boot(CP1, world + 100, +30, 900);                  // it learns 900 mm
+  runUntil(world + 4000);
+  boards[CP1].distance = 1750;                       // they walk away: the board is at 1750 mm
+  runUntil(world + 8000);
+  check(seen(CP1, 1140), "a normal distance measured too short is corrected, and riders are seen");
+
+  // ---- settings installed with the program: 40%, board between 50 and 90 cm ----
+  install(CP2, 2, 40, 500, 900);
+  boot(CP2, world + 100, -30, 750);
+  runUntil(world + 4000);
+  check(!seen(CP2, 340), "set to 40%: something at 45% is not a crossing");
+  check(seen(CP2, 260), "set to 40%: something at 35% is");
+  check(display::sensorState(1, display::sources[1].lastSeen) == display::SS_READY,
+        "a board 75 cm away is ready when the settings say 50 to 90 cm");
+  check(said(CP2, "registered to timer AA:BB:CC") || said(CP2, "Registered to timer AA:BB:CC"),
+        "the address in the same record is used");
+
+  // ---- a checkpoint installed before there were settings keeps working ----
+  install(CP2, 1);
+  boot(CP2, world + 100, -30, 750);
+  runUntil(world + 4000);
+  check(second::registered && second::target[0] == 0xAA, "an address-only record is still read");
+  check(seen(CP2, 500) && !seen(CP2, 600), "and it works with 70%");
+  check(display::sensorState(1, display::sources[1].lastSeen) == display::SS_RANGE,
+        "and with the board range 150 to 200 cm");
+
+  // ---- changing them over USB ----
+  type(CP2, "set 60 90 50");
+  runUntil(world + 1500);
+  check(!seen(CP2, 450) && seen(CP2, 340), "set 60 90 50 applies at once");
+  check(display::sensorState(1, display::sources[1].lastSeen) == display::SS_READY, "and the display follows");
+  boot(CP2, world + 100, -30, 750);
+  runUntil(world + 4000);
+  check(!seen(CP2, 450) && seen(CP2, 340), "and it survives a restart");
+  check(second::registered && second::target[0] == 0xAA, "with the address still there");
+  type(CP2, "set 200 100 70");
+  type(CP2, "set 50 90 99");
+  runUntil(world + 1500);
+  check(!seen(CP2, 450) && seen(CP2, 340), "settings that make no sense are refused");
+  type(CP2, "p");
+  boot(CP2, world + 100, -30, 750);
+  runUntil(world + 4000);
+  check(!second::registered && !seen(CP2, 450) && seen(CP2, 340), "forgetting the address keeps the settings");
+
+  // ---- the display says why it hears nothing from a board with an older program ----
+  boards[DISPLAY].out.clear();
+  std::vector<uint8_t> old(16, 0);
+  old[0] = PACKET_MAGIC;
+  old[1] = PKT_STATUS;
+  air.push_back({world + 1, CP1, old});
+  runUntil(world + 1500);
+  check(said(DISPLAY, "older program"), "a message of the old size is explained on the serial port");
 
   printf("%d passed, %d failed\n", passed, failed);
   return failed ? 1 : 0;

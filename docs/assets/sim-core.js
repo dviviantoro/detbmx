@@ -33,6 +33,8 @@
     STATUS_INTERVAL_MS: 1000,   // protocol.h
     SEND_REPEATS: 3,            // checkpoint
     REARM_MS: 500,              // checkpoint
+    TRIGGER_PCT: 70,            // checkpoint: default setting, a crossing is closer than this share of "normal"
+    DRIFT_MM: 250,              // checkpoint: nearer readings move "normal" only within this
     SENSOR_FAULT_MS: 1500,      // checkpoint: no valid reading for this long = sensor unavailable
     SENSOR_RETRY_MS: 2000,      // checkpoint: how often a missing sensor is tried again
     LAMP_TEST_MS: 1500,         // display setup()
@@ -501,8 +503,9 @@
     if (this.now - cp.lastTrig < CFG.REARM_MS) return false;
     cp.lastTrig = this.now;
     var seq = ++cp.seq;
-    var dist = Math.max(100, cp.idleMm - 500 - Math.floor(Math.random() * 200));
-    this.log('cp' + cp.name, 'TRIGGER seq=' + seq + ' distance=' + dist + ' baseline=' + cp.idleMm);
+    var dist = Math.max(100, Math.round(cp.idleMm * (0.35 + Math.random() * 0.25)));
+    this.log('cp' + cp.name, 'TRIGGER seq=' + seq + ' distance=' + dist + ' baseline=' + cp.idleMm +
+      ' limit=' + Math.round(cp.idleMm * CFG.TRIGGER_PCT / 100));
     for (var k = 0; k < CFG.SEND_REPEATS; k++) {
       this.at(this.now + 3 * k, function () { self._deliver(cp, PKT_TRIGGER, seq, dist); });
     }

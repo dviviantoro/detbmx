@@ -28,8 +28,8 @@ struct HostSerial {
   void print(const char *text) { printf("%s", text); }
   void println(const char *text) { printf("%s\n", text); }
   void println(const std::string &text) { printf("%s\n", text.c_str()); }
-  int available() { return 0; }
-  int read() { return -1; }
+  int available();                             // what a test "typed" to the running board
+  int read();
 };
 extern HostSerial Serial;
 

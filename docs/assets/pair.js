@@ -1,18 +1,21 @@
 /* Step 2, parts B and C: get the timer's address, then build the checkpoint installer with that address inside.
    The address comes from the timer itself (it prints "DETBMX timer=..." on USB) or is typed by hand, and is
-   remembered in this browser. The checkpoint installer is the usual one plus one extra file, made on the spot. */
+   remembered in this browser, like the checkpoint settings chosen in part C. The checkpoint installer is the
+   usual one plus one extra file (address and settings), made on the spot. */
 (function () {
   'use strict';
   var App = window.DetBMX, Peer = App && App.Peer;
   if (!App || !Peer) return;
   var t = App.t;
   var $ = function (id) { return document.getElementById(id); };
-  var KEY = 'detbmx-timer';
+  var KEY = 'detbmx-timer', SETTINGS_KEY = 'detbmx-settings';
 
   var show = $('addr-show'), input = $('addr-input'), msgEl = $('addr-msg'), readBtn = $('addr-read');
   var cpBtn = $('cp-btn'), cpAfter = $('cp-after'), cpInstall = $('cp-install');
   if (!show || !cpInstall) return;
   cpAfter.removeAttribute('data-t');        // this line is written here, in the right language
+  var fields = { minCm: $('set-min'), maxCm: $('set-max'), pct: $('set-pct') };
+  var setMsgEl = $('set-msg'), settings = null, settingsWrong = null;
 
   function step(letter, on) { if (App.Steps) App.Steps.mark('timer', letter, on); }
 
@@ -30,29 +33,60 @@
     show.textContent = txt;
     show.setAttribute('data-empty', mac ? '' : '1');
     if (mac && document.activeElement !== input) input.value = txt;
-    var ready = !!mac && manifestReady;
+    var ready = !!mac && !!settings && manifestReady;
     cpBtn.disabled = !ready;
-    cpAfter.textContent = mac ? t('s3Ready', { mac: Peer.formatMac(mac) }) : t('s3Locked');
+    cpAfter.textContent = !mac ? t('s3Locked') : !settings ? t('setFix') : t('s3Ready', { mac: Peer.formatMac(mac) });
     cpAfter.className = 'after' + (ready ? ' ok' : '');
+    renderSettings();
     renderMsg();
   }
 
+  // ---------- settings ----------
+  var WRONG = { number: 'setBadNumber', range: 'setBadRange', order: 'setBadOrder', pct: 'setBadPct' };
+
+  function readSettings() {
+    var typed = { minCm: fields.minCm.value, maxCm: fields.maxCm.value, pct: fields.pct.value };
+    settingsWrong = Peer.checkSettings(typed);
+    settings = settingsWrong ? null : { minCm: Number(typed.minCm), maxCm: Number(typed.maxCm), pct: Number(typed.pct) };
+  }
+  function fillSettings(s) { Object.keys(fields).forEach(function (k) { fields[k].value = s[k]; }); }
+
+  // Under the boxes: what the numbers mean, or why they are refused.
+  function renderSettings() {
+    if (settingsWrong) {
+      setMsgEl.textContent = t(WRONG[settingsWrong]);
+      setMsgEl.className = 'msg bad';
+      return;
+    }
+    var board = Math.round((settings.minCm + settings.maxCm) / 2);
+    setMsgEl.textContent = t('setExample', { board: board, limit: Math.round(board * settings.pct / 100) });
+    setMsgEl.className = 'msg';
+  }
+
+  function settingsChanged() {
+    readSettings();
+    if (settings) { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) {} }
+    buildManifest();
+  }
+  Object.keys(fields).forEach(function (k) { fields[k].addEventListener('input', settingsChanged); });
+  $('set-default').addEventListener('click', function () { fillSettings(Peer.DEFAULTS); settingsChanged(); });
+
   function revokeOld() { urls.forEach(function (u) { URL.revokeObjectURL(u); }); urls = []; }
 
-  // The checkpoint's manifest = checkpoint.json + a 4 KB address file, both handed to the installer as blob: addresses.
+  // The checkpoint's manifest = checkpoint.json + a 4 KB file with address and settings, as blob: addresses.
   function buildManifest() {
     var token = ++buildToken;
     manifestReady = false;
     render();
-    if (!mac) return Promise.resolve();
+    if (!mac || !settings) return Promise.resolve();
     var base = new URL('firmware/checkpoint.json', document.baseURI).href;
-    var bytes = mac.slice();
+    var bytes = mac.slice(), chosen = settings;
     return fetch(base).then(function (r) { if (!r.ok) throw new Error('checkpoint.json ' + r.status); return r.json(); }).then(function (json) {
       if (token !== buildToken) return;
       revokeOld();
-      var img = URL.createObjectURL(new Blob([Peer.buildImage(bytes)], { type: 'application/octet-stream' }));
+      var img = URL.createObjectURL(new Blob([Peer.buildImage(bytes, chosen)], { type: 'application/octet-stream' }));
       var man = Peer.buildManifest(json, base, img);
-      man.version = (json.version || '') + ' · timer ' + Peer.formatMac(bytes);
+      man.version = (json.version || '') + ' · timer ' + Peer.formatMac(bytes) + ' · ' + chosen.minCm + '-' + chosen.maxCm + ' cm, ' + chosen.pct + ' %';
       var mu = URL.createObjectURL(new Blob([JSON.stringify(man)], { type: 'application/json' }));
       urls.push(img, mu);
       cpInstall.manifest = mu;
@@ -104,7 +138,7 @@
     }).then(function () {
       return port.close().catch(function () {});
     }).then(function () {
-      if (found) { setMsg('aGot', 'good', { mac: Peer.formatMac(found) }); step('B', true); return setMac(found); }
+      if (found) return got(found);
       setMsg('aNone', 'bad');
     }).catch(function (e) {
       if (port && !port.readable) { /* closed already */ }
@@ -114,6 +148,13 @@
     }).then(function () { reading = false; });
   }
   readBtn.addEventListener('click', readFromTimer);
+
+  // the timer told us its address
+  function got(bytes) {
+    setMsg('aGot', 'good', { mac: Peer.formatMac(bytes) });
+    step('B', true);
+    return setMac(bytes);
+  }
 
   // ---------- typing it ----------
   input.addEventListener('input', function () {
@@ -141,10 +182,17 @@
   input.addEventListener('blur', function () { if (mac) input.value = Peer.formatMac(mac); });
 
   // ---------- start ----------
+  var stored = null;
+  try { stored = JSON.parse(localStorage.getItem(SETTINGS_KEY)); } catch (e) {}
+  fillSettings(stored && !Peer.checkSettings(stored) ? stored : Peer.DEFAULTS);
+  readSettings();
   var saved = null;
   try { saved = Peer.parseMac(localStorage.getItem(KEY)); } catch (e) {}
   App.onLang(render);
   if (saved) { setMsg('aSaved', 'good', { mac: Peer.formatMac(saved) }); setMac(saved); } else render();
 
-  App.pair = { getMac: function () { return mac; }, ready: function () { return manifestReady; }, setMac: setMac };
+  App.pair = {
+    getMac: function () { return mac; }, ready: function () { return manifestReady; }, setMac: setMac, got: got,
+    getSettings: function () { return settings; }     // null while what is typed makes no sense
+  };
 })();

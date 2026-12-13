@@ -329,6 +329,36 @@ ul.wires input { width: 22px; height: 22px; accent-color: var(--ok); flex: none;
 .field input:focus { outline: none; border-color: var(--plate); box-shadow: 0 0 0 3px rgba(255,214,10,.25); }
 .stage .msg { margin: 10px 0 0; min-height: 1.4em; font-size: 14px; }
 .stage .small { margin: 8px 0 0; }
+.settings { margin: 16px 0 0; padding: 10px 14px 12px; border: 1px solid var(--line2); border-radius: 10px; background: #0f1218; min-width: 0; }
+.settings legend { padding: 0 6px; font: 800 12px/1 var(--f-head); letter-spacing: .12em; text-transform: uppercase; color: var(--plate); }
+.set-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; align-items: end; }
+.set-row .field { margin: 0; font-size: 13px; line-height: 1.3; }
+.set-row .field input { padding: 9px 10px; min-width: 0; }
+.settings .linkbtn { margin-top: 4px; padding-left: 0; }
+
+/* ============ timer set: a console per board ============ */
+.con-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 14px; }
+.con-tools label { display: flex; align-items: center; gap: 9px; font-size: 14.5px; color: var(--mute); cursor: pointer; }
+.con-tools input { width: 18px; height: 18px; accent-color: var(--plate); }
+.con-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; margin: 0 0 22px; }
+.con { display: flex; flex-direction: column; gap: 10px; min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 8px 22px 8px 22px; padding: 16px 16px 14px; }
+.con.on { border-color: rgba(46,229,157,.55); }
+.con-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.con-head h4 { margin: 0; }
+.con-state { font-size: 13px; font-weight: 700; color: var(--dim); }
+.con.on .con-state { color: var(--ok); }
+.con-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.con-row:empty { display: none; }
+.con-log { height: 320px; overflow: auto; padding: 10px 12px; background: #06080c; border: 1px solid var(--line); border-radius: 10px; color: #b8f5d2; white-space: pre-wrap; word-break: break-word; font: 12px/1.55 ui-monospace, 'SF Mono', Menlo, Consolas, monospace; }
+.con-log .hint { color: var(--plate); padding-left: 14px; }
+.con-log .sys { color: var(--blue); }
+.con-log .sent { color: #fff; font-weight: 700; }
+.con-grid.hide-routine .con-log .routine { display: none; }
+.con-send { display: flex; gap: 8px; margin: 0; }
+.con-send input { flex: 1; min-width: 0; padding: 9px 12px; background: #0b0d11; color: var(--ink); border: 2px solid var(--line2); border-radius: 8px; font: 14px/1.2 ui-monospace, 'SF Mono', Menlo, Consolas, monospace; }
+.con-send input:focus { outline: none; border-color: var(--plate); box-shadow: 0 0 0 3px rgba(255,214,10,.25); }
+.con-send input[disabled] { opacity: .5; }
+.con .con-help { margin: 0; }
 
 /* ============ lists, tips, tables ============ */
 .todo { list-style: none; counter-reset: n; margin: 14px 0; padding: 0; display: grid; gap: 10px; }
@@ -481,7 +511,7 @@ figure.paper figcaption { padding: 8px 6px 2px; font-size: 13px; line-height: 1.
 @media (max-width: 980px) {
   .hero-grid, .products, .two { grid-template-columns: minmax(0, 1fr); }
   .board-card { transform: none; max-width: 560px; }
-  .parts-cols, .flow, .how { grid-template-columns: minmax(0, 1fr); }
+  .parts-cols, .flow, .how, .con-grid { grid-template-columns: minmax(0, 1fr); }
   .stage:not(:last-child)::after { top: auto; bottom: -24px; right: 50%; transform: translateX(50%) rotate(90deg); }
   .how li:not(:last-child)::after { display: none; }
   .minis, .minis.three { grid-template-columns: repeat(2, minmax(0, 1fr)); }

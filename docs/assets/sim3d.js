@@ -28,7 +28,6 @@
     var CFG = Core.CFG;
     var SAMPLE_MS = 33;           // checkpoint: measurement time
     var CONFIRM = 3;              // checkpoint: CONFIRM_SAMPLES
-    var DELTA_MM = 250;           // checkpoint: TRIGGER_DELTA_MM
     var REARM = CFG.REARM_MS;
     var SENSOR_Y = 0.58;          // height of the sensor above the ground
     var MAX_SEE = 3.5;            // metres: further than this the sensor sees nothing
@@ -563,15 +562,15 @@
         if (d > 8000) { d = 8190; if (s.noTarget < 255) s.noTarget++; }
         else { s.noTarget = 0; s.idle = s.idle > 8000 || s.idle <= 0 ? d : s.idle + (d - s.idle) * 0.25; }
         if (dragging) { s.baseline = d; s.confirm = 0; s.triggered = false; continue; }   // somebody is holding a device: ignore
-        var changed = Math.abs(d - s.baseline) > DELTA_MM;
+        var closeBy = d < s.baseline * CFG.TRIGGER_PCT / 100;      // farther than usual is never a crossing
         if (!s.triggered) {
-          if (changed) {
+          if (closeBy) {
             if (++s.confirm >= CONFIRM && sim.now - s.lastTrig > REARM) {
               s.triggered = true; s.lastTrig = sim.now; s.confirm = 0;
               if (sim.cross(i)) { c.flash = 0.4; if (o.onEvent) o.onEvent({ type: 'trigger', i: i }); }
             }
-          } else { s.confirm = 0; s.baseline += (d - s.baseline) * 0.02; }
-        } else if (!changed) s.triggered = false;
+          } else { s.confirm = 0; if (d < 8000 && s.baseline - d <= CFG.DRIFT_MM) s.baseline += (d - s.baseline) * 0.02; }
+        } else if (!closeBy) s.triggered = false;
       }
       sim.setIdleMm(i, s.noTarget >= 5 ? 8190 : Math.round(s.idle));
     }

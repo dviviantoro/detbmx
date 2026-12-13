@@ -26,7 +26,8 @@
 // Checkpoints are numbered 1 and 2 in the order they were first heard.
 //
 // The display is the one place that tells whether the system is ready. A checkpoint is READY when it is
-// connected, its sensor works and its idle distance is between IDLE_MIN_MM and IDLE_MAX_MM (1.5 - 2 m).
+// connected, its sensor works and its idle distance is inside the range set for that checkpoint (1.5 - 2 m
+// unless set otherwise; every packet carries the range).
 // While a checkpoint is NOT ready, its half of the display blinks on every screen before the race:
 //   digits 1-2 blink = checkpoint 1 not ready      digits 3-4 blink = checkpoint 2 not ready
 // Nothing blinking = both checkpoints ready. (It is only an indicator: a trigger still starts the timer.)
@@ -63,9 +64,7 @@
 #define MIN_RACE_MS         200    // ignore a "finish" trigger this soon after the start
 #define LONG_PRESS_MS       1500
 #define LINK_TIMEOUT_MS     3500   // checkpoint counts as disconnected after this long without a packet
-#define IDLE_MIN_MM         1500   // a checkpoint is ready when its idle distance is inside this window
-#define IDLE_MAX_MM         2000
-#define IDLE_HYST_MM        50     // once ready it must leave the window by this much to become not-ready
+#define IDLE_HYST_MM        50     // once ready it must leave its range by this much to become not-ready
 #define READY_INDICATOR     true   // false switches the blinking "not ready" halves off
 #define READY_BLINK_MS      500    // digits are shown for this long, then blank for this long
 #define LOW_BATTERY_PCT     15     // below this the battery page and the device's dot blink
@@ -73,6 +72,7 @@
 #define LOW_BATTERY_DOTS    true   // false switches the dot indicators off
 #define DOT_BLINK_MS        400    // dot is on for this long, then off for this long
 #define ADDRESS_LINE_MS     2000   // how often the serial port repeats this display's address
+#define REPORT_MS           5000   // how often the serial port says what each checkpoint reports
 
 // ---------- Battery of this display unit (see include/battery.h) ----------
 #define BATTERY_ADC_PIN        1      // ESP32-C3 ADC1 pin (GPIO 0-4)
@@ -137,12 +137,12 @@ void clearFrame() { memset(frame, 0, NUM_DIGITS); }
 #define EV_SIZE 16
 // t = when the packet arrived (this clock); sentMs / eventMs = the checkpoint's clock.
 struct Event { uint8_t mac[6]; uint8_t type; uint16_t seq; uint32_t t; uint16_t mv; uint8_t pct; uint16_t dist; uint8_t flags;
-               uint32_t sentMs; uint32_t eventMs; };
+               uint32_t sentMs; uint32_t eventMs; uint16_t boardMinMm; uint16_t boardMaxMm; };
 Event events[EV_SIZE];
 volatile uint8_t evHead = 0, evTail = 0;
 
 void pushEvent(const uint8_t *mac, uint8_t type, uint16_t seq, uint16_t mv, uint8_t pct, uint16_t dist, uint8_t flags,
-               uint32_t sentMs, uint32_t eventMs) {
+               uint32_t sentMs, uint32_t eventMs, uint16_t boardMinMm, uint16_t boardMaxMm) {
   uint8_t next = (evHead + 1) % EV_SIZE;
   if (next == evTail) return;  // full, drop
   memcpy(events[evHead].mac, mac, 6);
@@ -155,15 +155,27 @@ void pushEvent(const uint8_t *mac, uint8_t type, uint16_t seq, uint16_t mv, uint
   events[evHead].flags = flags;
   events[evHead].sentMs = sentMs;
   events[evHead].eventMs = eventMs;
+  events[evHead].boardMinMm = boardMinMm;
+  events[evHead].boardMaxMm = boardMaxMm;
   evHead = next;
 }
 
+volatile int oddLength = 0;   // size of a message of ours that does not fit; reported from loop()
+uint8_t oddMac[6];
+
 void onRecv(const esp_now_recv_info_t *info, const uint8_t *data, int len) {
-  if (len != sizeof(CheckpointPacket)) return;
+  if (len != sizeof(CheckpointPacket)) {
+    if (len >= 2 && data[0] == PACKET_MAGIC && !oddLength) {
+      memcpy(oddMac, info->src_addr, 6);
+      oddLength = len;
+    }
+    return;
+  }
   CheckpointPacket p;
   memcpy(&p, data, sizeof(p));
   if (p.magic != PACKET_MAGIC || (p.type != PKT_TRIGGER && p.type != PKT_STATUS)) return;
-  pushEvent(info->src_addr, p.type, p.seq, p.batteryMv, p.batteryPct, p.distanceMm, p.flags, p.sentMs, p.eventMs);
+  pushEvent(info->src_addr, p.type, p.seq, p.batteryMv, p.batteryPct, p.distanceMm, p.flags, p.sentMs, p.eventMs,
+            p.boardMinMm, p.boardMaxMm);
 }
 
 // ======================= Timer state =======================
@@ -187,7 +199,8 @@ struct Source {
   uint8_t pct;
   uint16_t idleMm;     // idle distance from the last heartbeat (0 = sensor unavailable, 8190 = nothing in range)
   uint8_t flags;       // FLAG_* of the last packet
-  bool rangeOk;        // idle distance inside the window (with hysteresis)
+  uint16_t boardMinMm, boardMaxMm;   // the range set for this checkpoint
+  bool rangeOk;        // idle distance inside that range (with hysteresis)
   ClockSync clock;     // its clock, translated into this one
 } sources[4];
 
@@ -224,13 +237,13 @@ SensorState sensorState(int slot, uint32_t now) {
   return SS_READY;
 }
 
-// Inside [IDLE_MIN_MM, IDLE_MAX_MM] = ready. Once ready, only leaving the window by IDLE_HYST_MM undoes it,
+// Inside the checkpoint's range = ready. Once ready, only leaving it by IDLE_HYST_MM undoes that,
 // so a reading that wobbles around an edge does not make the display flicker.
 void updateRange(Source &src) {
   uint16_t d = src.idleMm;
   if (src.flags & FLAG_SENSOR_FAULT) src.rangeOk = false;
-  else if (src.rangeOk) src.rangeOk = d + IDLE_HYST_MM >= IDLE_MIN_MM && d <= IDLE_MAX_MM + IDLE_HYST_MM;
-  else src.rangeOk = d >= IDLE_MIN_MM && d <= IDLE_MAX_MM;
+  else if (src.rangeOk) src.rangeOk = d + IDLE_HYST_MM >= src.boardMinMm && d <= src.boardMaxMm + IDLE_HYST_MM;
+  else src.rangeOk = d >= src.boardMinMm && d <= src.boardMaxMm;
 }
 
 void updateOwnBattery() {
@@ -263,6 +276,8 @@ void handleEvent(const Event &e) {
   sources[s].mv = e.mv;
   sources[s].pct = e.pct;
   sources[s].flags = e.flags;
+  sources[s].boardMinMm = e.boardMinMm;
+  sources[s].boardMaxMm = e.boardMaxMm;
   sources[s].clock.add(e.sentMs, e.t);
   if (!wasUp) sources[s].rangeOk = false;   // (re)connecting: wait for a fresh idle distance
   if (e.type == PKT_STATUS) {               // heartbeat: carries the idle distance
@@ -468,12 +483,40 @@ void logReadiness(uint32_t now) {
     last[i] = st;
     switch (st) {
       case SS_READY:   Serial.printf("checkpoint %d: ready (idle %u mm)\n", i + 1, sources[i].idleMm); break;
-      case SS_RANGE:   Serial.printf("checkpoint %d: NOT READY, idle distance %u mm is outside %d-%d mm\n",
-                                     i + 1, sources[i].idleMm, IDLE_MIN_MM, IDLE_MAX_MM); break;
+      case SS_RANGE:   Serial.printf("checkpoint %d: NOT READY, idle distance %u mm is outside %u-%u mm\n",
+                                     i + 1, sources[i].idleMm, sources[i].boardMinMm, sources[i].boardMaxMm); break;
       case SS_FAULT:   Serial.printf("checkpoint %d: NOT READY, distance sensor not available\n", i + 1); break;
       default:         Serial.printf("checkpoint %d: NOT READY, offline\n", i + 1); break;
     }
   }
+}
+
+// What every checkpoint last reported, for the serial log.
+void printCheckpoints(uint32_t now) {
+  if (!sources[0].used) Serial.println("no checkpoint heard yet");
+  for (int i = 0; i < 4; i++) {
+    const Source &src = sources[i];
+    if (!src.used) continue;
+    Serial.printf("checkpoint %d %02X:%02X:%02X:%02X:%02X:%02X: heard %lu ms ago, idle %u mm (wanted %u-%u), sensor %s, battery %u%% (%u mV)\n",
+                  i + 1, src.mac[0], src.mac[1], src.mac[2], src.mac[3], src.mac[4], src.mac[5],
+                  (unsigned long)(now - src.lastSeen), src.idleMm, src.boardMinMm, src.boardMaxMm,
+                  (src.flags & FLAG_SENSOR_FAULT) ? "FAULT" : "ok", src.pct, src.mv);
+  }
+}
+
+// A message with our marker but another size: a board that still runs another version of the program.
+void reportOddMessage(uint32_t now) {
+  static uint32_t lastMs = 0;
+  static bool told = false;
+  if (!oddLength) return;
+  if (!told || now - lastMs >= REPORT_MS) {
+    told = true;
+    lastMs = now;
+    Serial.printf("%02X:%02X:%02X:%02X:%02X:%02X sends messages of %d bytes, this display expects %u: it runs an %s program. Install all three boards again.\n",
+                  oddMac[0], oddMac[1], oddMac[2], oddMac[3], oddMac[4], oddMac[5], oddLength,
+                  (unsigned)sizeof(CheckpointPacket), oddLength < (int)sizeof(CheckpointPacket) ? "older" : "newer");
+  }
+  oddLength = 0;
 }
 
 void render(uint32_t now) {
@@ -503,6 +546,11 @@ void handleButton(uint32_t now) {
   }
 }
 
+// A made-up packet of a ready checkpoint with the default settings.
+void pushFake(const uint8_t *mac, uint8_t type, uint16_t seq, uint16_t dist) {
+  pushEvent(mac, type, seq, 3900, 63, dist, 0, millis(), millis(), BOARD_MIN_MM_DEFAULT, BOARD_MAX_MM_DEFAULT);
+}
+
 void handleSerial() {
   while (Serial.available()) {
     char c = Serial.read();
@@ -511,12 +559,12 @@ void handleSerial() {
     else if (c == 'm') nextMode();
     else if (c == 'A' || c == 'B') {  // fake heartbeat of a ready checkpoint (idle 1.75 m, sensor ok)
       uint8_t mac[6] = {0, 0, 0, 0, 0, (uint8_t)(c == 'A' ? 0xA : 0xB)};
-      pushEvent(mac, PKT_STATUS, 0, 3900, 63, 1750, 0, millis(), millis());
+      pushFake(mac, PKT_STATUS, 0, 1750);
     }
     else if (c == 'a' || c == 'b') {  // fake trigger (preceded by a ready heartbeat)
       uint8_t mac[6] = {0, 0, 0, 0, 0, (uint8_t)(c == 'a' ? 0xA : 0xB)};
-      pushEvent(mac, PKT_STATUS, 0, 3900, 63, 1750, 0, millis(), millis());
-      pushEvent(mac, PKT_TRIGGER, ++fakeSeq, 3900, 63, 1000, 0, millis(), millis());
+      pushFake(mac, PKT_STATUS, 0, 1750);
+      pushFake(mac, PKT_TRIGGER, ++fakeSeq, 1000);
     }
   }
 }
@@ -566,6 +614,13 @@ void loop() {
     lastAddressMs = now;
     Serial.printf("DETBMX timer=%s\n", WiFi.macAddress().c_str());
   }
+
+  static uint32_t lastReportMs = 0;
+  if (now - lastReportMs >= REPORT_MS) {
+    lastReportMs = now;
+    printCheckpoints(now);
+  }
+  reportOddMessage(now);
 
   static uint32_t lastBatteryMs = 0;
   if (now - lastBatteryMs >= 2000) {
