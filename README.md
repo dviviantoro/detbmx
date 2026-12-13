@@ -432,7 +432,7 @@ While the timer is ready (not started), the display cycles through status screen
 | Battery, this display | `b0:85` | `b` = battery, `0` = this display unit, then percent | 1.5 s |
 | Battery, checkpoint 1 | `b1:72` | Only shown while checkpoint 1 is connected | 1.5 s |
 | Battery, checkpoint 2 | `b2:FU` | Only shown while checkpoint 2 is connected. `FU` = 100 % (full) | 1.5 s |
-| Ready | `00.00` (or `05:00` in countdown mode) | The start value. Steady = go. | 3 s |
+| Ready | `0.00` (or `5:00` in countdown mode) | The start value. Steady = go. | 3 s |
 
 A battery page blinks when its charge is below 15 %. The cycle stops as soon as the race starts. Status screens are not shown in test mode.
 
@@ -448,7 +448,7 @@ While a checkpoint is **not** ready, its half of the display blinks on every sta
 
 | What blinks | Meaning |
 |---|---|
-| nothing | both checkpoints ready, the start value `00.00` is steady |
+| nothing | both checkpoints ready, the start value `0.00` is steady |
 | digits 1-2 | checkpoint 1 is not ready |
 | digits 3-4 | checkpoint 2 is not ready |
 | all four digits | neither is ready (for example right after power-up, before any checkpoint is heard) |
@@ -502,8 +502,8 @@ After a long press the display shows `P1`, `P2` or `P3` for about a second.
 
 | Mode | Name | Behaviour |
 |---|---|---|
-| `P1` | Stopwatch | Counts up from `00.00`. Shows `SS.hh` (seconds and hundredths) below 100 s, then `MM:SS`. |
-| `P2` | Countdown | Counts down from `COUNTDOWN_SECONDS` (default 05:00) in `MM:SS`, then `SS.hh` below 100 s. Starts and stops with the checkpoints. Blinks `00.00` at zero. |
+| `P1` | Stopwatch | Counts up from `0.00`. Shows `SS.hh` (seconds and hundredths) below 100 s, then `MM:SS`. |
+| `P2` | Countdown | Counts down from `COUNTDOWN_SECONDS` (default 5:00) in `MM:SS`, then `SS.hh` below 100 s. Starts and stops with the checkpoints. Blinks `0.00` at zero. A time never starts with a zero: the first place stays dark below 10 s (and below 10 min). |
 | `P3` | Test | All four digits show 0 to 9, changing every second. Used to check the display. Checkpoints are ignored. |
 
 At power-up all segments, dots and the colon light for 1.5 s as a lamp test.
@@ -555,6 +555,7 @@ The packet grew when fields were added, so **flash the display and both checkpoi
 - The **grounds must be connected** between the ESP32 and the display board.
 - Signal pin labels vary between boards, so match by function (data, clock, latch), not by name.
 - GPIO 3 is used for the button. You can change `BUTTON_PIN` in [src/display/main.cpp](src/display/main.cpp).
+- A push button with 4 legs has them joined in pairs. Wire two **diagonally opposite** legs: two legs of the same pair are always connected, and the display then sees the button held down all the time.
 
 #### Bench test of the display unit (`display_test`)
 
@@ -677,6 +678,8 @@ On the website, under the three parts of *Load programs*, is one console for the
 | `NOT READY: the board moved, from 1750 to 1000 mm` | no longer ready (also `NOT READY: no board seen`) |
 | `TRIGGER seq=3 distance=640 baseline=1750 limit=1225` | a crossing: something at 640 mm, closer than the limit of 1225 mm |
 | `path clear again` | armed for the next crossing |
+| `button: pressed` / `button: released after 180 ms` | display: what its button does. Nothing when you press it = the pin never reaches GND |
+| `button: already pressed at start. ...` | display: check the button's two wires (see Wiring); it is ignored until it lets go |
 | `checkpoint 1 AA:..: heard 400 ms ago, ready, idle 1752 mm (wanted 300-1800), sensor ok, battery 63% (3900 mV)` | display, every 5 s |
 | `START by ...` / `FINISH by ...` | display; `heard N ms after the crossing` is the delay that was taken out of the time |
 
@@ -784,7 +787,7 @@ Open the display's serial monitor (115200) and type:
 The website simulator and the logic behind it are checked from the command line:
 
 ```bash
-node tools/sim-test.js     # the in-browser port of the display firmware: 143 checks
+node tools/sim-test.js     # the in-browser port of the display firmware: 146 checks
 node tools/peer-test.js    # the address image, the partition table and the install manifest against the real protocol.h
 ```
 
@@ -801,6 +804,7 @@ The checkpoint prints `TRIGGER seq=... distance=... baseline=... limit=...` on i
 | Display is dark | Display board not powered, grounds not shared, or DATA/CLK/LATCH on the wrong pins |
 | Digits scrambled or segments wrong | Check `HW_BIT`, `MSB_FIRST` and `SEG_ACTIVE_HIGH` |
 | Digits appear right-to-left | Toggle `REVERSE_DIGITS` |
+| The button does not reset | Connect the display in the website's console and press it. No `button:` line: check that one wire goes to GPIO 3 and the other to **GND** (not 3V3), and the contact. `already pressed at start`: the two wires are on legs that are always joined. `released after` and `reset -> ready`, then `START by ...`: the button works, and something passed a checkpoint right after |
 | Checkpoint prints "VL53L0X not found - check wiring (retrying)", display shows `E` | I2C wiring, wrong SDA/SCL pins, or no 3.3 V on the sensor. The checkpoint keeps retrying, no restart needed |
 | Display blinks and the link screen shows `r` | No board in place. Hold it still for 5 s; read the end of the checkpoint's `status` lines. Too far or nothing seen: re-aim, move the board closer, or change the range. Under bright light the long-range profile may not reach 1.8 m |
 | Whole display blinks | No checkpoint has been heard yet (power them) or neither is ready; see the link screen |

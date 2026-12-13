@@ -11,12 +11,13 @@
   'use strict';
 
   var KINDS = {
-    display: /^(DETBMX timer=|Display MAC|ESP-NOW ready|new checkpoint |no checkpoint heard|checkpoint \d|START by|FINISH by|reset -> ready|mode \d)/,
+    display: /^(DETBMX timer=|Display MAC|button: |ESP-NOW ready|new checkpoint |no checkpoint heard|checkpoint \d|START by|FINISH by|reset -> ready|mode \d)/,
     checkpoint: /^(status battery=|TRIGGER seq=|Baseline = |Calibrating |Settings|Sensor OK|Sensor lost|VL53L0X not found|Registered to timer|Not registered|path clear|Triggers below|READY|NOT READY|not ready|Hold the board|timer does not answer)/
   };
 
   // `text` is what the program prints (a part of the line); `key` is the words shown for it (i18n.js).
   var HINTS = [
+    { kind: 'display', key: 'hButton', text: 'button: already pressed' },
     { kind: 'display', key: 'hStart', text: 'START by checkpoint' },
     { kind: 'display', key: 'hFinish', text: 'FINISH by checkpoint' },
     { kind: 'display', key: 'hOffline', text: 'NOT READY, offline' },

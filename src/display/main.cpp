@@ -15,14 +15,14 @@
 // Button (GPIO BUTTON_PIN to GND):  short press = reset      long press (1.5 s) = next mode
 // Modes (shown briefly as "P1", "P2", "P3" after a long press):
 //   1 STOPWATCH : counts up, SS.hh below 100 s, then MM:SS
-//   2 COUNTDOWN : counts down from COUNTDOWN_SECONDS (MM:SS), blinks 00:00 at zero
+//   2 COUNTDOWN : counts down from COUNTDOWN_SECONDS (MM:SS), blinks 0.00 at zero
 //   3 TEST      : all digits cycle 0-9 (checks the display)
 //
 // Before a race (state READY) the display cycles through status screens:
 //   "1o2o"  link:    checkpoint 1 and 2. o = ready, - = no signal for LINK_TIMEOUT_MS,
 //                    E = distance sensor not available, r = idle distance out of range
 //   "b0:85" battery: b + device (0 = this display, 1 / 2 = checkpoints) + percent, "FU" = 100 %
-//   "00.00" ready:   the timer start value
+//   " 0.00" ready:   the timer start value (no zero in front of a time)
 // Checkpoints are numbered 1 and 2 in the order they were first heard.
 //
 // The display is the one place that tells whether the system is ready. A checkpoint is READY when it is
@@ -290,11 +290,14 @@ void handleEvent(const Event &e) {
 }
 
 // ======================= Rendering =======================
-// ms < 100 s -> SS.hh,  otherwise MM:SS.  roundUp: for countdowns (show 05:00 for the first second).
+// The first place of the time: left blank instead of showing a zero.
+uint8_t leading(uint32_t tens) { return tens ? FONT[tens] : 0; }
+
+// ms < 100 s -> SS.hh,  otherwise MM:SS.  roundUp: for countdowns (show 5:00 for the first second).
 void renderMs(uint32_t ms, bool roundUp) {
   if (ms < 100000UL) {
     uint32_t s = ms / 1000, hh = (ms % 1000) / 10;
-    frame[0] = FONT[s / 10];
+    frame[0] = leading(s / 10);
     frame[1] = FONT[s % 10] | SEG_DP;
     frame[2] = FONT[hh / 10];
     frame[3] = FONT[hh % 10];
@@ -302,7 +305,7 @@ void renderMs(uint32_t ms, bool roundUp) {
     uint32_t total = roundUp ? (ms + 999) / 1000 : ms / 1000;
     if (total > 5999) total = 5999;
     uint32_t m = total / 60, s = total % 60;
-    frame[0] = FONT[m / 10];
+    frame[0] = leading(m / 10);
     frame[1] = FONT[m % 10] | SEG_DP;  // dp of digit 2 + dp of digit 3 = colon
     frame[2] = FONT[s / 10] | SEG_DP;
     frame[3] = FONT[s % 10];
@@ -510,22 +513,36 @@ void render(uint32_t now) {
 }
 
 // ======================= Button =======================
+// Every press is written to the serial log: nothing printed when it is pressed means the pin never
+// reaches GND (the button or its wires).
+bool buttonDown = false, longFired = false;
+uint32_t buttonDownAt = 0;
+
+// A button that reads pressed at start is ignored until it lets go: usually two wires on legs that are
+// always joined inside a 4-leg button.
+void startButton() {
+  buttonDown = longFired = digitalRead(BUTTON_PIN) == LOW;
+  buttonDownAt = millis();
+  if (buttonDown) Serial.println("button: already pressed at start. If nobody is pressing it, check its two wires");
+}
+
 void handleButton(uint32_t now) {
-  static bool down = false, longFired = false;
-  static uint32_t downAt = 0, lastChange = 0;
+  static uint32_t lastChange = 0;
   bool pressed = digitalRead(BUTTON_PIN) == LOW;
 
-  if (pressed != down && now - lastChange > 30) {  // debounce
+  if (pressed != buttonDown && now - lastChange > 30) {  // debounce
     lastChange = now;
-    down = pressed;
-    if (down) {
-      downAt = now;
+    buttonDown = pressed;
+    if (buttonDown) {
+      buttonDownAt = now;
       longFired = false;
-    } else if (!longFired) {
-      resetTimer();  // short press
+      Serial.println("button: pressed");
+    } else {
+      Serial.printf("button: released after %lu ms\n", (unsigned long)(now - buttonDownAt));
+      if (!longFired) resetTimer();  // short press
     }
   }
-  if (down && !longFired && now - downAt >= LONG_PRESS_MS) {
+  if (buttonDown && !longFired && now - buttonDownAt >= LONG_PRESS_MS) {
     longFired = true;
     nextMode();
   }
@@ -579,6 +596,7 @@ void setup() {
   }
   Serial.print("Display MAC: ");
   Serial.println(WiFi.macAddress());
+  startButton();
   resetTimer();
 }
 

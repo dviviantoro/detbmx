@@ -101,7 +101,7 @@
     sg_d_count: ["<b>Ready</b>, countdown mode: 5 minutes.", "<b>Siap</b>, mode hitung mundur: 5 menit."],
     sg_d_run: ["<b>Running</b> or <b>finished</b> (it stops): seconds and hundredths.", "<b>Berjalan</b> atau <b>selesai</b> (berhenti): detik dan perseratus."],
     sg_d_long: ["From 100 s on: minutes and seconds.", "Mulai 100 dtk: menit dan detik."],
-    sg_d_up: ["<b>Blinking 00.00</b>: the countdown is over.", "<b>00.00 berkedip</b>: hitung mundur selesai."],
+    sg_d_up: ["<b>Blinking 0.00</b>: the countdown is over.", "<b>0.00 berkedip</b>: hitung mundur selesai."],
     sg_d_mode: ["<b>P1 / P2 / P3</b>: the mode you just chose: stopwatch, countdown, test.", "<b>P1 / P2 / P3</b>: mode yang baru dipilih: stopwatch, hitung mundur, tes."],
     sg_d_test: ["<b>Test mode</b>: all digits count 0 to 9.", "<b>Mode tes</b>: semua angka menghitung 0 sampai 9."],
 

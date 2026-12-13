@@ -68,6 +68,8 @@ static const double BASE_DELAY = 4;
 static std::function<double(int from, const CheckpointPacket &)> lateness;
 
 uint32_t millis() { return (uint32_t)((world - boards[running].bootAt) * boards[running].rate); }
+static bool buttonHeld = false;            // the display's button connects its pin to GND
+int digitalRead(int pin) { return running == DISPLAY && pin == BUTTON_PIN && buttonHeld ? LOW : HIGH; }
 void delay(uint32_t ms) { world += ms; }
 HostSerial Serial;
 HostWiFi WiFi;
@@ -241,6 +243,37 @@ static void install(BoardId id, int version, uint8_t percent = 0, uint16_t minMm
 }
 
 static bool said(BoardId id, const char *text) { return boards[id].out.find(text) != std::string::npos; }
+
+// Press the display's button for `ms`, then let go.
+static void press(double ms) {
+  buttonHeld = true;
+  runUntil(world + ms);
+  buttonHeld = false;
+  runUntil(world + 100);
+}
+
+// The four digits as they are shown: a blank place is a space, a lit dot follows its digit.
+static std::string digits() {
+  std::string text;
+  for (int i = 0; i < 4; i++) {
+    const uint8_t v = display::frame[i] & 0x7F;
+    char c = v ? '?' : ' ';
+    for (int n = 0; n < 10; n++)
+      if (display::FONT[n] == v) c = (char)('0' + n);
+    text += c;
+    if (display::frame[i] & 0x80) text += '.';
+  }
+  return text;
+}
+
+// Watch the ready screens for a whole round: is `text` among them?
+static bool showsSoon(const std::string &text) {
+  for (int i = 0; i < 150; i++) {
+    runUntil(world + 100);
+    if (digits() == text) return true;
+  }
+  return false;
+}
 
 // ======================= checks =======================
 static int passed = 0, failed = 0;
@@ -434,6 +467,58 @@ int main() {
   air.push_back({world + 1, CP1, old});
   runUntil(world + 1500);
   check(said(DISPLAY, "older program"), "a message of the old size is explained on the serial port");
+
+  // ---- the display's button ----
+  memset(flash, 0xFF, sizeof(flash));
+  bootAndWait(CP1, 1750);
+  bootAndWait(CP2, 1750);
+  running = DISPLAY;
+  display::resetTimer();
+  double t = world + 500;
+  cross(CP1, t);
+  cross(CP2, t + 3000);
+  runUntil(t + 4000);
+  check(display::state == display::ST_STOPPED, "a finished race is on the display");
+  boards[DISPLAY].out.clear();
+  press(200);
+  check(display::state == display::ST_READY && said(DISPLAY, "reset -> ready"), "a tap of the button resets a finished race");
+  check(said(DISPLAY, "button: pressed") && said(DISPLAY, "button: released after "), "and the serial log shows the press");
+  cross(CP1, world + 500);
+  check(display::state == display::ST_RUNNING, "the timer runs again");
+  press(200);
+  check(display::state == display::ST_READY, "a tap resets a running timer");
+  press(1700);
+  check(display::mode == display::MODE_COUNTDOWN, "holding it for 1.5 s changes the mode");
+  runUntil(world + 2000);
+  check(showsSoon(" 5.0.0"), "countdown is ready at 5:00, without a zero in front");
+  press(1700);
+  press(1700);
+  runUntil(world + 2000);
+  check(display::mode == display::MODE_STOPWATCH, "two more long presses are back at the stopwatch");
+
+  // ---- no zero in front of the time ----
+  check(showsSoon(" 0.00"), "ready shows 0.00 with the first place blank");
+  t = world + 500;
+  cross(CP1, t);
+  runUntil(t + 5300);
+  check(digits().substr(0, 3) == " 5.", "after 5 s it shows 5.xx, not 05.xx");
+  runUntil(t + 12300);
+  check(digits().substr(0, 3) == "12.", "from 10 s both places are used");
+  runUntil(t + 100500);
+  check(digits().substr(0, 3) == " 1.", "after 100 s it shows 1:40, not 01:40");
+
+  // ---- a button that reads pressed all the time (two legs of one side of a 4-leg button) ----
+  buttonHeld = true;
+  boards[DISPLAY].out.clear();
+  boot(DISPLAY, world + 100, 0);
+  runUntil(world + 4000);
+  check(display::mode == display::MODE_STOPWATCH, "pressed from the start does not change the mode");
+  check(said(DISPLAY, "button: already pressed at start"), "and the serial log says so");
+  buttonHeld = false;
+  runUntil(world + 200);
+  boards[DISPLAY].out.clear();
+  press(200);
+  check(said(DISPLAY, "reset -> ready"), "once let go, the button works normally");
 
   printf("%d passed, %d failed\n", passed, failed);
   return failed ? 1 : 0;

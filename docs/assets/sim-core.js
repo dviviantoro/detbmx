@@ -260,11 +260,13 @@
   };
 
   // ---------- rendering (renderMs / renderStatus / render) ----------
+  function leading(tens) { return tens ? FONT[tens] : 0; }    // no zero in front of a time
+
   Sim.prototype._renderMs = function (f, ms, roundUp) {
     var s, hh, total, m;
     if (ms < 100000) {
       s = Math.floor(ms / 1000); hh = Math.floor((ms % 1000) / 10);
-      f[0] = FONT[Math.floor(s / 10)];
+      f[0] = leading(Math.floor(s / 10));
       f[1] = FONT[s % 10] | SEG.DP;
       f[2] = FONT[Math.floor(hh / 10)];
       f[3] = FONT[hh % 10];
@@ -272,7 +274,7 @@
       total = roundUp ? Math.floor((ms + 999) / 1000) : Math.floor(ms / 1000);
       if (total > 5999) total = 5999;
       m = Math.floor(total / 60); s = total % 60;
-      f[0] = FONT[Math.floor(m / 10)];
+      f[0] = leading(Math.floor(m / 10));
       f[1] = FONT[m % 10] | SEG.DP;          // dp of digit 2 + dp of digit 3 = colon
       f[2] = FONT[Math.floor(s / 10)] | SEG.DP;
       f[3] = FONT[s % 10];

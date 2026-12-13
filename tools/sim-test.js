@@ -73,7 +73,7 @@ eq(C.batteryPercentFromMv(11160), 17, 'battery curve interpolates (11160 mV pack
   ok(seen.has('link') && seen.has('bat0') && seen.has('bat1') && seen.has('bat2') && seen.has('ready'), 'all five status pages appear when both checkpoints are up: ' + [...seen].join(','));
   eq(s.connected(0) && s.connected(1), true, 'both checkpoints connected');
   eq(s.sources[0].label + s.sources[1].label, 'AB', 'checkpoint numbering follows the order first heard (A then B)');
-  eq(frames.ready, [FONT[0], FONT[0] | 0x80, FONT[0], FONT[0]].map((b) => b.toString(16).padStart(2, '0')).join(' '), "ready page shows 00.00");
+  eq(frames.ready, [0, FONT[0] | 0x80, FONT[0], FONT[0]].map((b) => b.toString(16).padStart(2, '0')).join(' '), "ready page shows 0.00, no zero in front");
   // link page
   const link = []; s.page = '';
   for (let i = 0; i < 700; i++) { s.advanceTo(s.now + 16); if (s.page === 'link') { link.push(frameText(s)); break; } }
@@ -109,7 +109,7 @@ eq(C.batteryPercentFromMv(11160), 17, 'battery curve interpolates (11160 mV pack
   const f = s.frame;
   eq(f[1] & 0x80, 0x80, 'under 100 s shows SS.hh with the dot on digit 2');
   const secs = Math.floor(t / 1000), hh = Math.floor((t % 1000) / 10);
-  eq([f[0], f[1] & 0x7F, f[2], f[3]], [FONT[Math.floor(secs / 10)], FONT[secs % 10], FONT[Math.floor(hh / 10)], FONT[hh % 10]], 'frozen frame equals SS.hh of the elapsed time');
+  eq([f[0], f[1] & 0x7F, f[2], f[3]], [secs < 10 ? 0 : FONT[Math.floor(secs / 10)], FONT[secs % 10], FONT[Math.floor(hh / 10)], FONT[hh % 10]], 'frozen frame equals SS.hh of the elapsed time');
   const before = s.frame.slice(); run(s, 3000);
   eq(s.frame, before, 'result stays on the display');
   // swapped roles: reset, B starts, A finishes
@@ -124,6 +124,16 @@ eq(C.batteryPercentFromMv(11160), 17, 'battery curve interpolates (11160 mV pack
   const s = mk(); bootWithCheckpoints(s);
   s.cross(0); run(s, 1000); s.cross(0); run(s, 1000);
   eq(s.state, C.ST_RUNNING, 'the starting checkpoint firing again is ignored');
+}
+
+{ // no zero in front of the time
+  const s = mk(); bootWithCheckpoints(s);
+  s.cross(0); run(s, 5300);
+  eq([s.frame[0], s.frame[1]], [0, FONT[5] | 0x80], 'after 5 s it shows 5.xx, not 05.xx');
+  run(s, 7000);
+  eq([s.frame[0], s.frame[1]], [FONT[1], FONT[2] | 0x80], 'from 10 s both places are used');
+  run(s, 88500, 100);
+  eq([s.frame[0], s.frame[1]], [0, FONT[1] | 0x80], 'after 100 s it shows 1:40, not 01:40');
 }
 
 // ---- 8. finish too soon after start is ignored ----
@@ -164,7 +174,7 @@ eq(C.batteryPercentFromMv(11160), 17, 'battery curve interpolates (11160 mV pack
   eq(s.mode, C.MODE_COUNTDOWN, 'countdown mode');
   s.cross(0); run(s, 500);
   const f = s.frame;
-  eq([f[0], f[1], f[2], f[3]], [FONT[0], FONT[5] | 0x80, FONT[0] | 0x80, FONT[0]], 'countdown starts at 05:00 with colon');
+  eq([f[0], f[1], f[2], f[3]], [0, FONT[5] | 0x80, FONT[0] | 0x80, FONT[0]], 'countdown starts at 5:00 with colon, no zero in front');
   run(s, 299500 - 500 + 600, 100);
   ok(s.timeUp && s.state === C.ST_STOPPED, 'countdown ends with time-up');
   const blink = new Set(); for (let i = 0; i < 100; i++) { run(s, 50); blink.add(frameText(s)); }
@@ -287,7 +297,7 @@ function blinks(seen) { return seen.has(0) && seen.has(1); }
   s.cps[1].mv = 10800; run(s, 3000);
   s.cross(0); run(s, 800);
   ok(blinks(dotsOver(s, 1, 2000)), 'checkpoint 2 low: the decimal point / colon dot blinks while running');
-  ok(Math.floor(s.elapsedMs() / 1000) >= 0 && s.frame[0] !== 0, 'time digits are still shown');
+  ok(Math.floor(s.elapsedMs() / 1000) >= 0 && s.frame[1] !== 0 && s.frame[3] !== 0, 'time digits are still shown');
 }
 {
   // hysteresis: a flag set below 15 % only clears at 18 % or more
@@ -372,9 +382,9 @@ const settle = (sim) => run(sim, 9000);                       // long enough to 
   const link = ons.find((x) => x.page === 'link');
   eq(hx(link.f), hx([FONT[1], SEG.R, FONT[2], SEG.O]), "link page says 1r2o (r = board not in place)");
   ok(s.logs.some((m) => /checkpoint 1: NOT READY, board not in place: idle 2400 mm \(wanted 300-1800 mm, still for 5 s\)/.test(m)), 'serial log of the display says why');
-  // it also happens on the ready page: 00.00 with the first two digits blinking
+  // it also happens on the ready page: 0.00 with the first two places blinking
   const rp = smp.filter((x) => x.page === 'ready');
-  ok(rp.some((x) => hx(x.f) === hx([FONT[0], FONT[0] | 0x80, FONT[0], FONT[0]])) && rp.some((x) => blank(x.f, 0, 1)), 'start-time page blinks its first two digits');
+  ok(rp.some((x) => hx(x.f) === hx([0, FONT[0] | 0x80, FONT[0], FONT[0]])) && rp.some((x) => blank(x.f, 0, 1)), 'start-time page blinks its first two digits');
   s.setIdleMm(0, 1500); settle(s);
   eq(s.sensorState(0), 'ready', 'board back at 1.5 m and still: ready again');
   ok(sample(s, 4000).every((x) => !blank(x.f, 0, 1)), 'blinking stops once ready');
@@ -461,7 +471,7 @@ const settle = (sim) => run(sim, 9000);                       // long enough to 
   run(s, 500);
   eq(s.state, C.ST_RUNNING, 'the race runs');
   s.setIdleMm(1, 2400); run(s, 4000);
-  ok(sample(s, 2000).every((x) => x.f.every((b) => b !== 0)), 'a checkpoint losing its board during the race does not blank the time');
+  ok(sample(s, 2000).every((x) => x.f.slice(1).every((b) => b !== 0)), 'a checkpoint losing its board during the race does not blank the time');
   eq(s.cross(1), false, 'and it cannot finish the race');
   s.setIdleMm(1, 1750); run(s, 9000);
   s.cross(1); run(s, 500);

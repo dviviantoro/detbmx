@@ -18,7 +18,7 @@ uint32_t millis();                          // the running board's own clock
 void delay(uint32_t ms);
 inline void pinMode(int, int) {}
 inline void digitalWrite(int, int) {}
-inline int digitalRead(int) { return HIGH; }   // the display's button is never pressed
+int digitalRead(int pin);                       // the display's button: a test can press it
 inline uint32_t analogReadMilliVolts(int) { return 1900; }
 
 struct HostSerial {
