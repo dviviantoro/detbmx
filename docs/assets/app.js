@@ -11,20 +11,22 @@
   var GATE_STEPS = ['gate-build', 'gate-install', 'gate-place', 'gate-start'];
   var PAGES = ['home', 'timer', 'gate', 'signals'].concat(TIMER_STEPS, GATE_STEPS);
   var TITLES = {
-    home: '', timer: 'Timer set', gate: 'Gate controller', signals: 'Lights and signals',
+    home: '', timer: 'Timer set', gate: 'Gate controller',
+    signals: 'Gate controller · Lights', 'signals-timer': 'Timer set · Screens',
     build: 'Timer set · 1 Build', install: 'Timer set · 2 Load programs', place: 'Timer set · 3 Set up', race: 'Timer set · 4 Race',
     'gate-build': 'Gate controller · 1 Build', 'gate-install': 'Gate controller · 2 Load programs',
     'gate-place': 'Gate controller · 3 Set up', 'gate-start': 'Gate controller · 4 Start'
   };
 
   function route() {
-    var h = (location.hash || '#home').slice(1), set = 'gate';
-    if (h === 'signals-timer') { h = 'signals'; set = 'timer'; }        // one page, two sets
-    if (PAGES.indexOf(h) < 0) h = 'home';
-    if (h === 'signals' && App.showSignals) App.showSignals(set);
-    PAGES.forEach(function (s) { $('step-' + s).hidden = s !== h; });
-    var inTimer = h === 'timer' || TIMER_STEPS.indexOf(h) >= 0;
-    var inGate = h === 'gate' || GATE_STEPS.indexOf(h) >= 0;
+    var h = (location.hash || '#home').slice(1);
+    if (PAGES.indexOf(h) < 0 && h !== 'signals-timer') h = 'home';
+    // one page element holds both: the gate controller's lights and the timer set's screens
+    var page = h === 'signals-timer' ? 'signals' : h;
+    if (page === 'signals' && App.showSignals) App.showSignals(h === 'signals' ? 'gate' : 'timer');
+    PAGES.forEach(function (s) { $('step-' + s).hidden = s !== page; });
+    var inTimer = h === 'timer' || h === 'signals-timer' || TIMER_STEPS.indexOf(h) >= 0;
+    var inGate = h === 'gate' || h === 'signals' || GATE_STEPS.indexOf(h) >= 0;
     $('stepper-timer').hidden = !inTimer;
     $('stepper-gate').hidden = !inGate;
     document.querySelectorAll('[data-help]').forEach(function (n) {
@@ -43,6 +45,13 @@
         a.classList.toggle('done', cur >= 0 && i >= 0 && i < cur);
       });
     });
+    // on a phone the step bar scrolls sideways: bring the current entry into view
+    var on = document.querySelector('.stepper:not([hidden]) a[aria-current]');
+    if (on) {
+      var bar = on.closest('ol'), e = on.getBoundingClientRect(), b = bar.getBoundingClientRect();
+      if (e.right > b.right) bar.scrollLeft += e.right - b.right;
+      else if (e.left < b.left) bar.scrollLeft -= b.left - e.left;
+    }
     document.title = (TITLES[h] ? TITLES[h] + ' · ' : '') + 'DetBMX';
     window.scrollTo(0, 0);
   }

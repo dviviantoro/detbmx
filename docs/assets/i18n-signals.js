@@ -1,4 +1,4 @@
-/* The words of the "lights & signals" page, in two languages: key: [English, Bahasa Indonesia].
+/* The words of the gate "lights" page and the timer "screens" page, in two languages: key: [English, Bahasa Indonesia].
    Loaded after i18n.js; it adds to the same dictionary. Keys start with sg_. */
 (function () {
   'use strict';
@@ -7,13 +7,15 @@
 
   var S = {
     navSignals: ["Lights", "Arti lampu"],
-    sg_link: ["Every light, sound and screen explained →", "Arti semua lampu, suara, dan layar →"],
+    navScreens: ["Screens", "Arti layar"],
+    sg_link: ["Every light and sound explained →", "Arti semua lampu dan suara →"],
+    sg_linkTimer: ["Every screen explained →", "Arti semua layar →"],
     sg_kicker: ["Race-day reference", "Panduan hari balapan"],
     sg_title: ["What is it telling you?", "Apa yang ia katakan?"],
-    sg_lead: ["Every light, ring, sound and screen of the gate set and the timer set: what it means and what to do.",
-              "Setiap lampu, cincin, suara, dan layar dari set gerbang dan set timer: artinya dan yang harus dilakukan."],
-    sg_tabGate: ["Gate set", "Set gerbang"],
-    sg_tabTimer: ["Timer set", "Set timer"],
+    sg_leadGate: ["Every light, ring and sound of the gate controller and its light: what it means and what to do.",
+                  "Setiap lampu, cincin, dan suara dari pengendali gerbang dan lampunya: artinya dan yang harus dilakukan."],
+    sg_leadTimer: ["Every screen of the timer set: what it means and what to do.",
+                   "Setiap tampilan layar set timer: artinya dan yang harus dilakukan."],
 
     // ---------------- gate set: ready ----------------
     sg_readyTitle: ["Ready to race", "Siap balapan"],

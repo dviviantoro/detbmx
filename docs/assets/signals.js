@@ -1,5 +1,5 @@
-/* The "lights & signals" page: which of its two sets is shown, the light towers, the cycling display and the sound
-   buttons. The battery and state pictures on the rings are drawn by the same code as the light indicator program
+/* The gate controller's lights page and the timer set's screens page (one page element): which of the two is shown,
+   the light towers, the cycling display and the sound buttons. The battery and state pictures on the rings are drawn by the same code as the light indicator program
    (lib/gate_protocol/light_view.h, ported in gate-core.js), so they show what the real rings show. */
 (function () {
   'use strict';
@@ -11,9 +11,6 @@
 
   App.showSignals = function (set) {
     page.querySelectorAll('[data-set]').forEach(function (n) { n.hidden = n.getAttribute('data-set') !== set; });
-    page.querySelectorAll('.sigtabs a').forEach(function (a) {
-      if (a.getAttribute('data-tab') === set) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current');
-    });
   };
 
   // ======================= the light towers: four rings of 12 LEDs, the first ring at the top =======================

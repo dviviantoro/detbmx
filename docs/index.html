@@ -48,9 +48,8 @@
     </a>
     <nav class="main" data-t-aria="menuLabel">
       <a href="#home" data-route="home" data-t="navHome"></a>
-      <a href="#gate" data-route="gate gate-build gate-install gate-place gate-start" data-t="navGate"></a>
-      <a href="#timer" data-route="timer build install place race" data-t="navTimer"></a>
-      <a href="#signals" data-route="signals" data-t="navSignals"></a>
+      <a href="#gate" data-route="gate gate-build gate-install gate-place gate-start signals" data-t="navGate"></a>
+      <a href="#timer" data-route="timer build install place race signals-timer" data-t="navTimer"></a>
     </nav>
     <div class="lang" role="group" data-t-aria="langLabel">
       <button type="button" data-lang="id">ID</button>
@@ -65,6 +64,7 @@
         <li><a href="#gate-install" data-route="gate-install"><span class="n">2</span><span data-t="m2"></span></a></li>
         <li><a href="#gate-place" data-route="gate-place"><span class="n">3</span><span data-t="m3"></span></a></li>
         <li><a href="#gate-start" data-route="gate-start"><span class="n">4</span><span data-t="g_m4"></span></a></li>
+        <li><a href="#signals" data-route="signals"><span class="n">?</span><span data-t="navSignals"></span></a></li>
       </ol>
     </div>
   </div>
@@ -76,6 +76,7 @@
         <li><a href="#install" data-route="install"><span class="n">2</span><span data-t="m2"></span></a></li>
         <li><a href="#place" data-route="place"><span class="n">3</span><span data-t="m3"></span></a></li>
         <li><a href="#race" data-route="race"><span class="n">4</span><span data-t="m4"></span></a></li>
+        <li><a href="#signals-timer" data-route="signals-timer"><span class="n">?</span><span data-t="navScreens"></span></a></li>
       </ol>
     </div>
   </div>
@@ -650,7 +651,7 @@
         <div class="mini"><div class="led-housing small"><svg class="led" data-mini="7,7,7,7" aria-hidden="true"></svg></div><p><b>P3 · <span data-t="modeP3"></span></b><br><span data-t="modeP3d"></span></p></div>
       </div>
       <p data-t="modeNote"></p>
-      <p><a href="#signals-timer" data-t="sg_link"></a></p>
+      <p><a href="#signals-timer" data-t="sg_linkTimer"></a></p>
 
       <h3 class="mid" data-t="batTitle"></h3>
       <p data-t="batIntro"></p>
@@ -1317,18 +1318,13 @@
     </div>
   </div>
 
-  <!-- ===================== LIGHTS & SIGNALS ===================== -->
+  <!-- ===================== LIGHTS (gate controller) and SCREENS (timer set) ===================== -->
   <div id="step-signals" class="page" hidden>
     <div class="wrap">
       <header class="pagehead">
         <span class="plate">?</span>
-        <div><p class="kicker"><span class="bar-sm"></span><span data-t="sg_kicker"></span></p><h2 data-t="sg_title"></h2><p class="lead" data-t="sg_lead"></p></div>
+        <div><p class="kicker"><span class="bar-sm"></span><span data-t="sg_kicker"></span></p><h2 data-t="sg_title"></h2><p class="lead" data-set="gate" data-t="sg_leadGate"></p><p class="lead" data-set="timer" data-t="sg_leadTimer" hidden></p></div>
       </header>
-
-      <nav class="sigtabs">
-        <a href="#signals" data-tab="gate"><svg class="icon"><use href="#i-gate"/></svg><span data-t="sg_tabGate"></span></a>
-        <a href="#signals-timer" data-tab="timer"><svg class="icon"><use href="#i-led"/></svg><span data-t="sg_tabTimer"></span></a>
-      </nav>
 
       <div data-set="gate">
         <h3 class="mid first" data-t="sg_readyTitle"></h3>

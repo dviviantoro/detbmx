@@ -16,7 +16,7 @@ Two products that work on their own and fit together on a BMX start hill:
 > 3. **Load programs**: a one-click installer for Chrome or Edge (Web Serial, no software to install).
 > 4. **Set up** and **Start/Race**: where to put things, what the lights and the display mean.
 >
-> The gate pages also **pair** each controller with its light indicator from the browser. The **Lights** page explains every light, ring, sound and screen of both products: what it means and what to do.
+> The gate pages also **pair** each controller with its light indicator from the browser. Each section also has a reference page saying what everything means and what to do: **Lights** in the gate controller section (every light, ring and sound) and **Screens** in the timer set section (every screen of the display).
 
 > **Status:** both products build, and the logic of each is ported to the in-browser simulators and checked against the real C++ headers from the command line (see [Tests and tools](#tests-and-tools)). Single devices have been tried on hardware with the bench tests (`*_test`): the gate controller, and on their new pins the light rings, the battery readings and the checkpoint's distance sensor. Of the real programs, the timer's display and both checkpoints have been run together, and on 2026-12-13 two gate controllers with their two light indicators were run on a desk: pairing, choosing the master, starts on both gates together, the ignored slave pedal, the RS-485 cable pulled and put back, and the light panel. No gate hung on the magnets. **The browser installers and the radio range have not been tested on hardware yet.**
 
