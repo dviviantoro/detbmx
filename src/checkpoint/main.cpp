@@ -416,6 +416,7 @@ void setup() {
   esp_now_add_peer(&peer);
   if (LONG_RANGE_RADIO && !radioSendLongRange(target)) Serial.println("could not send in long range mode");
   esp_now_register_send_cb(onSent);
+  if (!radioSleepBetweenSends()) Serial.println("radio sleep not available");   // a checkpoint only sends
 
   Serial.print("MAC: ");
   Serial.println(WiFi.macAddress());

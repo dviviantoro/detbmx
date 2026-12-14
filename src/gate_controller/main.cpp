@@ -105,6 +105,7 @@ static bool initEspNow() {
     esp_now_register_send_cb(onDataSent);
     espNowReady = true;
     syncLightPeer();
+    if (!radioSleepBetweenSends()) Serial.println("[ESP-NOW] radio sleep not available");   // this board only sends
     return true;
 }
 
@@ -175,6 +176,17 @@ struct Hardware : gate::RunIo {
 
 static Hardware hardware;
 static gate::RunController controller(hardware);
+
+// The radio sleeps between link checks. From the start of a run to its end it stays awake, so "go" leaves for the
+// light without any delay.
+static void radioFollowRun() {
+    static bool awake = false;
+    bool running = controller.phase() != gate::RunPhase::Idle;
+    if (!espNowReady || running == awake) return;
+    awake = running;
+    if (running) radioStayAwake();
+    else radioSleepBetweenSends();
+}
 
 // Collects bytes without blocking and hands every complete line to the controller.
 static void rs485Poll(uint32_t now) {
@@ -389,6 +401,7 @@ void loop() {
     foot.pressed(now);                    // updates the debounced level
     controller.pedal(foot.down(), now);
     controller.update(now);
+    radioFollowRun();
     pingLight(now);
     updateStatus(now);
 

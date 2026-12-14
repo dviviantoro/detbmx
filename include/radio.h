@@ -13,9 +13,23 @@
 // 100 of 100 through at 2 and 5 dBm and only 3 or 4 of 100 at 8.5 dBm (13 to 17 dBm worked on that board too).
 #define RADIO_TX_POWER_GATE 20
 
-// ---- long range mode (the timer set, see LONG_RANGE_RADIO in protocol.h) ----
 #include <esp_now.h>
 #include <esp_wifi.h>
+
+// ---- radio sleep, only for a board that never receives a message (checkpoint, gate controller) ----
+// A board that listens for messages must not use this: it would miss them.
+#define RADIO_WAKE_INTERVAL_MS 1000
+
+// The radio is off except while this board sends (and hears the receiver's reply to it). Call after esp_now_init().
+inline bool radioSleepBetweenSends() {
+  return esp_wifi_set_ps(WIFI_PS_MIN_MODEM) == ESP_OK && esp_now_set_wake_window(0) == ESP_OK &&
+         esp_wifi_connectionless_module_set_wake_interval(RADIO_WAKE_INTERVAL_MS) == ESP_OK;
+}
+
+// Fully on until radioSleepBetweenSends(): the next message leaves without waiting for the radio to start.
+inline bool radioStayAwake() { return esp_wifi_set_ps(WIFI_PS_NONE) == ESP_OK; }
+
+// ---- long range mode (the timer set, see LONG_RANGE_RADIO in protocol.h) ----
 
 // Listen for long range packets as well as ordinary ones. Call after WiFi.mode(WIFI_STA), on both ends.
 inline bool radioListenLongRange() {

@@ -625,6 +625,9 @@ int main() {
   check(boards[CP1].restedMs > 1000 && boards[CP2].restedMs > 1000 && boards[CP1].busyPasses == 0 &&
         boards[CP2].busyPasses == 0, "and pauses in between");
   check(boards[DISPLAY].restedMs > 1000 && boards[DISPLAY].busyPasses == 0, "the display pauses between rounds of its loop");
+  for (int id = CP1; id <= CP2; id++)
+    check(boards[id].powerSave == WIFI_PS_MIN_MODEM && boards[id].wakeWindow == 0 && boards[id].wakeInterval > 0,
+          id == CP1 ? "checkpoint 1 lets its radio sleep between messages" : "and so does checkpoint 2");
   check(boards[DISPLAY].wakeWindow == 65535 && boards[DISPLAY].powerSave != WIFI_PS_MAX_MODEM,
         "the display's radio never sleeps: it must hear every crossing");
 
