@@ -69,14 +69,14 @@ inline bool isLightGo(const uint8_t *data, size_t len) {
     return len >= (size_t)n && memcmp(data, expected, n) == 0;
 }
 
-// What a gate controller is doing. Its third status LED shows it, and every link check tells its light, which shows
-// it on its two top rings. The numbers are sent over the radio.
+// What a gate controller is doing. Every link check tells its light, which shows it on its two top rings. The numbers
+// are sent over the radio.
 enum class GateState : uint8_t {
     Unknown = 0,      // not said
     Waiting = 1,      // just powered up, nothing heard yet
     Alone = 2,        // no other controller heard
     NoMaster = 3,     // another controller is connected, nobody is master yet
-    Master = 4,       // the master (on the status LED: or a run from this gate's own pedal)
+    Master = 4,       // the master, or a run from this gate's own pedal
     Slave = 5,        // follows the master
     AudioFault = 6,   // starts are disabled
     Running = 7,      // a start is under way: the light keeps every ring dark

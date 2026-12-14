@@ -42,8 +42,7 @@
     READY_CLIP_MS: 5540, GO_CLIP_MS: 3044, MASTER_CLIP_MS: 1330, SLAVE_CLIP_MS: 1330, AUDIO_FLUSH_MS: 90,
     // about 25 bytes at 115200 baud, rounded up; the radio takes a few milliseconds to confirm
     WIRE_MS: 3, RADIO_MS: 4,
-    // boot: three LED colours of 300 ms each, then the rest of setup()
-    SELF_TEST_STEP_MS: 300, SETUP_REST_MS: 60,
+    SETUP_REST_MS: 60,                                 // boot: setup() of a controller
     // light indicator
     LIGHT_STEP_MS: 100, LIGHT_HOLD_MS: 5000, LIGHT_BOOT_MS: 400, RING_TEST_STEP_MS: 300,
     // battery view on the rings (lib/gate_protocol/light_view.h, src/light_indicator/config.h)
@@ -363,33 +362,11 @@
     return withMargin > current ? withMargin : current;
   }
 
-  // ---- LED colours (indicator_leds.h, status_led.cpp) ----
-  var BLINK_MS = 250;
-  function blinkOn(ms) { return Math.floor(ms / BLINK_MS) % 2 === 0; }
-  function batteryColor(level, on) {
-    switch (level) {
-      case BAT_GOOD: return 'green';
-      case BAT_MEDIUM: return 'yellow';
-      case BAT_LOW: return 'red';
-      case BAT_CRITICAL: return on ? 'red' : 'off';
-      default: return 'purple';
-    }
-  }
+  // ---- how the link to the light stands ----
   var LINK_UNKNOWN = 0, LINK_CONNECTED = 1, LINK_LOST = 2;
-  function linkColor(link) { return link === LINK_CONNECTED ? 'green' : link === LINK_LOST ? 'red' : 'purple'; }
   // gate states
   var GS_AUDIO_FAULT = 'audioFault', GS_MASTER = 'master', GS_SLAVE = 'slave', GS_NO_MASTER = 'noMaster', GS_ALONE = 'alone', GS_WAITING = 'waiting';
   var GS_RUNNING = 'running';
-  function gateColor(state, on) {
-    switch (state) {
-      case GS_AUDIO_FAULT: return on ? 'red' : 'off';
-      case GS_MASTER: return 'white';
-      case GS_SLAVE: return 'blue';
-      case GS_NO_MASTER: return 'green';
-      case GS_ALONE: return 'yellow';
-      default: return 'purple';
-    }
-  }
 
   // ---- what the rings show besides the start sequence: the batteries and the controller's state (lib/gate_protocol/light_view.h) ----
   // whole numbers only, so this agrees with the C++ to the LED
@@ -676,7 +653,6 @@
     this.pairTarget = index;                               // number: that light | null: not paired | 'wrong': a MAC nothing answers
     this.pedalHigh = false;
     this.magnet = false;                                   // true = energized, the gate is held
-    this.leds = ['off', 'off', 'off'];
     this._reset();
   }
   Gate.prototype._reset = function () {
@@ -721,7 +697,7 @@
     if (on === this.on) return;
     var was = this.magnet;
     if (!on) {
-      this.on = false; this.magnet = false; this.leds = ['off', 'off', 'off'];
+      this.on = false; this.magnet = false;
       this._reset();
       if (was) this.sim.onEvent({ type: 'dropped', i: this.index, why: 'power' });
       return;
@@ -730,7 +706,7 @@
     this._reset();
     this.bootAt = this.sim.now;
     this.magnet = true;                                                  // setup() holds the gate before anything else
-    this.loopAt = this.sim.now + 3 * CFG.SELF_TEST_STEP_MS + CFG.SETUP_REST_MS;
+    this.loopAt = this.sim.now + CFG.SETUP_REST_MS;
     if (!was) this.sim.onEvent({ type: 'held', i: this.index, why: 'power' });
     // setup(): battery, volume, audio files, radio
     this.volts_ = this.volts;
@@ -848,7 +824,7 @@
 
   // ---- RS-485 ----
   Gate.prototype._rxLine = function (text, echo) {
-    if (!this.on || this.sim.now < this.bootAt + 3 * CFG.SELF_TEST_STEP_MS) return;     // not listening during the LED test
+    if (!this.on) return;
     this.rx.push(text);
   };
 
@@ -860,7 +836,7 @@
     return f.state;
   };
 
-  // ---- the three status LEDs ----
+  // ---- what this controller is doing (src/gate_controller/main.cpp) ----
   Gate.prototype.peerPresent = function (now) { return this.ctrl.roles.connected(now); };
   Gate.prototype.gateState = function (now) {
     if (!this.audioOk) return GS_AUDIO_FAULT;
@@ -883,22 +859,12 @@
     }
     if (this.peerPresent(now)) this.peerSeen = true;
     if (now - this.lastBatLog >= 30000) { this.lastBatLog = now; this.log('[BATTERY] ' + this.volts_.toFixed(2) + ' V'); }
-    this._showLeds(now);
-  };
-  Gate.prototype._showLeds = function (now) {
-    var on = blinkOn(now);
-    this.leds = [batteryColor(this.level, on), linkColor(this._lightLink()), gateColor(this.gateState(now), on)];
   };
 
   Gate.prototype._loop = function () {
     if (!this.on) return;
     var now = this.ms();
-    if (this.sim.now < this.loopAt) {                                   // setup(): red, green, blue on all three LEDs
-      var step = Math.floor(now / CFG.SELF_TEST_STEP_MS);
-      var c = ['red', 'green', 'blue'][Math.min(2, step)];
-      this.leds = now < 3 * CFG.SELF_TEST_STEP_MS ? [c, c, c] : ['off', 'off', 'off'];
-      return;
-    }
+    if (this.sim.now < this.loopAt) return;                            // still in setup()
     while (this.rx.length) { this.ctrl.heardByte(now); this.ctrl.line(this.rx.shift(), now); }
     this.ctrl.pedal(this._footDown(now), now);
     this.ctrl.update(now);

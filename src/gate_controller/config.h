@@ -20,7 +20,6 @@
 #define RX_485          20   // (LS) RS-485 module RO
 #define TX_485          21   // (LS) RS-485 module DI
 
-#define STATUS_LED_PIN  8    // (LS) data in of the 3-LED WS2818 status indicator (boot pin, held high by the converter)
 #define BAT_ADC_PIN     0    // battery voltage through a divider (must be an ADC1 pin)
 
 #define I2S_BCLK        5    // I2S DAC bit clock (BCK)
@@ -45,11 +44,11 @@
 #define FOLLOW_TIMEOUT_MS   15000  // a slave gives up a run when the master's "go" never comes
 #define BUTTON_DEBOUNCE_MS  30
 #define BATTERY_CHECK_HOLD_MS 1000 // both volume buttons held this long: the light shows the batteries
-#define PEER_GRACE_MS       5000   // after boot, "no other controller yet" shows purple, not yellow
+#define PEER_GRACE_MS       5000   // after boot, wait this long before telling the light there is no other controller
 
 // To the light indicator (ESP-NOW)
 #define LIGHT_PING_MS       1000   // how often the light indicator link is checked
-#define LIGHT_TIMEOUT_MS    3500   // light shown as missing after this long unanswered
+#define LIGHT_TIMEOUT_MS    3500   // light logged as not answering after this long
 
 // ---------------------------------------------------------------------------
 // Audio
@@ -57,14 +56,6 @@
 #define VOLUME_MIN      1     // never mute: a gate must not drop without "ready" being heard
 #define VOLUME_MAX      10
 #define VOLUME_DEFAULT  VOLUME_MIN     // the quietest step until it is turned up
-
-// ---------------------------------------------------------------------------
-// Status indicator: 3 x WS2818
-// ---------------------------------------------------------------------------
-#define STATUS_LED_COUNT       3
-#define STATUS_LED_BRIGHTNESS  40        // 0-255
-// If red and green look swapped during the boot test, change this to NEO_RGB.
-#define STATUS_LED_ORDER       NEO_GRB
 
 // ---------------------------------------------------------------------------
 // Battery monitor

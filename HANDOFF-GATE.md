@@ -22,7 +22,7 @@ State on 2026-12-13, after the end-to-end test of two gate controllers and two l
 | Magnet and start light | On the long tone (0.86 s) | 50 ms before it (0.81 s) |
 | Volume | Default 7 | Default and minimum 1, no mute, every press beeps |
 | Controller radio power | 8.5 dBm | 5 dBm |
-| Controller status LEDs | The only status display | Still driven, but optional: the light shows the same |
+| Controller status LEDs | The only status display | Removed from the program (2026-12-14): the light shows the same |
 
 Also:
 
@@ -115,7 +115,7 @@ Gauge colour: green from 11.4 V, yellow from 10.8 V, red from 10.2 V, blinking r
 | [lib/gate_protocol/gate_role.h](lib/gate_protocol/gate_role.h) | Master and slave on the cable |
 | [lib/gate_protocol/gate_protocol.h](lib/gate_protocol/gate_protocol.h) | Message formats, states, random wait range |
 | [lib/gate_protocol/light_view.h](lib/gate_protocol/light_view.h) | What the four rings show between starts |
-| `src/gate_controller/` | Pins, audio, radio, status LEDs; timings in `config.h` |
+| `src/gate_controller/` | Pins, audio, radio; timings in `config.h` |
 | `src/light_indicator/` | Rings, battery, radio; settings in `config.h` |
 | [docs/assets/gate-core.js](docs/assets/gate-core.js) | The simulator's copy of the rules |
 

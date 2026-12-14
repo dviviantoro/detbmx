@@ -11,7 +11,6 @@
 #include <peer_pairing.h>
 #include "config.h"
 #include "audio.h"
-#include "status_led.h"
 #include "radio.h"
 
 // Gate controller, ESP32-C3. Every controller runs this same firmware.
@@ -19,7 +18,7 @@
 //   foot switch --> ESP32-C3 --> MOSFET --> magnetic switch (the gate)
 //   volume +/-  -->    |    --> I2S DAC --> amplifier --> speaker
 //   RS-485 <---------->|    --> ESP-NOW --> its light indicator
-//   battery (ADC) ---->+    --> 3 x WS2818 status LEDs
+//   battery (ADC) ---->+
 //
 // The battery and what this controller is doing go to the light too, with every link check, and the light shows both on
 // its rings.
@@ -43,6 +42,11 @@ static volatile bool     lightResultSeen = false;
 static volatile bool     lightAnswered = false;
 static volatile uint32_t lightAnsweredMs = 0;
 static volatile bool     reportGoResult = false;
+
+using gate::GateState;
+
+// Whether the light answers the link check: for the serial log.
+enum class LinkState : uint8_t { Unknown, Connected, Lost };
 
 static BatteryMonitor battery;
 static PeerPairing    lightPairing;
@@ -227,7 +231,7 @@ static void pingLight(uint32_t now) {
 }
 
 // ---------------------------------------------------------------------------
-// Status LEDs
+// What this controller is doing (its light shows it), and what it logs
 // ---------------------------------------------------------------------------
 
 static GateState gateState(uint32_t now) {
@@ -259,8 +263,6 @@ static void updateStatus(uint32_t now) {
         lastLogMs = now;
         Serial.printf("[BATTERY] %.2f V\n", battery.volts());
     }
-
-    statusLedUpdate({battery.level(), light, gateState(now)}, now);
 }
 
 // ---------------------------------------------------------------------------
@@ -349,8 +351,6 @@ void setup() {
     Serial.setTxTimeoutMs(0);   // never let logging stall timing when no PC is reading
 #endif
 
-    statusLedBegin();
-    statusLedSelfTest();
     const BatteryConfig batteryConfig = {
         BAT_ADC_PIN, BAT_DIVIDER_RATIO, BAT_CALIBRATION,
         {BAT_GOOD_V, BAT_MEDIUM_V, BAT_LOW_V, BAT_HYSTERESIS_V, BAT_PRESENT_V},

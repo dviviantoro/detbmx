@@ -112,41 +112,38 @@ const drops = (w) => w.events.filter((e) => e.type === 'dropped' && e.why === 'g
 // hold pedal i until it is the master, then let the two announcements finish
 const master = (w, i) => { hold(w.sim, i, CFG.MASTER_HOLD_MS + 100); w.sim.advanceBy(4000); };
 const idle = (w) => w.g.every((g) => !g.on || g.phase === 'idle');
+const doing = (w) => w.g.map((g) => g.gateState(g.ms()));
+const links = (w) => w.g.map((g) => g._lightLink());
 
-// --- boot and the status lights
+// --- boot
 {
   const w = world({ settle: 0 });
-  w.sim.advanceTo(100); ok(w.g[0].leds.join() === 'red,red,red', 'boot test shows red', w.g[0].leds);
-  w.sim.advanceTo(400); ok(w.g[0].leds.join() === 'green,green,green', 'boot test shows green', w.g[0].leds);
-  w.sim.advanceTo(700); ok(w.g[0].leds.join() === 'blue,blue,blue', 'boot test shows blue', w.g[0].leds);
+  w.sim.advanceTo(100);
   ok(w.g[0].magnet === true, 'the gate is held from the start of setup()');
-  w.sim.advanceTo(1500);
-  ok(w.g[0].leds[1] === 'purple' || w.g[0].leds[1] === 'green', 'LED 2 purple or already green just after boot', w.g[0].leds);
+  ok(w.log.some((r) => /\[BOOT\] gate controller 1a2b3c4d/.test(r[1])), 'no light test at start: the program runs within 0.1 s');
   w.sim.advanceTo(8000);
-  ok(w.g[0].leds.join() === 'green,green,green' && w.g[1].leds.join() === 'green,green,green', 'both gates: battery, light and gate all green', [w.g[0].leds, w.g[1].leds]);
+  ok(doing(w).join() === 'noMaster,noMaster' && links(w).every((l) => l === G.LINK_CONNECTED) && w.g.every((g) => g.level === G.BAT_GOOD),
+     'both gates: battery good, light answering, no master yet', [doing(w), links(w), w.g.map((g) => g.level)]);
   ok(w.l.every((l) => l.rings.every((r) => !r)), 'rings are dark when idle');
-  ok(w.log.some((r) => /\[BOOT\] gate controller 1a2b3c4d/.test(r[1])), 'boot line with the id');
   ok(w.log.some((r) => /light indicator connected/.test(r[1])), 'log says the light answers');
 }
-{ // purple until the other gate is heard; without one, yellow after 5 s
+{ // waiting until the other gate is heard; without one, alone after 5 s
   const w = world({ gate1: false, light1: false, settle: 2000 });
-  ok(w.g[0].leds[2] === 'purple', 'alone: LED 3 purple at first', w.g[0].leds);
+  ok(doing(w)[0] === 'waiting', 'alone: waiting at first', doing(w)[0]);
   w.sim.advanceTo(7000);
-  ok(w.g[0].leds[2] === 'yellow', 'alone: LED 3 yellow after the grace time', w.g[0].leds);
+  ok(doing(w)[0] === 'alone', 'alone after the grace time', doing(w)[0]);
 }
-{ // battery colours, with hysteresis
+{ // battery levels, with hysteresis
   const w = world({ settle: 3000 });
-  const level = (v, settleMs) => { w.g[0].setBattery(v); w.sim.advanceBy(settleMs || 20000); return w.g[0].leds[0]; };
-  ok(level(12.3) === 'green', 'battery 12.3 V green');
-  ok(level(11.0) === 'yellow', 'battery 11.0 V yellow');
-  ok(level(10.5) === 'red', 'battery 10.5 V red');
-  let seen = new Set();
-  w.g[0].setBattery(9.5); for (let k = 0; k < 40; k++) { w.sim.advanceBy(100); seen.add(w.g[0].leds[0]); }
-  ok(seen.has('red') && seen.has('off'), 'battery 9.5 V blinks red', [...seen]);
-  ok(level(0) === 'purple', 'no battery reading: purple');
-  ok(level(11.0) === 'yellow', 'back on 11.0 V yellow');
-  ok(level(11.45) === 'yellow', 'hysteresis: 11.45 V is not enough to be green again');
-  ok(level(11.6) === 'green', 'hysteresis: 11.6 V is green');
+  const level = (v, settleMs) => { w.g[0].setBattery(v); w.sim.advanceBy(settleMs || 20000); return w.g[0].level; };
+  ok(level(12.3) === G.BAT_GOOD, 'battery 12.3 V good');
+  ok(level(11.0) === G.BAT_MEDIUM, 'battery 11.0 V medium');
+  ok(level(10.5) === G.BAT_LOW, 'battery 10.5 V low');
+  ok(level(9.5) === G.BAT_CRITICAL, 'battery 9.5 V critical');
+  ok(level(0) === G.BAT_UNKNOWN, 'no battery reading: unknown');
+  ok(level(11.0) === G.BAT_MEDIUM, 'back on 11.0 V medium');
+  ok(level(11.45) === G.BAT_MEDIUM, 'hysteresis: 11.45 V is not enough to be good again');
+  ok(level(11.6) === G.BAT_GOOD, 'hysteresis: 11.6 V is good');
 }
 
 // --- no master yet: only holding for 3 s does anything, so no gate can start by itself
@@ -171,7 +168,7 @@ const idle = (w) => w.g.every((g) => !g.on || g.phase === 'idle');
   w.g[0].setPedal(false);
   w.sim.advanceBy(4000);
   ok(w.g[0].role === G.ROLE_MASTER && w.g[1].role === G.ROLE_SLAVE, 'gate 1 is master, gate 2 slave', [w.g[0].role, w.g[1].role]);
-  ok(w.g[0].leds[2] === 'white' && w.g[1].leds[2] === 'blue', 'LED 3: white on the master, blue on the slave', [w.g[0].leds, w.g[1].leds]);
+  ok(doing(w).join() === 'master,slave', 'one is the master, the other the slave', doing(w));
   const said = w.audio.map((a) => [a[1], a[2]].join(':'));
   ok(said.join() === '0:master,1:slave', 'the master says so, then the slave', said);
   const gap = w.audio[1][0] - w.audio[0][0];
@@ -214,7 +211,7 @@ const idle = (w) => w.g.every((g) => !g.on || g.phase === 'idle');
   const held = w.events.filter((e) => e.type === 'held' && e.why === 'run');
   ok(held.length === 2 && near(held[0].at - goAt, CFG.GATE_DROP_MS, 10), 'the magnets hold again 4 s after the release', held.map((e) => e.at - goAt));
   ok(w.g[0].magnet && w.g[1].magnet && idle(w), 'idle again, still master and slave');
-  ok(w.g[0].leds[2] === 'white' && w.g[1].leds[2] === 'blue', 'LED 3 as before', [w.g[0].leds, w.g[1].leds]);
+  ok(doing(w).join() === 'master,slave', 'master and slave as before', doing(w));
 }
 
 // --- the pedal must be released before the next run; pressing during a run does nothing
@@ -240,14 +237,14 @@ const idle = (w) => w.g.every((g) => !g.on || g.phase === 'idle');
   w.sim.setBusPlugged(false);
   w.sim.advanceBy(CFG.ROLE_PEER_TIMEOUT_MS + 1500);
   ok(w.g[1].role === G.ROLE_NONE && w.g[0].role === G.ROLE_MASTER, 'the slave is on its own, the master stays master', [w.g[0].role, w.g[1].role]);
-  ok(w.g[0].leds[2] === 'yellow' && w.g[1].leds[2] === 'yellow', 'both show yellow: no other controller', [w.g[0].leds, w.g[1].leds]);
+  ok(doing(w).join() === 'alone,alone', 'both say: no other controller', doing(w));
   ok(w.log.some((r) => /the master is not heard any more/.test(r[1])), 'log: master not heard');
   hold(w.sim, 1, 700);
   ok(until(w.sim, () => drops(w).length === 1, 20000) && drops(w)[0].i === 1, 'the former slave runs on its own');
   w.sim.advanceBy(6000);
   w.sim.setBusPlugged(true);
   w.sim.advanceBy(2500);
-  ok(w.g[1].role === G.ROLE_SLAVE && w.g[0].leds[2] === 'white' && w.g[1].leds[2] === 'blue', 'cable back: slave again', [w.g[0].leds, w.g[1].leds]);
+  ok(w.g[1].role === G.ROLE_SLAVE && doing(w).join() === 'master,slave', 'cable back: slave again', doing(w));
   hold(w.sim, 0, 700);
   ok(until(w.sim, () => drops(w).length === 3, 20000), 'and the gates start together again');
 }
@@ -265,7 +262,7 @@ const idle = (w) => w.g.every((g) => !g.on || g.phase === 'idle');
   master(w, 0);
   w.sim.setGatePower(0, false);
   w.sim.advanceBy(CFG.ROLE_PEER_TIMEOUT_MS + 1500);
-  ok(w.g[1].role === G.ROLE_NONE && w.g[1].leds[2] === 'yellow', 'master off: the slave is free', w.g[1].leds);
+  ok(w.g[1].role === G.ROLE_NONE && doing(w)[1] === 'alone', 'master off: the slave is free', doing(w)[1]);
 }
 
 // --- no sound files: the gate refuses to start and stays quiet on the cable
@@ -274,10 +271,10 @@ const idle = (w) => w.g.every((g) => !g.on || g.phase === 'idle');
   w.sim.setGatePower(0, false); w.g[0].setAudioFiles(false); w.sim.setGatePower(0, true);
   w.sim.advanceTo(w.sim.now + 9000);
   ok(w.g[0].audioOk === false, 'audio fault is detected at boot');
-  const faults = new Set(); for (let k = 0; k < 20; k++) { w.sim.advanceBy(50); faults.add(w.g[0].leds[2]); }
-  ok(faults.has('red') && faults.has('off'), 'audio fault: LED 3 blinks red', [...faults]);
+  const faults = new Set(); for (let k = 0; k < 20; k++) { w.sim.advanceBy(50); faults.add(w.l[0].gauge[CFG.READY_RING].tint); }
+  ok(doing(w)[0] === 'audioFault' && faults.has('red') && faults.has('off'), 'audio fault: the ready ring of its light blinks red', [...faults]);
   ok(w.log.some((r) => /starts are DISABLED/.test(r[1])), 'log says starts are disabled');
-  ok(w.g[1].leds[2] === 'yellow', 'the other gate does not hear it', w.g[1].leds);
+  ok(doing(w)[1] === 'alone', 'the other gate does not hear it', doing(w)[1]);
   hold(w.sim, 0, 3500); w.sim.advanceBy(500);
   ok(w.g[0].phase === 'idle' && w.g[0].role === G.ROLE_NONE, 'the gate with the audio fault neither starts nor becomes master');
   hold(w.sim, 1, 700); w.sim.advanceBy(20000);
@@ -289,10 +286,10 @@ const idle = (w) => w.g.every((g) => !g.on || g.phase === 'idle');
   const w = world({ seed: 9 });
   w.sim.setLightPower(0, false);
   w.sim.advanceBy(CFG.LIGHT_TIMEOUT_MS + 1500);
-  ok(w.g[0].leds[1] === 'red', 'light switched off: LED 2 red', w.g[0].leds);
-  ok(w.g[1].leds[1] === 'green', 'the other light is still fine');
+  ok(links(w)[0] === G.LINK_LOST, 'light switched off: not answering', links(w));
+  ok(links(w)[1] === G.LINK_CONNECTED, 'the other light is still fine');
   w.sim.setLightPower(0, true); w.sim.advanceBy(4000);
-  ok(w.g[0].leds[1] === 'green', 'light back on: LED 2 green again', w.g[0].leds);
+  ok(links(w)[0] === G.LINK_CONNECTED, 'light back on: it answers again', links(w));
 }
 // --- the batteries shown on the light's rings
 { // the battery rings are gauges all the time, at power-up and afterwards
@@ -373,7 +370,7 @@ const idle = (w) => w.g.every((g) => !g.on || g.phase === 'idle');
 { // not paired: the gate still drops, the light stays dark
   const w = world({ seed: 11 });
   w.g[0].setPairing(null); w.sim.advanceBy(1500);
-  ok(w.g[0].leds[1] === 'red', 'not paired: LED 2 red');
+  ok(links(w)[0] === G.LINK_LOST, 'not paired: no light answers', links(w));
   master(w, 0); hold(w.sim, 0, 700);
   ok(until(w.sim, () => drops(w).length === 2, 20000), 'not paired: the gates still drop');
   w.sim.advanceBy(1000);
@@ -390,7 +387,7 @@ const idle = (w) => w.g.every((g) => !g.on || g.phase === 'idle');
 { // paired with an address nothing answers
   const w = world({ seed: 13, gate1: false, light1: false });
   w.g[0].setPairing('wrong'); w.sim.advanceBy(5000);
-  ok(w.g[0].leds[1] === 'red', 'unknown address: LED 2 red');
+  ok(links(w)[0] === G.LINK_LOST, 'unknown address: no light answers', links(w));
   hold(w.sim, 0, 700);
   until(w.sim, () => drops(w).length === 1, 20000); w.sim.advanceBy(300);
   ok(w.log.some((r) => r[0] === 0 && /go FAILED/.test(r[1])), 'the gate logs that go FAILED');
@@ -401,11 +398,10 @@ const idle = (w) => w.g.every((g) => !g.on || g.phase === 'idle');
   const w = world({ seed: 14 });
   w.sim.setGatePower(0, false);
   ok(!w.g[0].magnet && w.events.some((e) => e.type === 'dropped' && e.why === 'power' && e.i === 0), 'switching the controller off lets the gate go');
-  ok(w.g[0].leds.join() === 'off,off,off', 'LEDs are dark');
   w.sim.setGatePower(0, true);
   ok(w.g[0].magnet, 'switching it on holds the magnet at once');
   w.sim.advanceBy(7000);
-  ok(w.g[0].leds.join() === 'green,green,green', 'and it is ready again', w.g[0].leds);
+  ok(doing(w)[0] === 'noMaster' && links(w)[0] === G.LINK_CONNECTED && w.g[0].level === G.BAT_GOOD, 'and it is ready again', doing(w));
 }
 { // switched off in the middle of a run: it simply stops, the other gate carries on
   const w = world({ seed: 15 });
