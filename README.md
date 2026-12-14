@@ -96,7 +96,7 @@ Then, for every start:
 2. **Hold the master's pedal for 0.5 s.** The slave's pedal does nothing.
 3. Every controller plays the **"ready" voice** (about 5.5 s).
 4. The master waits a random **2 to 6 s**, then tells the others to go.
-5. **Go:** every controller plays the tones and, 0.05 s before the long one (0.81 s in; `GATE_LEAD_MS`), releases its magnet (the gate drops) and sends "go" by radio to **its own light indicator** (rings light from the bottom up: red, yellow, yellow, green, 100 ms apart).
+5. **Go:** every controller starts the tones and, at the same moment (`GATE_DROP_AT_MS` = 0), releases its magnet (the gate drops) and sends "go" by radio to **its own light indicator** (rings light from the bottom up: red, yellow, yellow, green, 100 ms apart). The beeps give no countdown: the only warning is the "ready" voice and the random wait.
 6. After **4 s** the magnet is energized again, so the gate can be lifted back and sticks. The lights go off 5 s after green.
 
 | Situation | What a pedal does |
@@ -219,7 +219,7 @@ pio device monitor -e gate_controller_test    # every press and magnet change is
 
 | Do this | What happens |
 |---|---|
-| Hold the pedal 0.5 s | "Ready" voice, random wait of 2 to 6 s, three short beeps and one long tone. The magnet releases on the long tone and holds again 4 s later |
+| Hold the pedal 0.5 s | "Ready" voice, random wait of 2 to 6 s, three short beeps and one long tone. The magnet releases as the first beep starts and holds again 4 s later |
 | Press volume up | One step louder (up to 10), with a tone higher than the last |
 | Press volume down | One step quieter (down to 1), with a tone lower than the last |
 | Do nothing | The serial monitor prints the battery voltage and its level (good, medium, low, critical) every 5 s, and at once when the level changes |
@@ -248,7 +248,7 @@ All three buttons are pull-down: the pin is LOW at rest and HIGH when pressed.
 
 **RS-485:** use a module that switches direction by itself (only TX and RX). Between the controllers join A to A, B to B and ground to ground. A module with a MAX485 chip needs 5 V, and then its data out is 5 V too: bring it to GPIO20 through the level converter or a divider. A MAX3485 module runs from 3V3 and connects directly. Modules label their TXD and RXD pins in different ways, so if nothing is heard, swap the two wires.
 
-**Master and slave:** nobody has a role at power-up, and a controller switched on or plugged in later learns it from the others. While another controller is connected and there is no master, no run starts: a pedal held 3 s makes that controller the master. The master sends "ready" and then "go" over the cable. "Go" comes at the start of the tones, 0.86 s before the release, and every controller releases its own magnet on a hardware timer. A slave drops only after it has played "ready" for that run: one that is plugged in or unplugged halfway stays held. A slave that was already told "go" releases and holds again by itself. If the master is switched off, the slaves are on their own again after about 4 s. Without a connection, check the module's power, the TX and RX wires and the A and B wires. The monitor prints every 10 s how many bytes have arrived.
+**Master and slave:** nobody has a role at power-up, and a controller switched on or plugged in later learns it from the others. While another controller is connected and there is no master, no run starts: a pedal held 3 s makes that controller the master. The master sends "ready" and then "go" over the cable. "Go" comes at the start of the tones, and every controller releases its own magnet at once, on a hardware timer. A slave drops only after it has played "ready" for that run: one that is plugged in or unplugged halfway stays held. A slave that was already told "go" releases and holds again by itself. If the master is switched off, the slaves are on their own again after about 4 s. Without a connection, check the module's power, the TX and RX wires and the A and B wires. The monitor prints every 10 s how many bytes have arrived.
 
 **Battery:** the test uses the controller's own battery code with the levels of a 3S pack. Compare the printed voltage with a multimeter and set `BAT_CALIBRATION` to multimeter volts divided by printed volts. The magnet is a load, so the voltage reads a little lower while it holds. Without a battery (USB only) the log says "no reading".
 
@@ -306,8 +306,7 @@ Set in [src/gate_controller/config.h](src/gate_controller/config.h), [src/light_
 | `FOOT_HOLD_MS` | 500 | How long the pedal must be held to start a run |
 | `MASTER_HOLD_MS` | 3000 | Held this long with another controller connected: this one is the master |
 | `SLAVE_AFTER_MS` | 1000 | A slave says "I am slave" this long after the master has finished |
-| `GATE_DROP_AT_MS` | 860 | Where the long tone starts in the "go" clip |
-| `GATE_LEAD_MS` | 50 | The magnet releases, and the light starts, this long before the long tone |
+| `GATE_DROP_AT_MS` | 0 | Time from the start of the "go" clip to magnet and light. 0 = with the first beep; 860 = where the long tone starts |
 | `GATE_DROP_MS` | 4000 | How long the magnet stays released |
 | `FOLLOW_TIMEOUT_MS` | 15000 | A slave gives up a run when the master's "go" never comes |
 | `RANDOM_DELAY_MIN_MS`, `RANDOM_DELAY_MAX_MS` | 2000, 6000 | The random wait, chosen by the master |

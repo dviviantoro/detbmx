@@ -19,7 +19,7 @@ State on 2026-12-13, after the end-to-end test of two gate controllers and two l
 | Light between starts | Battery check, then dark unless a battery was low | Status panel, always on |
 | Battery rings | | Gauges: 1 LED = 10.2 V, 12 LEDs = 12.6 V |
 | Start light | Filled in chain order, top to bottom | Fills bottom to top: red, yellow, yellow, green |
-| Magnet and start light | On the long tone (0.86 s) | 50 ms before it (0.81 s) |
+| Magnet and start light | On the long tone (0.86 s) | With the first beep (2026-12-14) |
 | Volume | Default 7 | Default and minimum 1, no mute, every press beeps |
 | Controller radio power | 8.5 dBm | 5 dBm |
 | Controller status LEDs | The only status display | Removed from the program (2026-12-14): the light shows the same |
@@ -68,7 +68,7 @@ sequenceDiagram
     Note over M: random wait of 2 to 6 s
     M->>S: run step 2 (go)
     Note over M,S: both play the tones
-    Note over M,S: 0.81 s later each releases its own magnet
+    Note over M,S: each releases its own magnet at once
     M-->>L: go, to its own light
     S-->>L: go, to its own light
     Note over L: red, yellow, yellow, green, 0.1 s apart, on for 5 s
@@ -159,7 +159,7 @@ Seen working: pairing, choosing the master, starts on both gates together, the i
 | One controller's pedal stopped registering once; it worked in later tests | Possible board or wiring fault | Watch it; the `[INPUT]` lines show the pin level |
 | Holding both volume buttons, not exactly together | Volume moves one step before the battery check | Minor |
 
-**Never tried:** a real gate on the magnets, radio range, the browser installer on real hardware, and the latest change to `gate_controller_test` (builds, not run on a board). The bench test also releases on the long tone, without the 50 ms lead.
+**Never tried:** a real gate on the magnets, radio range, the browser installer on real hardware, and the latest change to `gate_controller_test` (builds, not run on a board). The bench test also releases with the first beep.
 
 **Optional clean-up:** remove the `[INPUT]` logging once the wiring is trusted.
 

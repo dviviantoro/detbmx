@@ -35,7 +35,7 @@ parse bmx,12345678,C,,1,
 parse xbmx,12345678,R,1,1,
 parse bmx_light,1,
 
-# --- alone: half a second, voice, random wait, tones, release on the long one, held again
+# --- alone: half a second, voice, random wait, tones, release as they start, held again
 new A 1a2b3c4d 1 0
 update A 0
 pedal A 0 10

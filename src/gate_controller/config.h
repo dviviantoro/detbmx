@@ -38,8 +38,7 @@
 #define FOOT_HOLD_MS        500    // pedal must stay down this long to start a run
 #define MASTER_HOLD_MS      3000   // held this long with another controller connected: be the master
 #define SLAVE_AFTER_MS      1000   // a slave says so this long after the master has finished
-#define GATE_DROP_AT_MS     860    // where the long tone starts in the "go" clip
-#define GATE_LEAD_MS        50     // the magnet releases, and the light starts, this long before the long tone
+#define GATE_DROP_AT_MS     0      // ms from the start of the "go" clip to magnet and light. 0: with its first beep
 #define GATE_DROP_MS        4000   // how long the magnet stays released
 #define FOLLOW_TIMEOUT_MS   15000  // a slave gives up a run when the master's "go" never comes
 #define BUTTON_DEBOUNCE_MS  30

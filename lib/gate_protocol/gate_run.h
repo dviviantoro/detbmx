@@ -32,7 +32,7 @@ struct RunTiming {
     uint32_t masterHoldMs    = 3000;
     uint32_t slaveAfterMs    = 1000;    // a slave speaks this long after the master has finished
     uint32_t masterClipMs    = 1330;    // length of the "I am master" clip
-    uint32_t dropAtMs        = 860;     // where the long tone starts in the "go" clip
+    uint32_t dropAtMs        = 0;       // release this long after the "go" clip starts: 0 = with its first beep
     uint32_t dropMs          = 4000;    // how long the magnet stays off
     uint32_t followTimeoutMs = 15000;   // a slave gives up a run when no "go" comes
 };

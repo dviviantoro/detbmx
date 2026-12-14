@@ -1,8 +1,8 @@
 // Bench test of the gate controller: pedal, two volume buttons, magnet MOSFET, I2S DAC, battery,
 // and the RS-485 link between controllers. No light indicator, no ESP-NOW.
 //
-//   Pedal held 0.5 s : "ready" voice, random wait, "go" tones. The magnet releases on the long
-//                      fourth tone and holds again 4 s later.
+//   Pedal held 0.5 s : "ready" voice, random wait, "go" tones. The magnet releases as the first
+//                      tone starts and holds again 4 s later.
 //   With another controller on the RS-485 bus, and no master yet:
 //     pedal let go before 3 s       : nothing, a master has to be chosen first
 //     pedal held 3 s                : this one is the master and says so, the others are slaves and
@@ -56,7 +56,7 @@ constexpr uint32_t SLAVE_AFTER_MS = 1000;  // a slave speaks this long after the
 constexpr uint32_t DEBOUNCE_MS  = 30;
 constexpr uint32_t WAIT_MIN_MS  = 2000;   // random wait between "ready" and the tones
 constexpr uint32_t WAIT_MAX_MS  = 6000;
-constexpr uint32_t DROP_AT_MS   = 860;    // where the long tone starts in go.wav. 0 = release as the clip starts
+constexpr uint32_t DROP_AT_MS   = 0;      // ms from the start of go.wav to the release. 0 = with the first beep
 constexpr uint32_t DROP_MS      = 4000;   // how long the magnet stays off
 
 constexpr int VOLUME_MIN     = 1;         // never mute: every press should be heard

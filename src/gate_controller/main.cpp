@@ -385,7 +385,7 @@ void setup() {
     timing.masterHoldMs = MASTER_HOLD_MS;
     timing.slaveAfterMs = SLAVE_AFTER_MS;
     timing.masterClipMs = audioClipMs(Clip::Master);
-    timing.dropAtMs = GATE_DROP_AT_MS - GATE_LEAD_MS;
+    timing.dropAtMs = GATE_DROP_AT_MS;
     timing.dropMs = GATE_DROP_MS;
     timing.followTimeoutMs = FOLLOW_TIMEOUT_MS;
     controller.begin(selfId, audioOk, timing, millis());

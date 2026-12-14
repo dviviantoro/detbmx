@@ -35,7 +35,7 @@ parse invalid
 parse invalid
 parse invalid
 
-# --- alone: half a second, voice, random wait, tones, release on the long one, held again
+# --- alone: half a second, voice, random wait, tones, release as they start, held again
 A send bmx,1a2b3c4d,R,0,0,
 A log [PEDAL] let go too early
 state A idle role=0 connected=0 following=0
@@ -99,10 +99,10 @@ A send bmx,1a2b3c4d,C,1,2,
 A log [RUN] go tones
 A play go
 A send bmx,1a2b3c4d,C,1,2,
-A send bmx,1a2b3c4d,C,1,2,
 A magnet release
 A light
 A log [RUN] GO: gate released
+A send bmx,1a2b3c4d,C,1,2,
 A send bmx,1a2b3c4d,R,1,1,
 A log [BUS] no other controller heard
 A magnet hold

@@ -366,7 +366,7 @@ struct World {
 
 static void runAlone() {
     using namespace gate;
-    {   // one controller: half a second on the pedal, voice, random wait, tones, release on the long tone
+    {   // one controller: half a second on the pedal, voice, random wait, then release as the tones start
         World w(1); Board &a = w.b[0];
         w.run(10);
         w.hold(0, 480);
@@ -377,10 +377,10 @@ static void runAlone() {
         assert(a.heardAt(Sound::Ready) >= t + 500 && a.heardAt(Sound::Ready) <= t + 502);
         a.pedal = false;
         w.run(READY_MS + 4000);                                                       // voice, then the 4 s wait
-        assert(a.heard(Sound::Go) == 1 && a.held && a.releases.empty());
+        assert(a.heard(Sound::Go) == 1);
         uint32_t go = a.heardAt(Sound::Go);
         w.run(900);
-        assert(a.releases.size() == 1 && a.releases[0] == go + 860);                  // on the long tone
+        assert(a.releases.size() == 1 && a.releases[0] - go <= 1);                   // with the first beep
         assert(a.lights.size() == 1 && a.lights[0] == a.releases[0]);                 // its light starts with the release
         w.run(4100);
         assert(a.holds.size() == 1 && a.holds[0] == a.releases[0] + 4000 && a.held && a.ctl.phase() == RunPhase::Idle);

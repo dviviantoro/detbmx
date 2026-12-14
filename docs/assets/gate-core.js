@@ -22,8 +22,7 @@
     FOOT_HOLD_MS: 500,         // the pedal must stay down this long to start a run
     MASTER_HOLD_MS: 3000,      // held this long with another controller connected: be the master
     SLAVE_AFTER_MS: 1000,      // a slave says so this long after the master has finished
-    GATE_DROP_AT_MS: 860,      // where the long tone starts in the "go" clip
-    GATE_LEAD_MS: 50,          // the magnet releases, and the light starts, this long before the long tone
+    GATE_DROP_AT_MS: 0,        // ms from the start of the "go" clip to magnet and light: 0 = with its first beep
     FOLLOW_TIMEOUT_MS: 15000,  // a slave gives up a run when no "go" comes
     BUTTON_DEBOUNCE_MS: 30,
     PEER_GRACE_MS: 5000,       // after power-up "no other controller" is purple, not yellow
@@ -302,7 +301,7 @@
         this._go(now);
         break;
       case PH_GO:
-        if (gone < CFG.GATE_DROP_AT_MS - CFG.GATE_LEAD_MS) break;
+        if (gone < CFG.GATE_DROP_AT_MS) break;
         this.io.magnet(false);
         this.io.lightGo();
         this.phase = PH_DROPPED; this.since = now >>> 0;
