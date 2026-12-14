@@ -194,9 +194,9 @@
     lastReal = ts;
     if (!stepEl.hidden) {                    // nothing to draw while another page is open
       if (sceneState === 'idle') startScene();
-      vnow += dt * speed;
-      sim.advanceTo(vnow);
-      if (scene) scene.update(dt);
+      var virt = dt * speed, advance = function (ms) { vnow += ms; sim.advanceTo(vnow); };
+      if (scene) scene.update(dt, virt, advance);      // the model runs the clock itself, step by step with the rider
+      else advance(virt);
       disp.update(timerOn() ? sim.frame : [0, 0, 0, 0]);
       if (ts - lastReadout > 150) { lastReadout = ts; readout(); }
     }

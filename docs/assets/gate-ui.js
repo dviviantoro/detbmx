@@ -173,14 +173,13 @@
   }
 
   // press a pedal for a moment, like a foot does (a little longer than the half second the controller wants),
-  // or for long enough to make its controller the master
-  var pedalTimer = [0, 0];
+  // or for long enough to make its controller the master. Timed by the simulation's clock: on a slow device that
+  // clock runs behind the real one, and the foot must not be lifted early
   function pressPedal(i, ms) {
     var g = sim.gates[i];
     if (g.pedalHigh) return;
     g.setPedal(true);
-    clearTimeout(pedalTimer[i]);
-    pedalTimer[i] = setTimeout(function () { g.setPedal(false); }, (ms || 700) / speed);
+    sim.at(sim.now + (ms || 700), function () { g.setPedal(false); });
   }
   [0, 1].forEach(function (i) {
     var press = function (ms) {

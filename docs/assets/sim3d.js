@@ -857,19 +857,23 @@
     function lerp(a, b, k) { return a + (b - a) * k; }
     function ease(rate, dtMs) { return 1 - Math.pow(1 - rate, Math.min(Math.max(dtMs, 1), 250) / 16.7); }   // same speed at any frame rate
 
-    function update(dtMs) {
+    // dtMs is real time, for what only animates; virtMs is the same moment at the chosen speed, and advance() runs
+    // the timer's clock by that much
+    function update(dtMs, virtMs, advance) {
       govern(dtMs);
-      var vdt = Math.max(0, sim.now - lastNow);
-      lastNow = sim.now;
       var tNow = performance.now(), blink = Math.floor(tNow / 350) % 2 === 0;
 
-      // small steps: a rider on a slow page must not jump over a beam between two looks of the sensor
-      var real = Math.min(Math.max(dtMs, 0), 2000), n = Math.min(40, Math.max(1, Math.ceil(real / 25)));
+      // The clock, the rider and the sensors take small steps together: a ride is timed the same at every speed,
+      // and a rider on a slow page does not jump over a beam between two looks of the sensor
+      var virt = Math.min(Math.max(virtMs, 0), 2000), n = Math.min(80, Math.max(1, Math.ceil(virt / 25)));
       for (var s = 0; s < n; s++) {
-        stepRider(real / n);
+        advance(virt / n);
+        var vdt = Math.max(0, sim.now - lastNow);
+        lastNow = sim.now;
+        stepRider(virt / n);
         for (var i = 0; i < 2; i++) {
           measure(i);
-          stepCheckpoint(i, vdt / n);
+          stepCheckpoint(i, vdt);
         }
       }
       stepCamera();
