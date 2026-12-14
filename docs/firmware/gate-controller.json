@@ -1,6 +1,6 @@
 {
   "name": "DetBMX gate controller",
-  "version": "2026.12.14-f7e6a40",
+  "version": "2026.12.14-04935d5",
   "new_install_prompt_erase": false,
   "new_install_improv_wait_time": 0,
   "builds": [
