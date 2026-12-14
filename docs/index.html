@@ -978,14 +978,7 @@
         <div><p class="kicker"><span class="bar-sm"></span><span data-t="m2"></span></p><h2 data-t="g_installTitle"></h2><p class="lead" data-t="g_installIntro"></p></div>
       </header>
 
-      <div class="gpick" role="group" data-t-aria="g_pickLabel">
-        <span class="gp-l" data-t="g_pickLabel"></span>
-        <button type="button" data-gpick="1" aria-pressed="true" data-t="g_gate1"></button>
-        <button type="button" data-gpick="2" aria-pressed="false" data-t="g_gate2"></button>
-      </div>
-      <p class="small gp-hint" data-t="g_pickHint"></p>
-
-      <ol class="flow four">
+      <ol class="flow">
         <li class="stage" id="gstage-light">
           <div class="s-head"><span class="plate">A</span><svg class="icon"><use href="#i-light"/></svg></div>
           <h3 data-t="g_s1Title"></h3>
@@ -1027,32 +1020,27 @@
             <li data-t="g_s4b"></li>
           </ol>
           <esp-web-install-button id="ctrl-install" manifest="firmware/gate-controller.json">
-            <button slot="activate" type="button" class="btn primary wide" data-t="g_installCtrl"></button>
+            <button slot="activate" type="button" class="btn primary wide" id="ctrl-btn" data-t="g_installCtrl" disabled></button>
             <span slot="unsupported" class="msg bad" data-t="unsupported"></span>
             <span slot="not-allowed" class="msg bad" data-t="needHttps"></span>
           </esp-web-install-button>
-          <p class="after" data-t="g_s4After"></p>
-        </li>
-
-        <li class="stage" id="gstage-pair">
-          <div class="s-head"><span class="plate">D</span><svg class="icon"><use href="#i-light"/></svg></div>
-          <h3 data-t="g_s5Title"></h3>
-          <p data-t="g_s5Text"></p>
-          <ol class="todo small">
-            <li data-t="g_s5a"></li>
-            <li data-t="g_s5b"></li>
-          </ol>
-          <div class="pairbox locked" id="gpair-box">
-            <button type="button" class="btn primary wide" id="gpair-btn" disabled data-t="g_pairBtn"></button>
-            <p class="msg" id="gpair-msg" aria-live="polite"></p>
-            <p class="small" id="gpair-note"></p>
-          </div>
+          <p class="after" id="ctrl-after" data-t="g_s4Locked"></p>
         </li>
       </ol>
 
-      <div class="tip"><p data-t="g_whyOrder"></p></div>
+      <section class="consoles" id="gconsoles">
+        <h3 class="mid" data-t="conTitle"></h3>
+        <p data-t="g_conIntro"></p>
+        <p class="msg bad" id="gcon-unsupported" data-t="conNoSerial" hidden></p>
+        <div class="con-tools">
+          <label><input type="checkbox" id="gcon-hide"> <span data-t="conHide"></span></label>
+          <button type="button" class="btn ghost small" id="gcon-saveall" data-t="conSaveAll"></button>
+        </div>
+        <div class="con-grid two" id="gcon-grid"></div>
+      </section>
+
+      <div class="tip"><p data-t="g_whyOrder"></p><p data-t="g_moreGates"></p></div>
       <div class="tip"><p data-t="g_noPort"></p></div>
-      <div class="tip good"><p data-t="g_twoGates"></p></div>
 
       <h3 class="mid" data-t="workedTitle"></h3>
       <ul>

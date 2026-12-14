@@ -1,0 +1,10 @@
+# Gate controller flash layout: the usual 4 MB layout, with the second program slot (never used: there are no updates
+# over the air) replaced by a 4 KB "peer" area. The website writes the address of the light indicator there when it
+# installs the program; see lib/device_status/installed_peer.h. nvs and spiffs stay where they were.
+# Name,    Type, SubType, Offset,   Size
+nvs,       data, nvs,     0x9000,   0x5000
+otadata,   data, ota,     0xe000,   0x2000
+app0,      app,  ota_0,   0x10000,  0x140000
+peer,      data, 0x40,    0x150000, 0x1000
+spiffs,    data, spiffs,  0x290000, 0x160000
+coredump,  data, coredump,0x3F0000, 0x10000

@@ -349,12 +349,14 @@ ul.wires input { width: 22px; height: 22px; accent-color: var(--ok); flex: none;
 .con.on .con-state { color: var(--ok); }
 .con-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .con-row:empty { display: none; }
+.con-grid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .con-log { height: 320px; overflow: auto; padding: 10px 12px; background: #06080c; border: 1px solid var(--line); border-radius: 10px; color: #b8f5d2; white-space: pre-wrap; word-break: break-word; font: 12px/1.55 ui-monospace, 'SF Mono', Menlo, Consolas, monospace; }
 .con-log .hint { color: var(--plate); padding-left: 14px; }
 .con-log .sys { color: var(--blue); }
 .con-log .sent { color: #fff; font-weight: 700; }
 .con-grid.hide-routine .con-log .routine { display: none; }
 .con-send { display: flex; gap: 8px; margin: 0; }
+.con-send[hidden] { display: none; }
 .con-send input { flex: 1; min-width: 0; padding: 9px 12px; background: #0b0d11; color: var(--ink); border: 2px solid var(--line2); border-radius: 8px; font: 14px/1.2 ui-monospace, 'SF Mono', Menlo, Consolas, monospace; }
 .con-send input:focus { outline: none; border-color: var(--plate); box-shadow: 0 0 0 3px rgba(255,214,10,.25); }
 .con-send input[disabled] { opacity: .5; }
@@ -469,19 +471,8 @@ figure.paper figcaption { padding: 8px 6px 2px; font-size: 13px; line-height: 1.
 .fig.dark svg text { fill: inherit; font-size: inherit; font-weight: 600; }   /* size and colour come from the text itself or its group */
 
 /* ============ gate: load programs ============ */
-.gpick { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 8px 0 6px; }
-.gp-l { margin-right: 6px; font: 800 13px/1 var(--f-head); letter-spacing: .12em; text-transform: uppercase; color: var(--plate); }
-.gpick button { padding: 10px 24px; border-radius: 999px; border: 2px solid var(--line2); background: var(--panel); color: var(--ink); cursor: pointer; font: 800 14px/1 var(--f-head); letter-spacing: .06em; text-transform: uppercase; }
-.gpick button:hover { border-color: var(--plate); }
-.gpick button[aria-pressed=true] { background: var(--plate); border-color: var(--plate); color: #0b0d11; }
-.gp-hint { margin: 0 0 22px; }
-.flow.four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.flow.four .stage::after { display: none; }
 .stage .row { display: flex; gap: 10px; margin: 0 0 4px; }
 .stage .row .btn { flex: 1; }
-.pairbox { margin-top: 14px; }
-.pairbox .msg { margin-top: 12px; }
-.pairbox .small.warn { color: #ffb09f; }
 
 /* ============ gate: set up and start ============ */
 .lrow { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; }
@@ -511,7 +502,7 @@ figure.paper figcaption { padding: 8px 6px 2px; font-size: 13px; line-height: 1.
 @media (max-width: 980px) {
   .hero-grid, .products, .two { grid-template-columns: minmax(0, 1fr); }
   .board-card { transform: none; max-width: 560px; }
-  .parts-cols, .flow, .how, .con-grid { grid-template-columns: minmax(0, 1fr); }
+  .parts-cols, .flow, .how, .con-grid, .con-grid.two { grid-template-columns: minmax(0, 1fr); }
   .stage:not(:last-child)::after { top: auto; bottom: -24px; right: 50%; transform: translateX(50%) rotate(90deg); }
   .how li:not(:last-child)::after { display: none; }
   .minis, .minis.three { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -553,7 +544,6 @@ figure.paper figcaption { padding: 8px 6px 2px; font-size: 13px; line-height: 1.
   .gprob .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 980px) {
-  .flow.four { grid-template-columns: minmax(0, 1fr); }
   .bside { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 760px) {

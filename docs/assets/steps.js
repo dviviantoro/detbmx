@@ -2,7 +2,7 @@
    Every card gets a tick box. A card stays locked until the cards before it are ticked, so nobody can
    load the second program before the first one is done. A card is ticked by hand, or by itself when
    its action succeeds (a program finished loading, the address was read, the pairing worked).
-   The ticks are kept in this browser, one set per product (and per gate for the gate controller). */
+   The ticks are kept in this browser, one set per product. */
 (function () {
   'use strict';
   var App = window.DetBMX;
@@ -14,7 +14,8 @@
   try { store = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { store = {}; }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {} }
 
-  var groups = {};
+  var groups = {}, hooks = {};
+  function tell(name, event, value) { if (hooks[name] && hooks[name][event]) hooks[name][event](value); }
 
   function el(tag, cls, html) {
     var n = document.createElement(tag);
@@ -63,6 +64,7 @@
       g.cards.forEach(function (c) { delete store[g.key(c.letter)]; delete store[g.key(c.letter) + '#']; });
       save();
       g.render();
+      tell(g.name, 'reset');
     });
     g.render();
   }
@@ -94,6 +96,7 @@
     if (store[k] >= c.need) store[this.key(letter)] = true;
     save();
     this.render();
+    tell(this.name, 'loaded', letter);
   };
 
   // A card is locked while any card before it is not ticked.
@@ -179,8 +182,8 @@
       groups[name] = new Group(name, list, scope);
       return groups[name];
     },
-    // the gate controller has one set of ticks per gate
-    scope: function (name, scope) { if (groups[name]) { groups[name].scope = scope; groups[name].render(); } },
+    // { loaded: fn(letter), reset: fn() }: a program finished loading on a card, or "Start over" was pressed
+    on: function (name, handlers) { hooks[name] = handlers; },
     mark: function (name, letter, on) { if (groups[name]) groups[name].set(letter, on !== false, false); },
     loaded: function (name, letter) { if (groups[name]) groups[name].loaded(letter); },
     done: function (name, letter) { return groups[name] ? groups[name].done(letter) : false; },
@@ -190,5 +193,5 @@
 
   App.onLang(renderAll);
   App.Steps.group('timer', document.querySelector('#step-install ol.flow'), 'timer');
-  App.Steps.group('gate', document.querySelector('#step-gate-install ol.flow'), 'gate1');
+  App.Steps.group('gate', document.querySelector('#step-gate-install ol.flow'), 'gate');
 })();

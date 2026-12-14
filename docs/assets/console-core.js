@@ -1,5 +1,5 @@
 /*
- * The logic behind the timer set's console panels (docs/assets/console-ui.js): telling which board a line
+ * The logic behind the console panels of both sets (docs/assets/console-ui.js): telling which board a line
  * comes from, which lines need a plain-words hint, and keeping the log that can be saved.
  * No DOM in here, so Node can test it (tools/web_tests/console_core.test.mjs, which also checks that every
  * hint looks for words the firmware really prints).
@@ -12,10 +12,13 @@
 
   var KINDS = {
     display: /^(DETBMX timer=|Display MAC|button: |display battery |ESP-NOW ready|new checkpoint |no checkpoint heard|checkpoint \d|START by|FINISH by|reset -> ready|mode \d)/,
-    checkpoint: /^(status battery=|TRIGGER seq=|Baseline = |Calibrating |Settings|Sensor OK|Sensor lost|VL53L0X not found|Registered to timer|Not registered|path clear|Triggers below|READY|NOT READY|not ready|Hold the board|timer does not answer)/
+    checkpoint: /^(status battery=|TRIGGER seq=|Baseline = |Calibrating |Settings|Sensor OK|Sensor lost|VL53L0X not found|Registered to timer|Not registered|path clear|Triggers below|READY|NOT READY|not ready|Hold the board|timer does not answer)/,
+    light: /^(\[BOOT\] light indicator|\[BOOT\] on its gate controller|\[LIGHT\] go$|\[LIGHT\] controller: |\[LIGHT\] battery check$)/,
+    controller: /^(\[BOOT\] gate controller|\[BOOT\] audio|\[(PAIR|INPUT|VOLUME|RUN|ROLE|BUS|PEDAL|AUDIO)\] |\[ESP-NOW\] (light indicator|go |no light)|\[LIGHT\] battery check( requested|:))/
   };
 
   // `text` is what the program prints (a part of the line); `key` is the words shown for it (i18n.js).
+  // `printed` is what the program's source holds, where it puts the line together.
   var HINTS = [
     { kind: 'display', key: 'hButton', text: 'button: already pressed' },
     { kind: 'display', key: 'hStart', text: 'START by checkpoint' },
@@ -34,7 +37,17 @@
     { kind: 'checkpoint', key: 'hReady', text: 'READY: normal distance' },
     { kind: 'checkpoint', key: 'hRefused', text: 'Not accepted' },
     { kind: 'checkpoint', key: 'hNotRegistered', text: 'Not registered to a timer' },
-    { kind: 'checkpoint', key: 'hRadio', text: 'ESP-NOW init failed' }
+    { kind: 'checkpoint', key: 'hRadio', text: 'ESP-NOW init failed' },
+    { kind: 'controller', key: 'hgHears', text: 'light indicator connected', printed: '"connected" : "not answering"' },
+    { kind: 'controller', key: 'hgSilent', text: 'light indicator not answering', printed: '"connected" : "not answering"' },
+    { kind: 'controller', key: 'hgNoAddress', text: '[PAIR] no light indicator yet', printed: '[PAIR] no %s yet' },
+    { kind: 'controller', key: 'hgNoAddress', text: 'no light indicator paired, go not sent' },
+    { kind: 'controller', key: 'hgGoFailed', text: 'go FAILED', printed: '[ESP-NOW] go %s' },
+    { kind: 'controller', key: 'hgAudio', text: 'audio unavailable' },
+    { kind: 'controller', key: 'hRadio', text: 'ESP-NOW] init failed' },
+    { kind: 'light', key: 'hgGo', text: '[LIGHT] go' },
+    { kind: 'light', key: 'hgHeard', text: '[LIGHT] controller: ' },
+    { kind: 'light', key: 'hRadio', text: 'ESP-NOW] init failed' }
   ];
 
   function pad(n, width) { return ('000' + n).slice(-width); }
@@ -46,15 +59,16 @@
       pad(d.getHours(), 2) + pad(d.getMinutes(), 2) + pad(d.getSeconds(), 2) + '.txt';
   }
 
-  // 'display', 'checkpoint', or null when the line does not say
+  // 'display', 'checkpoint', 'light', 'controller', or null when the line does not say
   function kindOf(line) {
     for (var kind in KINDS) if (KINDS[kind].test(line)) return kind;
     return null;
   }
 
-  // The lines that come every second or two and report nothing wrong: the panel can hide them.
+  // The lines that come again and again and report nothing wrong: the panel can hide them.
   function isRoutine(line) {
-    return /^DETBMX timer=/.test(line) || (/^status battery=/.test(line) && line.indexOf('SENSOR UNAVAILABLE') < 0);
+    return /^(DETBMX timer=|\[BOOT\] light indicator, MAC |\[BATTERY\] [\d.]+ V$)/.test(line) ||
+      (/^status battery=/.test(line) && line.indexOf('SENSOR UNAVAILABLE') < 0);
   }
 
   function hintFor(kind, line) {

@@ -1,5 +1,6 @@
-/* Step 2, under the three parts: one console per board of the timer set (display, checkpoint 1 and 2), over
-   Web Serial. Each shows the board's log with short explanations, sends it commands and saves the log.
+/* "Load programs", under the cards: one console per board, over Web Serial. The timer set has three (display,
+   checkpoint 1 and 2), the gate controller two (light indicator, gate controller). Each shows the board's log with
+   short explanations, sends it commands and saves the log.
    The logic is in console-core.js; the serial work in serial-helper.js, loaded when a button needs it. */
 (function () {
   'use strict';
@@ -7,16 +8,48 @@
   if (!App || !Console || !Peer) return;
   var t = App.t;
   var $ = function (id) { return document.getElementById(id); };
-  var grid = $('con-grid'), template = $('con-template');
-  if (!grid || !template) return;
+  var template = $('con-template');
+  if (!template) return;
 
   var KEEP = 2000;                 // lines per board
   var HINT_AGAIN_MS = 15000;       // a repeating problem is explained again after this long
 
-  var PANELS = [
-    { name: 'display', kind: 'display', title: 'conDisplay', help: 'conHelpDisplay', quick: [['conReset', 'r'], ['conMode', 'm']] },
-    { name: 'checkpoint-1', kind: 'checkpoint', title: 'conCp1', help: 'conHelpCp', quick: [['conShow', '?'], ['conLearn', 'c'], ['conApply', null]] },
-    { name: 'checkpoint-2', kind: 'checkpoint', title: 'conCp2', help: 'conHelpCp', quick: [['conShow', '?'], ['conLearn', 'c'], ['conApply', null]] }
+  // The address a board prints is taken for step B of its set: `find` reads it from a line, `page` keeps it.
+  var displayAddress = {
+    find: function (line) { return Peer.findAddress(line); },
+    page: function () { return App.pair; }, other: 'conOtherAddress'
+  };
+  var lightAddress = {
+    find: function (line, p) { var mac = p.H.macFromBootLine(line); return mac && Peer.parseMac(mac); },
+    page: function () { return App.gateInstall; }, other: 'conOtherLight'
+  };
+
+  // a quick button sends its text, or what the function gives (nothing = it has already said why not)
+  function stepCSettings(p) {
+    var chosen = App.pair && App.pair.getSettings();
+    if (chosen) return Peer.setCommand(chosen);
+    note(p, 'conBadSettings');
+  }
+  function pairStepB(p) {
+    var mac = App.gateInstall && App.gateInstall.getMac();
+    if (mac) return 'pair ' + Peer.formatMac(mac);
+    note(p, 'conNoAddress');
+  }
+
+  var CHECKPOINT_QUICK = [['conShow', '?'], ['conLearn', 'c'], ['conApply', stepCSettings]];
+  var SETS = [
+    { prefix: 'con', file: 'timer-set', ports: '#step-install esp-web-install-button, #addr-read', panels: [
+      { name: 'display', kind: 'display', title: 'conDisplay', help: 'conHelpDisplay', other: 'checkpoint', wrong: 'conWrongDisplay',
+        address: displayAddress, quick: [['conReset', 'r'], ['conMode', 'm']] },
+      { name: 'checkpoint-1', kind: 'checkpoint', title: 'conCp1', help: 'conHelpCp', other: 'display', wrong: 'conWrongCp', quick: CHECKPOINT_QUICK },
+      { name: 'checkpoint-2', kind: 'checkpoint', title: 'conCp2', help: 'conHelpCp', other: 'display', wrong: 'conWrongCp', quick: CHECKPOINT_QUICK }
+    ] },
+    { prefix: 'gcon', file: 'gate', ports: '#step-gate-install esp-web-install-button, #gaddr-read', panels: [
+      { name: 'light', kind: 'light', title: 'conLight', help: 'conHelpLight', other: 'controller', wrong: 'conWrongLight',
+        address: lightAddress, quick: [], noCommands: true },
+      { name: 'controller', kind: 'controller', title: 'conCtrl', help: 'conHelpCtrl', other: 'light', wrong: 'conWrongCtrl',
+        quick: [['conShowLight', 'peer'], ['conPairB', pairStepB]] }
+    ] }
   ];
 
   var helper = null;
@@ -48,21 +81,21 @@
     if (!line) return;
     add(p, line, Console.isRoutine(line) ? 'routine' : '');
     var kind = Console.kindOf(line);
-    if (kind && kind !== p.kind && !p.toldWrong) {
+    if (kind === p.def.other && !p.toldWrong) {
       p.toldWrong = true;
-      note(p, p.kind === 'display' ? 'conWrongDisplay' : 'conWrongCp');
+      note(p, p.def.wrong);
     }
     var hint = Console.hintFor(kind || p.kind, line), now = Date.now();
     if (hint && !(now - p.explained[hint] < HINT_AGAIN_MS)) {
       p.explained[hint] = now;
       add(p, t(hint), 'hint');
     }
-    // the display repeats its address: step B can take it from here
-    var mac = p.kind === 'display' && App.pair && Peer.findAddress(line);
+    // the display and the light repeat their address: step B can take it from here
+    var from = p.def.address, page = from && from.page(), mac = page && from.find(line, p);
     if (mac) {
-      var known = App.pair.getMac();
-      if (!known) App.pair.got(mac);
-      else if (Peer.formatMac(known) !== Peer.formatMac(mac) && !p.toldAddress) { p.toldAddress = true; note(p, 'conOtherAddress'); }
+      var known = page.getMac();
+      if (!known) page.got(mac);
+      else if (Peer.formatMac(known) !== Peer.formatMac(mac) && !p.toldAddress) { p.toldAddress = true; note(p, from.other); }
     }
   }
 
@@ -98,8 +131,8 @@
       await port.open({ baudRate: 115200 });
       opened = true;
       if (port.setSignals) await port.setSignals({ dataTerminalReady: false, requestToSend: false }).catch(nothing);
-      var H = await loadHelper();
-      p.transport = H.openSerial(port);
+      p.H = await loadHelper();
+      p.transport = p.H.openSerial(port);
       p.toldWrong = p.toldAddress = false;
       p.explained = {};
       note(p, 'conConnected');
@@ -137,12 +170,12 @@
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
   }
 
-  // ---------- building the three panels ----------
-  var panels = PANELS.map(function (def) {
+  // ---------- building the panels of one set ----------
+  function panel(def, grid) {
     var card = template.content.firstElementChild.cloneNode(true);
     var find = function (s) { return card.querySelector(s); };
     var p = {
-      name: def.name, kind: def.kind, card: card, box: find('.con-log'), state: find('.con-state'), connect: find('.con-connect'),
+      def: def, name: def.name, kind: def.kind, card: card, box: find('.con-log'), state: find('.con-state'), connect: find('.con-connect'),
       log: new Console.Log(KEEP), transport: null, busy: false, explained: {}, needPort: []
     };
     card.setAttribute('data-con', def.name);
@@ -157,9 +190,8 @@
       var b = el('button', 'btn ghost small', q[0]);
       b.type = 'button';
       b.addEventListener('click', function () {
-        if (q[1] !== null) { send(p, q[1]); return; }
-        var chosen = App.pair && App.pair.getSettings();      // "save the settings of step C"
-        if (chosen) send(p, Peer.setCommand(chosen)); else note(p, 'conBadSettings');
+        var text = typeof q[1] === 'function' ? q[1](p) : q[1];
+        if (text) send(p, text);
       });
       find('.con-quick').appendChild(b);
       p.needPort.push(b);
@@ -167,6 +199,7 @@
 
     var input = find('.con-send input');
     p.needPort.push(input, find('.con-send button'));
+    find('.con-send').hidden = !!def.noCommands;
     find('.con-send').addEventListener('submit', function (e) {
       e.preventDefault();
       send(p, input.value.trim());
@@ -179,25 +212,32 @@
     grid.appendChild(card);
     show(p);
     return p;
-  });
-
-  $('con-hide').addEventListener('change', function (e) { grid.classList.toggle('hide-routine', e.target.checked); });
-  $('con-saveall').addEventListener('click', function () {
-    download('timer-set', panels.map(function (p) { return '=== ' + p.name + ' ===\n' + p.log.text(); }).join('\n'));
-  });
-  if (!navigator.serial) {
-    $('con-unsupported').hidden = false;
-    panels.forEach(function (p) { p.connect.disabled = true; });
   }
 
-  // The installer and the address button need the port: give it up before they ask for it.
-  document.addEventListener('click', function (e) {
-    var target = e.target && e.target.closest && e.target.closest('#step-install esp-web-install-button, #addr-read');
-    if (target) panels.forEach(function (p) { disconnect(p, 'conForInstall'); });
-  }, true);
+  var all = [];
+  SETS.forEach(function (set) {
+    var grid = $(set.prefix + '-grid');
+    if (!grid) return;
+    var panels = set.panels.map(function (def) { return panel(def, grid); });
+    all = all.concat(panels);
+
+    $(set.prefix + '-hide').addEventListener('change', function (e) { grid.classList.toggle('hide-routine', e.target.checked); });
+    $(set.prefix + '-saveall').addEventListener('click', function () {
+      download(set.file, panels.map(function (p) { return '=== ' + p.name + ' ===\n' + p.log.text(); }).join('\n'));
+    });
+    if (!navigator.serial) {
+      $(set.prefix + '-unsupported').hidden = false;
+      panels.forEach(function (p) { p.connect.disabled = true; });
+    }
+
+    // The installer and the address button need the port: give it up before they ask for it.
+    document.addEventListener('click', function (e) {
+      if (e.target && e.target.closest && e.target.closest(set.ports)) panels.forEach(function (p) { disconnect(p, 'conForInstall'); });
+    }, true);
+  });
 
   App.onLang(function () {
-    panels.forEach(function (p) {
+    all.forEach(function (p) {
       show(p);
       if (!navigator.serial) p.connect.disabled = true;
     });

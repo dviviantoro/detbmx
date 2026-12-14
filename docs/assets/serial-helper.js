@@ -1,16 +1,13 @@
-// Talks to the two boards over the USB serial port, from the browser (Web Serial,
-// Chrome or Edge). It does two small jobs for the guide:
+// Talks to a board over its USB serial port, from the browser (Web Serial,
+// Chrome or Edge).
 //   readLightMac()  listens to the light indicator and returns its MAC address
-//   pairGate()      tells the gate controller which light indicator to use
-// The two functions work on a "transport" so they can be tested without hardware:
+// It works on a "transport" so it can be tested without hardware:
 //   { write(text), nextLine(timeoutMs) -> string | null on timeout, close() }
 // openSerial() makes a transport from a Web Serial port.
 
 const MAC = "[0-9A-Fa-f]{2}(?:[:-][0-9A-Fa-f]{2}){5}";
 // Only the light's own line: the gate controller prints "[BOOT] gate controller ..., MAC ..." too.
 const BOOT_LINE = new RegExp(`\\[BOOT\\] light indicator[^\\n]*MAC\\s+(${MAC})`);
-const PAIR_LINE = new RegExp(`\\[PAIR\\][^:\\n]*:\\s*(${MAC})`);
-const LINK_LINE = /\[ESP-NOW\] light indicator (connected|not answering)/;
 
 /** "aa-bb-cc-dd-ee-ff" -> "AA:BB:CC:DD:EE:FF"; null if it is not a MAC address. */
 export function normaliseMac(text) {
@@ -39,50 +36,6 @@ export async function readLightMac(transport, { timeoutMs = 30000 } = {}) {
     if (mac) return mac;
   }
   return null;
-}
-
-/**
- * Sends "pair <mac>" to the gate controller and waits for it to repeat the
- * address back. It tries a few times because opening the port can restart the
- * board, and a restarting board ignores what it is sent.
- * Then it waits a little for the gate controller to hear the light indicator.
- *
- * Resolves to { status, mac } where status is one of
- *   "connected"  saved, and the light indicator answered
- *   "saved"      saved, but the light indicator has not answered (yet)
- *   "rejected"   the gate controller refused the address
- *   "no-answer"  the gate controller did not answer at all
- */
-export async function pairGate(transport, macText, options = {}) {
-  const { attempts = 5, answerMs = 2500, linkMs = 8000, onProgress = () => {} } = options;
-  const mac = normaliseMac(macText);
-  if (!mac) return { status: "rejected", mac: null };
-
-  let saved = false;
-  for (let attempt = 1; attempt <= attempts && !saved; attempt++) {
-    onProgress("sending", attempt);
-    await transport.write(`pair ${mac}\n`);
-    const end = Date.now() + answerMs;
-    while (Date.now() < end && !saved) {
-      const line = await transport.nextLine(end - Date.now());
-      if (line === null) break;
-      if (/\[PAIR\] not a MAC address/.test(line)) return { status: "rejected", mac };
-      const echoed = PAIR_LINE.exec(line);
-      // A line with another address is old news from before the restart.
-      if (echoed && normaliseMac(echoed[1]) === mac) saved = true;
-    }
-  }
-  if (!saved) return { status: "no-answer", mac };
-
-  onProgress("waiting-for-light");
-  const end = Date.now() + linkMs;
-  while (Date.now() < end) {
-    const line = await transport.nextLine(end - Date.now());
-    if (line === null) break;
-    const link = LINK_LINE.exec(line);
-    if (link && link[1] === "connected") return { status: "connected", mac };
-  }
-  return { status: "saved", mac };
 }
 
 /**

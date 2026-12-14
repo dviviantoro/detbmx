@@ -16,7 +16,7 @@ Two products that work on their own and fit together on a BMX start hill:
 > 3. **Load programs**: a one-click installer for Chrome or Edge (Web Serial, no software to install).
 > 4. **Set up** and **Start/Race**: where to put things, what the lights and the display mean.
 >
-> The gate pages also **pair** each controller with its light indicator from the browser. Each section also has a reference page saying what everything means and what to do: **Lights** in the gate controller section (every light, ring and sound) and **Screens** in the timer set section (every screen of the display).
+> The gate controller is installed from the browser with its light indicator's address inside, so no separate pairing step is needed. Each section also has a reference page saying what everything means and what to do: **Lights** in the gate controller section (every light, ring and sound) and **Screens** in the timer set section (every screen of the display).
 
 > **Status:** both products build, and the logic of each is ported to the in-browser simulators and checked against the real C++ headers from the command line (see [Tests and tools](#tests-and-tools)). Single devices have been tried on hardware with the bench tests (`*_test`): the gate controller, and on their new pins the light rings, the battery readings and the checkpoint's distance sensor. Of the real programs, the timer's display and both checkpoints have been run together, and on 2026-12-13 two gate controllers with their two light indicators were run on a desk: pairing, choosing the master, starts on both gates together, the ignored slave pedal, the RS-485 cable pulled and put back, and the light panel. No gate hung on the magnets. **The browser installers and the radio range have not been tested on hardware yet.**
 
@@ -30,7 +30,7 @@ Two products that work on their own and fit together on a BMX start hill:
 | `src/display/`, `src/checkpoint/`, `src/bittest/` | Timer set firmware: display unit, checkpoint and a segment-bit wiring check |
 | `src/display_test/` | Bench test of the display unit on its own: the 7-segment digits, the button and the battery |
 | `src/checkpoint_test/` | Bench test of one checkpoint on an ESP32-C3: the VL53L0X distance and the battery, no ESP-NOW |
-| `lib/gate_protocol/`, `lib/device_status/`, `lib/wav_file/` | Gate code shared by the controller, the light indicator and the host tests: messages, the run controller with master and slave, battery levels, the battery gauges, LEDs, pairing |
+| `lib/gate_protocol/`, `lib/device_status/`, `lib/wav_file/` | Gate code shared by the controller, the light indicator and the host tests: messages, the run controller with master and slave, battery levels, the battery gauges, LEDs, the address of the light |
 | `include/` | Timer set protocol, clock sync and battery code; the radio settings both sets share |
 | `data/` | Voice clips of the gate controller (flashed to its LittleFS) |
 | `docs/` | The website: `index.html`, `assets/` (simulators, installer, translations), `firmware/` (ready-made images), `audio/`, `img/` |
@@ -46,13 +46,13 @@ node tools/radio-test.js                   # every program that uses ESP-NOW low
 
 # Gate controller set
 node tools/gate-test.js                    # the in-browser gate simulator against the real C++ headers (scenarios, a whole two-gate world, thousands of starts): 132 checks
-./tools/run-gate-host-tests.sh             # message formats, master and slave, lost messages, battery levels and gauges, MAC addresses (needs a C++17 compiler)
-node --test tools/web_tests/serial_helper.test.mjs   # the browser's Web Serial helper (MAC reading, pairing) against a fake serial port
+./tools/run-gate-host-tests.sh             # message formats, master and slave, lost messages, battery levels and gauges, MAC addresses, how a controller learns its light (needs a C++17 compiler)
+node --test tools/web_tests/serial_helper.test.mjs   # the browser's Web Serial helper (MAC reading) against a fake serial port
 
 # Timer set
 ./tools/run-timer-host-tests.sh            # the real display and checkpoint programs with simulated clocks, sensors and late or lost packets (needs a C++17 compiler)
 node tools/sim-test.js                     # the in-browser display simulator
-node tools/peer-test.js                    # address and settings image, partition table and install manifest against protocol.h
+node tools/peer-test.js                    # what the website writes into a checkpoint and a gate controller, against the headers and partition tables
 node --test tools/web_tests/console_core.test.mjs   # the logic of the website's console panels, and that their hints match what the programs print
 
 # Firmware images for the website (commit docs/firmware/ afterwards)
@@ -205,16 +205,15 @@ The data line of the converter's fast channel is marginal for WS2818 LEDs. The 2
 
 ### Build and flash the gates
 
-**Easiest:** the website, *Gate controller*, then *Load programs*. Choose gate 1 or 2. Each part is a card with a tick box: a card stays locked until the cards before it are ticked, and it ticks itself when its program has loaded, the address has been read or the pairing worked (the *Timer set* page works the same way). The ticks are kept in the browser, one set per gate.
+**Easiest:** the website, *Gate controller*, then *Load programs*. There are three parts, the same way as for the *Timer set*. Each is a card with a tick box: a card stays locked until the cards before it are ticked, and it ticks itself when its program has loaded or the address has been read. The ticks are kept in the browser.
 
 | Part | What | How |
 |---|---|---|
 | A | Light indicator | ESP32-C3 over its own USB-C, press Install (one merged image at offset 0) |
-| B | Its address | The page reads the line `[BOOT] light indicator, MAC …` that the light repeats every 2 s, or you type the address. Stored in the browser, one per gate |
-| C | Gate controller | Installs the program and the voice clips (bootloader at 0x0, partitions at 0x8000, boot_app0 at 0xE000, firmware at 0x10000, LittleFS at 0x290000) |
-| D | Pairing | The **Pair** button sends the light's address to the controller |
+| B | Its address | The page reads the line `[BOOT] light indicator, MAC …` that the light repeats every 2 s, or you type the address. Kept in the browser until the next light is loaded |
+| C | Gate controller | Installs the program, the voice clips and the light's address (bootloader at 0x0, partitions at 0x8000, boot_app0 at 0xE000, firmware at 0x10000, address at 0x150000, LittleFS at 0x290000) |
 
-Do it twice, once for each gate: the programs are identical, only the address differs. **Flash a controller and its light from the same version**: a light with an older program ignores the whole link check of a newer controller and loses its battery reading. **Never connect USB-C while the board's 5 V pin is fed from the stepdown**, and keep the magnet unplugged until the last step.
+Do A, B and C once for every gate: the programs are identical, only the address differs. Press **Start over** above the cards before the next gate. Under the cards is a console for the light and one for the controller. **Flash a controller and its light from the same version**: a light with an older program ignores the whole link check of a newer controller and loses its battery reading. **Never connect USB-C while the board's 5 V pin is fed from the stepdown**, and keep the magnet unplugged until the last step.
 
 **With PlatformIO:**
 
@@ -302,15 +301,17 @@ The serial monitor also prints the battery voltage, its level and the millivolts
 
 ### Pairing a controller with its light
 
-Each controller stores the address of **its own** light indicator in its memory (NVS), so it survives power-off and new installs. Without one the controller still starts and drops its gate, but its light stays dark and its second status light is red. In the controller's serial monitor (115200 baud):
+Each controller keeps the address of **its own** light indicator in its memory (NVS), so it survives power-off. Without one the controller still starts and drops its gate, but its light stays dark and its second status light is red.
+
+The website's part C writes the address next to the program, into a 4 KB partition `peer` at `0x150000` ([partitions_gate.csv](partitions_gate.csv), the place of the second program slot, which is not used). At its next start the controller takes it over into NVS and empties the partition. The format is in [lib/device_status/installed_peer.h](lib/device_status/installed_peer.h). The installer erases the whole board first, so the address has to come with every install.
+
+After a PlatformIO upload, or to change the light without installing again, type in the controller's console or serial monitor (115200 baud):
 
 | Command | What it does |
 |---|---|
 | `pair A4:CF:12:9B:7E:01` | Saves that light indicator |
 | `peer` | Shows the saved address |
 | `unpair` | Forgets it |
-
-The website's **Pair** button sends `pair <address>` over Web Serial and waits for the controller to repeat the address and report that the light answers.
 
 ### Configuration
 
@@ -677,7 +678,7 @@ Digit 3 is mounted **upside down** on the display, which puts its dot at the top
 
 ### Console and logs
 
-On the website, under the three parts of *Load programs*, is one console for the display and one for each checkpoint (Web Serial: Chrome or Edge on a computer). Connect a board by USB to read its log with the time of each line and a short explanation of the important ones, send it commands, and save one log or all three as a text file. Connecting may restart the board; the page lets go of the ports before an install. A serial monitor at 115200 shows the same lines.
+On the website, under the three parts of the timer set's *Load programs*, is one console for the display and one for each checkpoint (Web Serial: Chrome or Edge on a computer). Connect a board by USB to read its log with the time of each line and a short explanation of the important ones, send it commands, and save one log or all three as a text file. Connecting may restart the board; the page lets go of the ports before an install. A serial monitor at 115200 shows the same lines.
 
 | Board | Command | Effect |
 |---|---|---|

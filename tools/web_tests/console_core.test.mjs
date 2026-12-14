@@ -1,4 +1,4 @@
-// Checks docs/assets/console-core.js, the logic behind the timer set's console panels.
+// Checks docs/assets/console-core.js, the logic behind the console panels of both sets.
 // Run:  node --test tools/web_tests/*.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -51,11 +51,50 @@ test("lines that need explaining get a hint", () => {
   assert.equal(Console.hintFor("display", "TRIGGER seq=1"), null, "a hint belongs to one kind of board");
 });
 
+test("it can tell the two boards of a gate apart", () => {
+  for (const line of ["[BOOT] light indicator, MAC A4:CF:12:9B:7E:01", "[BOOT] on its gate controller's serial monitor type: pair <this MAC>",
+    "[LIGHT] go", "[LIGHT] controller: master", "[LIGHT] battery check"]) {
+    assert.equal(Console.kindOf(line), "light", line);
+  }
+  for (const line of ["[BOOT] gate controller 1234abcd, MAC 11:22:33:44:55:66, volume 1/10", "[PAIR] light indicator: A4:CF:12:9B:7E:01",
+    "[ESP-NOW] light indicator connected", "[ESP-NOW] go delivered", "[LIGHT] battery check requested",
+    "[LIGHT] battery check: no light indicator paired", "[RUN] GO: gate released", "[INPUT] pedal (GPIO1): low at rest, held by its pull-down (correct)",
+    "[VOLUME] 3/10", "[ROLE] MASTER: only this pedal starts runs now", "[BUS] no other controller heard", "[PEDAL] let go too early"]) {
+    assert.equal(Console.kindOf(line), "controller", line);
+  }
+});
+
+test("gate lines that need explaining get a hint", () => {
+  for (const [kind, line, key] of [
+    ["controller", "[ESP-NOW] light indicator connected", "hgHears"],
+    ["controller", "[ESP-NOW] light indicator not answering", "hgSilent"],
+    ["controller", "[PAIR] no light indicator yet. Type: pair AA:BB:CC:DD:EE:FF", "hgNoAddress"],
+    ["controller", "[ESP-NOW] no light indicator paired, go not sent", "hgNoAddress"],
+    ["controller", "[ESP-NOW] go FAILED", "hgGoFailed"],
+    ["controller", "[BOOT] audio unavailable, starts are DISABLED", "hgAudio"],
+    ["controller", "[ESP-NOW] init failed", "hRadio"],
+    ["light", "[LIGHT] go", "hgGo"],
+    ["light", "[LIGHT] controller: master", "hgHeard"],
+    ["light", "[ESP-NOW] init failed, restarting", "hRadio"],
+    ["controller", "[ESP-NOW] go delivered", null],
+  ]) {
+    assert.equal(Console.hintFor(kind, line), key, line);
+  }
+  assert.equal(Console.isRoutine("[BOOT] light indicator, MAC A4:CF:12:9B:7E:01"), true);
+  assert.equal(Console.isRoutine("[BATTERY] 11.80 V"), true);
+  assert.equal(Console.isRoutine("[BATTERY] no reading"), false);
+});
+
 test("every hint looks for words the program of that board really prints", () => {
-  const programs = { display: source("display"), checkpoint: source("checkpoint") };
+  const file = (name) => fs.readFileSync(new URL(`../../${name}`, import.meta.url), "utf8");
+  const programs = {
+    display: source("display"), checkpoint: source("checkpoint"), light: source("light_indicator"),
+    controller: source("gate_controller") + file("lib/device_status/peer_pairing.cpp") + file("lib/gate_protocol/gate_run.h"),
+  };
   assert.ok(Console.HINTS.length >= 12);
   for (const hint of Console.HINTS) {
-    assert.ok(programs[hint.kind].includes(hint.text), `${hint.kind}: "${hint.text}" is not in the program`);
+    const words = hint.printed || hint.text;            // some lines are put together by the program
+    assert.ok(programs[hint.kind].includes(words), `${hint.kind}: "${words}" is not in the program`);
   }
 });
 

@@ -1,8 +1,8 @@
 /*
- * Registering a checkpoint to its timer, and its settings.
- *
- * The checkpoint program reads the timer's address and its settings from a small flash area called "peer"
- * (see include/protocol.h: PeerConfig, PEER_FLASH_OFFSET). This file builds the 4 KB image for that area.
+ * What the website writes into a board together with its program, in a small flash area called "peer":
+ *   - checkpoint: the timer's address and the checkpoint's settings (include/protocol.h: PeerConfig)
+ *   - gate controller: the address of its light indicator (lib/device_status/installed_peer.h)
+ * This file builds the 4 KB image for that area.
  * No DOM in here, so Node can test it (tools/peer-test.js also compiles protocol.h to prove both sides agree).
  */
 (function (root, factory) {
@@ -80,7 +80,21 @@
     return img;
   }
 
-  // The checkpoint's installer manifest = the plain one (checkpoint.json) plus the address image as one more part.
+  // The same area of a gate controller: "DBMG", version 1, the light's address, check byte, then 0xFF.
+  function buildLightImage(mac) {
+    var bytes = typeof mac === 'string' ? parseMac(mac) : mac;
+    if (!bytes || bytes.length !== 6) throw new Error('not a valid address');
+    var img = new Uint8Array(PEER_SIZE);
+    img.fill(0xFF);
+    img.set([0x44, 0x42, 0x4D, 0x47, 1], 0);   // "DBMG", version
+    img.set(bytes, 5);
+    var x = 0xA5;                              // readInstalledPeer() in installed_peer.h
+    for (var i = 4; i < 11; i++) x ^= img[i];
+    img[11] = x;
+    return img;
+  }
+
+  // The installer manifest = the plain one (checkpoint.json, gate-controller.json) plus the image as one more part.
   // `base` is the parsed checkpoint.json, `baseUrl` where the program file lives, `imageUrl` the address image.
   function buildManifest(base, baseUrl, imageUrl) {
     var m = JSON.parse(JSON.stringify(base));
@@ -102,6 +116,6 @@
   return {
     PEER_FLASH_OFFSET: PEER_FLASH_OFFSET, PEER_SIZE: PEER_SIZE, DEFAULTS: DEFAULTS, LIMITS: LIMITS,
     checkSettings: checkSettings, setCommand: setCommand,
-    parseMac: parseMac, formatMac: formatMac, buildImage: buildImage, buildManifest: buildManifest, findAddress: findAddress
+    parseMac: parseMac, formatMac: formatMac, buildImage: buildImage, buildLightImage: buildLightImage, buildManifest: buildManifest, findAddress: findAddress
   };
 });

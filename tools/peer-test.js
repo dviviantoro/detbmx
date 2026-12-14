@@ -142,5 +142,54 @@ if (fs.existsSync(imgFile)) {
   ok(found, 'docs/firmware/checkpoint.bin contains the peer partition (data, 0x40, 0x150000)');
 }
 
+// ---- gate controller: the light's address, written with its program ----
+ok(typeof Peer.buildLightImage === 'function', 'peer.js builds the address image of a gate controller');
+if (typeof Peer.buildLightImage === 'function') {
+  const light = 'A4:CF:12:9B:7E:01';
+  const li = Peer.buildLightImage(light);
+  ok(li.length === 4096 && Buffer.from(li.slice(0, 4)).toString() === 'DBMG', 'light image: 4096 bytes, magic DBMG');
+  ok(li.slice(12).every(b => b === 0xFF), 'rest of it is erased flash');
+  ok(throws(() => Peer.buildLightImage('nonsense')) && throws(() => Peer.buildLightImage('00:00:00:00:00:00')), 'no image from an invalid address');
+  const read = bytes => {
+    const f = path.join(dir, 'light.bin');
+    fs.writeFileSync(f, Buffer.from(bytes));
+    const r = cp.spawnSync(exe, ['--light', f], { encoding: 'utf8' });
+    return { status: r.status, lines: r.stdout.trim().split('\n') };
+  };
+  if (build.status === 0) {
+    for (const m of [light, '24:6F:28:B1:3C:9E', 'FC:FF:FF:FF:FF:FE']) {
+      const r = read(Peer.buildLightImage(m));
+      ok(r.status === 0 && r.lines[0] === m, 'the gate controller reads the image for ' + m + ' (' + r.lines + ')');
+    }
+    ok(read(li).lines[1] === 'offset 0x150000', 'offset agrees with installed_peer.h');
+    const damaged = Buffer.from(li); damaged[6] ^= 0x20;
+    ok(read(damaged).status === 1, 'the gate controller rejects a damaged image');
+    ok(read(img).status === 1, 'and a checkpoint image');
+  }
+  const gateCsv = fs.readFileSync(path.join(__dirname, '..', 'partitions_gate.csv'), 'utf8').split('\n')
+    .filter(l => /^\w/.test(l)).map(l => l.split(',').map(c => c.trim()));
+  const part = name => gateCsv.find(r => r[0] === name);
+  ok(part('peer') && parseInt(part('peer')[3], 16) === Peer.PEER_FLASH_OFFSET && parseInt(part('peer')[4], 16) === Peer.PEER_SIZE,
+     'partitions_gate.csv: peer at 0x150000, 4 KB');
+  ok(part('nvs')[3] === '0x9000' && part('spiffs')[3] === '0x290000' && part('spiffs')[4] === '0x160000',
+     'partitions_gate.csv: saved settings and voice clips stay where they were');
+
+  const gateDir = path.join(__dirname, '..', 'docs', 'firmware');
+  const table = fs.readFileSync(path.join(gateDir, 'gate-controller', 'partitions.bin'));
+  let found = false;
+  for (let o = 0; o + 32 <= table.length; o += 32) {
+    if (table[o] !== 0xAA || table[o + 1] !== 0x50) break;
+    if (table.slice(o + 12, o + 28).toString().replace(/\0.*$/, '') === 'peer') {
+      found = table.readUInt32LE(o + 4) === Peer.PEER_FLASH_OFFSET && table[o + 3] === 0x40 && table[o + 2] === 1;
+    }
+  }
+  ok(found, 'the shipped gate controller partition table has the peer area');
+  const gateMan = JSON.parse(fs.readFileSync(path.join(gateDir, 'gate-controller.json'), 'utf8'));
+  ok(gateMan.builds[0].parts.every(p => {
+    const end = p.offset + fs.statSync(path.join(gateDir, p.path)).size;
+    return p.offset >= Peer.PEER_FLASH_OFFSET + Peer.PEER_SIZE || end <= Peer.PEER_FLASH_OFFSET;
+  }), 'no shipped gate controller file overlaps the peer area');
+}
+
 console.log((fail ? 'FAILED ' : 'OK ') + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

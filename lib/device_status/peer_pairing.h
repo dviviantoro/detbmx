@@ -3,8 +3,9 @@
 #include <Preferences.h>
 
 // Remembers the MAC address of the one device this unit sends to (a gate
-// controller's light indicator, a check point's countdown timer). The address is
-// typed once in the serial monitor and kept through power cycles:
+// controller's light indicator). The address comes with the install (the website
+// writes it next to the program, see installed_peer.h), or is typed in the serial
+// monitor. Either way it is kept through power cycles:
 //
 //   pair AA:BB:CC:DD:EE:FF    save the address
 //   unpair                    forget it
@@ -23,6 +24,7 @@ public:
 
 private:
     void show() const;
+    void takeInstalled();
     void handleLine(char *line);
     bool store(const uint8_t mac[6], bool paired);
 

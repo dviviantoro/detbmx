@@ -1,5 +1,7 @@
 #include "peer_pairing.h"
+#include "installed_peer.h"
 #include "mac_address.h"
+#include <esp_partition.h>
 
 void PeerPairing::begin(const char *peerName) {
     name_ = peerName;
@@ -9,7 +11,20 @@ void PeerPairing::begin(const char *peerName) {
         memcpy(mac_, saved, 6);
         paired_ = true;
     }
+    takeInstalled();
     show();
+}
+
+// A new install may bring the address along. It is taken over once and then removed, so that an address typed
+// later is not overwritten at the next restart.
+void PeerPairing::takeInstalled() {
+    const esp_partition_t *part = esp_partition_find_first(
+        ESP_PARTITION_TYPE_DATA, (esp_partition_subtype_t)INSTALLED_PEER_SUBTYPE, INSTALLED_PEER_PARTITION);
+    uint8_t bytes[INSTALLED_PEER_LENGTH], mac[6];
+    if (!part || esp_partition_read(part, 0, bytes, sizeof(bytes)) != ESP_OK || !readInstalledPeer(bytes, mac)) return;
+    if (!store(mac, true)) return;                 // not saved: try again after the next restart
+    esp_partition_erase_range(part, 0, part->size);
+    Serial.println("[PAIR] address taken from the install");
 }
 
 void PeerPairing::show() const {
@@ -25,8 +40,7 @@ void PeerPairing::show() const {
 bool PeerPairing::store(const uint8_t mac[6], bool paired) {
     memcpy(mac_, mac, 6);
     paired_ = paired;
-    prefs_.putBytes("peer", mac_, 6);
-    return true;
+    return prefs_.putBytes("peer", mac_, 6) == 6;
 }
 
 void PeerPairing::handleLine(char *line) {
