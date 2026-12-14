@@ -301,7 +301,7 @@ The serial monitor also prints the battery voltage, its level and the millivolts
 
 ### Pairing a controller with its light
 
-Each controller keeps the address of **its own** light indicator in its memory (NVS), so it survives power-off. Without one the controller still starts and drops its gate, but its light stays dark and its second status light is red.
+Each controller keeps the address of **its own** light indicator in its memory (NVS), so it survives power-off. Without one the controller still starts and drops its gate, but its light never starts, and three LEDs on the light's second ring keep blinking purple.
 
 The website's part C writes the address next to the program, into a 4 KB partition `peer` at `0x150000` ([partitions_gate.csv](partitions_gate.csv), the place of the second program slot, which is not used). At its next start the controller takes it over into NVS and empties the partition. The format is in [lib/device_status/installed_peer.h](lib/device_status/installed_peer.h). The installer erases the whole board first, so the address has to come with every install.
 
