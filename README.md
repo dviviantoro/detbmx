@@ -64,6 +64,21 @@ After changing any firmware, rebuild its images. Otherwise the installer on the 
 
 ---
 
+## Power
+
+Every board runs at 80 MHz (`platformio.ini`) and rests between the rounds of its program.
+
+| Board | How it saves power |
+|---|---|
+| Checkpoint | It only sends, so its radio is off between messages. It waits for the sensor without spinning |
+| Gate controller | It only sends, so its radio is off between link checks. It stays on from the start of a run to its end |
+| Light indicator | The status rings are dimmer than the start light (`PANEL_BRIGHTNESS`). Its radio listens all the time: a missed "go" would be a missed start |
+| Display | Its radio listens all the time: a missed message would be a missed crossing |
+
+The two big loads are the gate's magnet and the display's LEDs, and the programs reduce neither. A gate falls when its magnet weakens, so do not save power there in software. **How much power the above saves has not been measured yet.**
+
+---
+
 ## Gate controller
 
 What changed last, how the set behaves and what is still open: [HANDOFF-GATE.md](HANDOFF-GATE.md).
@@ -138,6 +153,8 @@ The light is the status panel of its gate set, always on: rings 1 and 2 show thr
 | 2 | **Ready to start:** cyan ready, dark while no master is chosen, purple just switched on, blinking red sound fault (starts are disabled), blinking purple the controller is not heard (off, out of range, or not paired) |
 | 3 | **The light's own battery** |
 | 4 (bottom) | **The gate controller's battery**, dark while the controller is not heard |
+
+The status rings are dimmer than the start light, to save the battery (`PANEL_BRIGHTNESS`); a battery check is at full brightness.
 
 Every ring is dark from the "ready" voice until the start lights go out, so riders see nothing but the start light. The controller sends its state and its battery with every link check (`bmx_light,0,<decivolts>,<level>,<state>,`), about once a second and at once when the state changes.
 
@@ -312,7 +329,7 @@ Set in [src/gate_controller/config.h](src/gate_controller/config.h), [src/light_
 | `RANDOM_DELAY_MIN_MS`, `RANDOM_DELAY_MAX_MS` | 2000, 6000 | The random wait, chosen by the master |
 | `VOLUME_MIN`, `VOLUME_MAX`, `VOLUME_DEFAULT` | 1, 10, 1 | Volume steps. It starts at the quietest one and the level you choose is saved. There is no mute: riders must hear "ready". Each press beeps at the new level (higher is louder), except during a start |
 | `STATUS_LED_ORDER`, `LED_ORDER` | `NEO_GRB` | Change to `NEO_RGB` if red and green look swapped |
-| `STATUS_LED_BRIGHTNESS`, `LED_BRIGHTNESS` | 40, 100 | 0 to 255 |
+| `STATUS_LED_BRIGHTNESS`, `LED_BRIGHTNESS`, `PANEL_BRIGHTNESS` | 40, 100, 30 | 0 to 255: the controller's three LEDs, the light's start light, and its status rings between starts |
 | `BAT_DIVIDER_RATIO`, `BAT_CALIBRATION` | 6.556, 1.0 | Divider ((100 kΩ + 18 kΩ) / 18 kΩ) and a correction from a multimeter reading |
 | `BAT_GOOD_V`, `BAT_MEDIUM_V`, `BAT_LOW_V` | 11.4, 10.8, 10.2 | Battery light thresholds (3S lithium-ion), in both config files |
 | `BATTERY_CHECK_HOLD_MS` | 1000 | Both volume buttons held this long: the light runs a battery check (its battery rings show anyway) |
