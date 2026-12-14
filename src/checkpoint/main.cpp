@@ -446,6 +446,13 @@ void loop() {
     return;
   }
 
+  // Rest until the sensor has its next reading (about every 33 ms) instead of waiting for it in a busy loop. A sensor
+  // that goes quiet is still read after SENSOR_FAULT_MS: that read times out and it is reported as lost.
+  if (!(sensor.readReg(VL53L0X::RESULT_INTERRUPT_STATUS) & 0x07) && millis() - lastGoodMs <= SENSOR_FAULT_MS) {
+    delay(1);
+    return;
+  }
+
   bool valid;
   uint16_t d = readMm(valid);
   if (!valid) {

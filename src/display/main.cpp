@@ -638,4 +638,5 @@ void loop() {
   logReadiness(now);
   render(now);
   if (memcmp(frame, shown, NUM_DIGITS) != 0) refresh();
+  delay(1);   // lets the chip idle. Crossings are stamped when they arrive, not here
 }

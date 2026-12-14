@@ -54,6 +54,17 @@ struct Board {
   std::string out, in;           // its serial port: what it printed, what was typed to it
   int txWaitMs = 100;            // the library's defaults for the log port
   size_t txBuffer = 256;
+  double readyAt = 0;            // world time the sensor has its next reading
+  bool silent = false;           // the sensor stops giving readings
+  bool timedOut = false;
+  int earlyReads = 0;            // asked before a reading was there: the library then spins until it is
+  double restedMs = 0;           // time spent in delay()
+  int busyPasses = 0;            // rounds of loop() that neither paused nor took a reading
+  int readsDone = 0;
+  bool espNowUp = false;
+  int powerSave = -1;            // esp_wifi_set_ps, -1 = never called
+  int wakeWindow = 65535;        // esp_now_set_wake_window: 65535 = the radio listens all the time (the default)
+  int wakeInterval = 0;
 };
 static Board boards[BOARDS];
 static BoardId running = DISPLAY;
@@ -68,6 +79,7 @@ static uint8_t flash[BOARDS][4096];   // the "peer" area of each board
 // packet; a test adds more for the packets it wants to be late.
 static const double BASE_DELAY = 4;
 static std::function<double(int from, const CheckpointPacket &)> lateness;
+static double lastArrival[BOARDS];   // a board's radio sends one message after the other: none overtakes another
 
 uint32_t millis() { return (uint32_t)((world - boards[running].bootAt) * boards[running].rate); }
 // The display's button connects its pin to 3V3; a resistor holds the pin at GND while it is not pressed.
@@ -78,7 +90,7 @@ int digitalRead(int pin) {
   if (running == DISPLAY && pin == BUTTON_PIN) return buttonHeld ? HIGH : LOW;
   return HIGH;
 }
-void delay(uint32_t ms) { world += ms; }
+void delay(uint32_t ms) { world += ms; boards[running].restedMs += ms; }
 HostSerial Serial;
 HostWiFi WiFi;
 HostWire Wire;
@@ -124,16 +136,34 @@ esp_err_t esp_now_set_peer_rate_config(const uint8_t *, esp_now_rate_config_t *c
   return ESP_OK;
 }
 esp_err_t esp_now_register_recv_cb(esp_now_recv_cb_t callback) { displayReceive = callback; return ESP_OK; }
+esp_err_t esp_now_init() { boards[running].espNowUp = true; return ESP_OK; }
+esp_err_t esp_wifi_set_ps(wifi_ps_type_t type) { boards[running].powerSave = type; return ESP_OK; }
+esp_err_t esp_wifi_connectionless_module_set_wake_interval(uint16_t ms) { boards[running].wakeInterval = ms; return ESP_OK; }
+esp_err_t esp_now_set_wake_window(uint16_t ms) {
+  if (!boards[running].espNowUp) return -1;      // the real one refuses before esp_now_init()
+  boards[running].wakeWindow = ms;
+  return ESP_OK;
+}
 esp_err_t esp_now_send(const uint8_t *, const uint8_t *data, size_t length) {
   CheckpointPacket p = {};
   memcpy(&p, data, std::min(length, sizeof(p)));
   const double extra = lateness ? lateness(running, p) : 0;
-  if (extra >= 0) air.push_back({world + BASE_DELAY + extra, running, {data, data + length}});   // < 0: lost
+  if (extra >= 0) {                                                                                // < 0: lost
+    lastArrival[running] = std::max(world + BASE_DELAY + extra, lastArrival[running] + 0.01);
+    air.push_back({lastArrival[running], running, {data, data + length}});
+  }
   return ESP_OK;
 }
+bool VL53L0X::init() { return !boards[running].silent; }
+bool VL53L0X::timeoutOccurred() { return boards[running].timedOut; }
 uint16_t VL53L0X::readRangeContinuousMillimeters() {
-  world += 33;
   Board &b = boards[running];
+  b.timedOut = b.silent;
+  if (b.silent) { world += 100; return 65535; }        // the 100 ms timeout the program sets
+  if (world < b.readyAt) { b.earlyReads++; world = b.readyAt; }
+  const double measured = b.readyAt > 0 ? b.readyAt : world;   // when the sensor saw what it reports
+  b.readyAt = world + 33;
+  b.readsDone++;
   Reading r = {b.distance, (uint8_t)(b.distance >= 8000 ? 4 : 11)};
   if (!b.script.empty()) { r = b.script.front(); b.script.pop_front(); }
   else if (b.noiseMm > 0 && r.mm < 8000) {
@@ -143,10 +173,14 @@ uint16_t VL53L0X::readRangeContinuousMillimeters() {
   }
   if (b.failEvery && ++b.readings % b.failEvery == 0) r = FAILED;
   b.status = r.status;
-  if (r.status == 11 && r.mm < 1000 && b.sawRider < 0) b.sawRider = world;
+  if (r.status == 11 && r.mm < 1000 && b.sawRider < 0) b.sawRider = measured;
   return r.mm;
 }
-uint8_t VL53L0X::readReg(uint8_t reg) { return reg == RESULT_RANGE_STATUS ? (uint8_t)(boards[running].status << 3) : 0; }
+uint8_t VL53L0X::readReg(uint8_t reg) {
+  const Board &b = boards[running];
+  if (reg == RESULT_INTERRUPT_STATUS) return !b.silent && world >= b.readyAt ? 0x04 : 0;
+  return reg == RESULT_RANGE_STATUS ? (uint8_t)(b.status << 3) : 0;
+}
 
 // Run everything, in time order, up to world time `until`.
 static void runUntil(double until) {
@@ -166,12 +200,16 @@ static void runUntil(double until) {
       air.erase(air.begin() + packet);
       running = DISPLAY;
       esp_now_recv_info_t info = {boards[p.from].mac};
-      displayReceive(&info, p.data.data(), (int)p.data.size());
+      if (world >= boards[DISPLAY].bootAt)   // a display that is not switched on yet hears nothing
+        displayReceive(&info, p.data.data(), (int)p.data.size());
     } else {
       running = (BoardId)who;
+      const double rested = boards[who].restedMs;
+      const int reads = boards[who].readsDone;
       if (who == DISPLAY) display::loop();
       else if (who == CP1) first::loop();
       else second::loop();
+      if (boards[who].restedMs == rested && boards[who].readsDone == reads) boards[who].busyPasses++;
       boards[who].nextLoop = world + 1;
     }
   }
@@ -575,6 +613,30 @@ int main() {
   boards[CP2].nextLoop = 1e18;   // switched off
   runUntil(world + 5000);
   check(showsSoon("b2.-.-"), "a checkpoint that is off shows b2:-- instead of being skipped");
+
+  // ---- power: the boards rest when there is nothing to do ----
+  for (int i = 0; i < BOARDS; i++) boards[i].nextLoop = world + 1;
+  bootAndWait(CP1, 1750);
+  bootAndWait(CP2, 1750);
+  for (Board &b : boards) { b.earlyReads = 0; b.busyPasses = 0; b.restedMs = 0; }
+  runUntil(world + 5000);
+  check(boards[CP1].earlyReads == 0 && boards[CP2].earlyReads == 0,
+        "a checkpoint asks the sensor only when a reading is there, so the library never spins");
+  check(boards[CP1].restedMs > 1000 && boards[CP2].restedMs > 1000 && boards[CP1].busyPasses == 0 &&
+        boards[CP2].busyPasses == 0, "and pauses in between");
+  check(boards[DISPLAY].restedMs > 1000 && boards[DISPLAY].busyPasses == 0, "the display pauses between rounds of its loop");
+  check(boards[DISPLAY].wakeWindow == 65535 && boards[DISPLAY].powerSave != WIFI_PS_MAX_MODEM,
+        "the display's radio never sleeps: it must hear every crossing");
+
+  // ---- a sensor that stops answering is still noticed ----
+  boards[CP1].out.clear();
+  boards[CP1].silent = true;
+  runUntil(world + 4000);
+  check(said(CP1, "Sensor lost") && display::sensorState(0, display::sources[0].lastSeen) == display::SS_FAULT,
+        "a sensor that stops giving readings shows as E");
+  boards[CP1].silent = false;
+  runUntil(world + 10000);
+  check(isReady(0), "and the checkpoint comes back when it answers again");
 
   printf("%d passed, %d failed\n", passed, failed);
   return failed ? 1 : 0;
