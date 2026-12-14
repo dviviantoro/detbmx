@@ -24,6 +24,7 @@ uint32_t lastChangeMs = 0;
 
 gate::View shown;            // what the gauges last drew
 bool       shownValid = false;
+bool       shownFull = false;
 
 uint32_t tintColor(gate::Tint tint) {
     switch (tint) {
@@ -71,6 +72,7 @@ void lightBarSelfTest() {
 
 void lightBarStart(uint32_t now) {
     allOff();
+    strip.setBrightness(LED_BRIGHTNESS);   // the status panel may have left it dim
     lightRing(0);
     lit = 1;
     lastChangeMs = now;
@@ -92,8 +94,9 @@ void lightBarUpdate(uint32_t now) {
 
 bool lightBarBusy() { return lit != 0; }
 
-void lightBarShow(const gate::View &view) {
-    if (shownValid && memcmp(&view, &shown, sizeof(view)) == 0) return;
+void lightBarShow(const gate::View &view, bool full) {
+    if (shownValid && full == shownFull && memcmp(&view, &shown, sizeof(view)) == 0) return;
+    strip.setBrightness(full ? LED_BRIGHTNESS : PANEL_BRIGHTNESS);   // applies to the colours set after it
     strip.clear();
     for (uint8_t r = 0; r < RING_COUNT; r++) {
         const gate::RingView &ring = view.ring[r];
@@ -101,5 +104,6 @@ void lightBarShow(const gate::View &view) {
     }
     strip.show();
     shown = view;
+    shownFull = full;
     shownValid = true;
 }

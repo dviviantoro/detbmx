@@ -18,5 +18,6 @@ void lightBarUpdate(uint32_t now);
 // True while the start sequence owns the rings (it runs, then holds LIGHT_HOLD_MS after green).
 bool lightBarBusy();
 
-// Draws the battery gauges and the controller's mark. Only touches the LEDs when the picture changes.
-void lightBarShow(const gate::View &view);
+// Draws the battery gauges and the controller's mark, at PANEL_BRIGHTNESS, or as bright as the start light when `full`
+// (a battery check). Only touches the LEDs when the picture or the brightness changes.
+void lightBarShow(const gate::View &view, bool full);

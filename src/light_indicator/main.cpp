@@ -149,6 +149,6 @@ void loop() {
     }
 
     lightBarUpdate(now);
-    if (!lightBarBusy()) lightBarShow(view.frame(now));
+    if (!lightBarBusy()) lightBarShow(view.frame(now), view.checking(now));
     delay(1);   // lets the chip idle; "go" is noticed at most 1 ms later
 }

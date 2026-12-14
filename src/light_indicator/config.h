@@ -12,7 +12,9 @@
 #define NEO_PIN              4
 #define RING_COUNT           4
 #define LEDS_PER_RING        12
-#define LED_BRIGHTNESS       100    // 0-255
+#define LED_BRIGHTNESS       100    // 0-255: the start light, the power-up test and the battery check
+#define PANEL_BRIGHTNESS     30     // 0-255: the status rings between starts, which are lit all day. Raise it if they are
+                                    // hard to read in the sun
 // If the red and green rings look swapped, change this to NEO_RGB.
 #define LED_ORDER            NEO_GRB
 
