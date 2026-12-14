@@ -71,7 +71,7 @@ sequenceDiagram
     Note over M,S: each releases its own magnet at once
     M-->>L: go, to its own light
     S-->>L: go, to its own light
-    Note over L: red, yellow, yellow, green, 0.1 s apart, on for 5 s
+    Note over L: red, yellow, yellow, green, 0.12 s apart (one per beep), on for 5 s
     Note over M,S: after 4 s the magnets hold again
 ```
 

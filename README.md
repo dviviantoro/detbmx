@@ -96,7 +96,7 @@ Then, for every start:
 2. **Hold the master's pedal for 0.5 s.** The slave's pedal does nothing.
 3. Every controller plays the **"ready" voice** (about 5.5 s).
 4. The master waits a random **2 to 6 s**, then tells the others to go.
-5. **Go:** every controller starts the tones and, at the same moment (`GATE_DROP_AT_MS` = 0), releases its magnet (the gate drops) and sends "go" by radio to **its own light indicator** (rings light from the bottom up: red, yellow, yellow, green, 100 ms apart). The beeps give no countdown: the only warning is the "ready" voice and the random wait.
+5. **Go:** every controller starts the tones and, at the same moment (`GATE_DROP_AT_MS` = 0), releases its magnet (the gate drops) and sends "go" by radio to **its own light indicator** (rings light from the bottom up: red, yellow, yellow, green, one with each beep, 120 ms apart). The beeps give no countdown: the only warning is the "ready" voice and the random wait.
 6. After **4 s** the magnet is energized again, so the gate can be lifted back and sticks. The lights go off 5 s after green.
 
 | Situation | What a pedal does |
@@ -277,7 +277,7 @@ The chain starts at the top ring and the lamp works from the bottom, so the test
 | 1 `rings` | One ring at a time, from the bottom up, then filling up from the bottom |
 | 2 `leds` | One LED at a time round every ring. LED 1 is the first LED of each ring in the chain |
 | 3 `colours` | Every ring red, then green, then blue. If red and green look swapped, set `LED_ORDER` to `NEO_RGB` |
-| 4 `start` | The start light from the bottom: red, yellow, yellow, green, 100 ms apart, held for 3 s |
+| 4 `start` | The start light from the bottom: red, yellow, yellow, green, 120 ms apart, held for 3 s |
 | 5 `battery` | A live gauge of the battery on ring 2 from the bottom, where the light indicator shows its own: 1 to 12 LEDs, green good, yellow medium, red low, blinking red nearly empty, three purple LEDs with no reading |
 
 The serial monitor also prints the battery voltage, its level and the millivolts GPIO0 sees every 5 s, the same way as in the gate controller test (see there for the calibration). The millivolts let you check the divider with a multimeter: pack voltage divided by 6.556 should match them. With no reading it says every 2 s what GPIO0 sees in millivolts: a 12.6 V pack gives about 1900 mV, so a value near 350 to 450 mV means no voltage reaches the pin (battery off, a loose wire on GPIO0, or the battery minus not joined to the ESP32 ground). Type 1 to 5 in the serial monitor to repeat only that pattern, and `a` to run all of them again. If your chain starts at the bottom ring instead, set `CHAIN_STARTS_AT_TOP` to `false`.
@@ -306,7 +306,7 @@ Set in [src/gate_controller/config.h](src/gate_controller/config.h), [src/light_
 | `FOOT_HOLD_MS` | 500 | How long the pedal must be held to start a run |
 | `MASTER_HOLD_MS` | 3000 | Held this long with another controller connected: this one is the master |
 | `SLAVE_AFTER_MS` | 1000 | A slave says "I am slave" this long after the master has finished |
-| `GATE_DROP_AT_MS` | 0 | Time from the start of the "go" clip to magnet and light. 0 = with the first beep; 860 = where the long tone starts |
+| `GATE_DROP_AT_MS` | 0 | Time from the start of the "go" clip to magnet and light. 0 = with the first beep; 360 = where the long tone starts |
 | `GATE_DROP_MS` | 4000 | How long the magnet stays released |
 | `FOLLOW_TIMEOUT_MS` | 15000 | A slave gives up a run when the master's "go" never comes |
 | `RANDOM_DELAY_MIN_MS`, `RANDOM_DELAY_MAX_MS` | 2000, 6000 | The random wait, chosen by the master |
@@ -318,7 +318,7 @@ Set in [src/gate_controller/config.h](src/gate_controller/config.h), [src/light_
 | `BATTERY_CHECK_HOLD_MS` | 1000 | Both volume buttons held this long: the light runs a battery check (its battery rings show anyway) |
 | `BAT_EMPTY_MV`, `BAT_FULL_MV` | 10200, 12600 | Light indicator: the voltages for one LED and for all twelve |
 | `BAT_SENSE`, `BAT_DIVIDER_RATIO`, `BAT_CALIBRATION` | 1, 6.556, 1.0 | Light indicator: is the divider on GPIO0 built, its ratio, and a multimeter correction |
-| `LIGHT_STEP_MS`, `LIGHT_HOLD_MS` | 100, 5000 | Time between rings, and how long all rings stay on |
+| `LIGHT_STEP_MS`, `LIGHT_HOLD_MS` | 120, 5000 | Time between rings, and how long all rings stay on |
 | `ESPNOW_CHANNEL`, `RS485_BAUD` | 1, 115200 | Radio channel and cable speed |
 
 ### Safety

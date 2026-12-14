@@ -201,9 +201,9 @@ const links = (w) => w.g.map((g) => g._lightLink());
   const goAt = d[0].at;
   w.sim.advanceTo(goAt + 20);
   ok(w.l[0].rings.join() === 'false,false,false,true' && w.l[1].rings.join() === 'false,false,false,true', 'both lights start with the release', [w.l[0].rings, w.l[1].rings]);
-  w.sim.advanceTo(goAt + 130); ok(w.l[0].rings.join() === 'false,false,true,true', 'light 1: then yellow, one ring up', w.l[0].rings);
-  w.sim.advanceTo(goAt + 230); ok(w.l[0].rings.join() === 'false,true,true,true', 'light 1: yellow again');
-  w.sim.advanceTo(goAt + 330); ok(w.l[0].rings.join() === 'true,true,true,true', 'light 1: green on top');
+  w.sim.advanceTo(goAt + CFG.LIGHT_STEP_MS + 30); ok(w.l[0].rings.join() === 'false,false,true,true', 'light 1: then yellow, one ring up', w.l[0].rings);
+  w.sim.advanceTo(goAt + 2 * CFG.LIGHT_STEP_MS + 30); ok(w.l[0].rings.join() === 'false,true,true,true', 'light 1: yellow again');
+  w.sim.advanceTo(goAt + 3 * CFG.LIGHT_STEP_MS + 30); ok(w.l[0].rings.join() === 'true,true,true,true', 'light 1: green on top');
   w.sim.advanceTo(goAt + 5200); ok(w.l[0].rings.every(Boolean), 'the rings stay on for 5 s after green');
   w.sim.advanceTo(goAt + 5400); ok(w.l[0].rings.every((r) => !r), 'the rings go out 5 s after green', w.l[0].rings);
   ok(w.l[0].goCount === 1 && w.l[1].goCount === 1, 'each light ran once');
@@ -362,7 +362,7 @@ const links = (w) => w.g.map((g) => g._lightLink());
   until(w.sim, () => w.l[0].lit > 0, 20000);
   const on = () => w.l[0].rings.map((v) => (v ? 1 : 0)).join('');    // chain order: top ring first
   const seen = [on()];
-  for (let k = 0; k < 3; k++) { w.sim.advanceBy(100); seen.push(on()); }
+  for (let k = 0; k < 3; k++) { w.sim.advanceBy(CFG.LIGHT_STEP_MS); seen.push(on()); }
   ok(seen.join(' ') === '0001 0011 0111 1111', 'the start light fills from the bottom ring up', seen);
   ok(G.RING_COLORS.join(' ') === 'green yellow yellow red', 'from the bottom: red, yellow, yellow, green', G.RING_COLORS);
 }
@@ -507,6 +507,25 @@ for (const loss of [5, 30]) {
   w.sim.setGatePower(0, false); w.sim.setGatePower(0, true); w.sim.advanceBy(8000);
   const seen = new Set(); for (let k = 0; k < 20; k++) { w.sim.advanceBy(100); seen.add(w.l[0].gauge[CFG.READY_RING].tint); }
   ok(seen.has('red') && seen.has('off') && seen.size === 2, 'no sound: blinking red, never ready', [...seen]);
+}
+
+// ------------------------------------------------------------------ the "go" sound, as the triggers need it
+// Magnet and light trigger as the sound starts, so the first beep has to start there too.
+{
+  const wavFile = fs.readFileSync(path.join(__dirname, '../data/go.wav'));
+  const at = wavFile.indexOf('data', 12), n = wavFile.readUInt32LE(at + 4) / 2;     // 16 kHz, mono, 16 bit
+  const s = Array.from({ length: n }, (_, i) => wavFile.readInt16LE(at + 8 + 2 * i));
+  const peak = s.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+  const beeps = [];              // ms where each beep starts: loud after quiet, in 5 ms windows
+  let quiet = true;
+  for (let i = 0; i < n; i += 80) {
+    const w = s.slice(i, i + 80), level = Math.sqrt(w.reduce((a, v) => a + v * v, 0) / w.length) / peak;
+    if (quiet && level > 0.3) { beeps.push(i / 16); quiet = false; } else if (level < 0.15) quiet = true;
+  }
+  ok(beeps.length === 4, 'the go sound has four beeps', beeps);
+  ok(beeps[0] <= 20, 'the first beep starts with the sound, where magnet and light trigger', beeps[0]);
+  ok(beeps.every((t, k) => near(t - beeps[0], k * CFG.LIGHT_STEP_MS, 5)), 'each light ring comes on with its beep', beeps);
+  ok(near(n / 16, CFG.GO_CLIP_MS, 1), 'the simulator knows the length of the go sound', n / 16);
 }
 
 console.log(fail ? 'FAILED' : 'ALL OK', pass + ' passed, ' + fail + ' failed');

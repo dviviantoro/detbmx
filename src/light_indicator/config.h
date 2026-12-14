@@ -21,7 +21,7 @@
 // ---------------------------------------------------------------------------
 // Timing, ms
 // ---------------------------------------------------------------------------
-#define LIGHT_STEP_MS        100    // between one ring and the next
+#define LIGHT_STEP_MS        120    // between one ring and the next: the beeps of go.wav are 120 ms apart
 #define LIGHT_HOLD_MS        5000   // all rings stay on after green
 #define SELF_TEST_STEP_MS    300    // boot test, per ring
 

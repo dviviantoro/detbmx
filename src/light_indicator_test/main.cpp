@@ -11,7 +11,7 @@
 //   1  rings    One ring at a time, bottom to top, then filling up from the bottom.
 //   2  leds     One LED at a time round every ring, to see the order of the 12 LEDs.
 //   3  colours  Every ring red, then green, then blue, to check the colour order.
-//   4  start    The start light, from the bottom: red, yellow, yellow, green, 100 ms apart, held for 3 s.
+//   4  start    The start light, from the bottom: red, yellow, yellow, green, 120 ms apart, held for 3 s.
 //   5  battery  A live gauge of the battery on ring 2 from the bottom, where the light indicator shows its own.
 //
 // All five run in turn, again and again. Type 1 to 5 in the serial monitor (115200) to repeat only that one,
@@ -37,7 +37,7 @@ constexpr uint8_t  BRIGHTNESS = 100;   // 0-255, the light indicator's value
 // true: the first ring of the chain is the top ring. false: it is the bottom ring.
 constexpr bool CHAIN_STARTS_AT_TOP = true;
 
-constexpr uint32_t STEP_MS = 100;      // between two rings of the start light, like LIGHT_STEP_MS
+constexpr uint32_t STEP_MS = 120;      // between two rings of the start light, like LIGHT_STEP_MS
 constexpr uint32_t HOLD_MS = 3000;     // how long the start light stays on
 
 // If the red and green rings look swapped, change this to NEO_RGB.

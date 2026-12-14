@@ -38,12 +38,12 @@
     // gate_protocol.h
     RANDOM_DELAY_MIN_MS: 2000, RANDOM_DELAY_MAX_MS: 6000,
     // the clips in data/ and the silence that flushes the audio buffer
-    READY_CLIP_MS: 5540, GO_CLIP_MS: 3044, MASTER_CLIP_MS: 1330, SLAVE_CLIP_MS: 1330, AUDIO_FLUSH_MS: 90,
+    READY_CLIP_MS: 5540, GO_CLIP_MS: 2556, MASTER_CLIP_MS: 1330, SLAVE_CLIP_MS: 1330, AUDIO_FLUSH_MS: 90,
     // about 25 bytes at 115200 baud, rounded up; the radio takes a few milliseconds to confirm
     WIRE_MS: 3, RADIO_MS: 4,
     SETUP_REST_MS: 60,                                 // boot: setup() of a controller
     // light indicator
-    LIGHT_STEP_MS: 100, LIGHT_HOLD_MS: 5000, LIGHT_BOOT_MS: 400, RING_TEST_STEP_MS: 300,
+    LIGHT_STEP_MS: 120, LIGHT_HOLD_MS: 5000, LIGHT_BOOT_MS: 400, RING_TEST_STEP_MS: 300,
     // battery view on the rings (lib/gate_protocol/light_view.h, src/light_indicator/config.h)
     RING_LEDS: 12, CONTROLLER_RING: 3, OWN_RING: 2,
     STATUS_RING: 0, READY_RING: 1, STATUS_LEDS: 3, STATUS_BLINK_MS: 250,   // role on the top ring, ready below it

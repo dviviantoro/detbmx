@@ -291,7 +291,7 @@ static void busRole() {
 // ---------------------------------------------------------------------------------
 
 constexpr uint32_t WIRE_MS = 3;          // a line takes this long on the cable
-constexpr uint32_t READY_MS = 5540, GO_MS = 3044, SPEAK_MS = 1330;   // lengths of the clips in data/
+constexpr uint32_t READY_MS = 5540, GO_MS = 2556, SPEAK_MS = 1330;   // lengths of the clips in data/
 
 struct Board : gate::RunIo {
     gate::RunController ctl{*this};

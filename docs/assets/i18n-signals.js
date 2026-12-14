@@ -60,7 +60,7 @@
     sg_t_boot: ["Switched on", "Saat dinyalakan"],
     sg_t_boot_d: ["The rings come on one by one and go off: all four work. Then the status panel appears.", "Cincin menyala satu per satu lalu padam: keempatnya berfungsi. Lalu panel status muncul."],
     sg_t_start: ["Start", "Start"],
-    sg_t_start_d: ["As its gate drops: from the bottom up, red, yellow, yellow, green, 0.1 s apart. On for 5 s, then dark.", "Saat gerbangnya jatuh: dari bawah ke atas, merah, kuning, kuning, hijau, selang 0,1 dtk. Menyala 5 dtk, lalu padam."],
+    sg_t_start_d: ["As its gate drops: from the bottom up, red, yellow, yellow, green, 0.12 s apart, one with each beep. On for 5 s, then dark.", "Saat gerbangnya jatuh: dari bawah ke atas, merah, kuning, kuning, hijau, selang 0,12 dtk, satu tiap bip. Menyala 5 dtk, lalu padam."],
     sg_t_check: ["Battery gauges", "Pengukur baterai"],
     sg_t_check_d: ["The two battery rings show this all the time: more LEDs = fuller, all 12 = full. Holding both volume buttons of the controller adds only a purple bottom ring if the controller is silent.", "Dua cincin baterai selalu menampilkan ini: makin banyak LED = makin penuh, ke-12 = penuh. Menahan kedua tombol volume pengendali hanya menambah cincin bawah ungu kalau pengendali tidak terdengar."],
     sg_t_idle: ["Waiting for a start", "Menunggu start"],
