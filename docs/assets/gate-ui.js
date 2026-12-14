@@ -14,7 +14,6 @@
   var sim = null;
   var vnow = 0, speed = 1;
   var scene = null, sceneState = 'idle';   // idle | loading | ready | failed
-  var COLORS = { off: '#17191f', red: '#ff3b30', green: '#2ee59d', blue: '#3ea6ff', yellow: '#ffc414', purple: '#b06aff', white: '#ffffff' };
 
   // ---------- the serial monitor ----------
   var monLines = [];
@@ -245,9 +244,6 @@
   $('gsim-cmd-form').addEventListener('submit', function (e) { e.preventDefault(); runCommand(cmdIn.value); cmdIn.value = ''; });
 
   // ---------- the sentence beside the controllers ----------
-  var LED1_KEYS = ['', 'g_l1crit', 'g_l1low', 'g_l1mid', 'g_l1good'];
-  var LED2_KEYS = ['g_l2unk', 'g_l2ok', 'g_l2lost'];
-  var LED3_KEYS = { audioFault: 'g_l3fault', master: 'g_l3master', slave: 'g_l3slave', noMaster: 'g_l3nomaster', alone: 'g_l3alone', waiting: 'g_l3wait' };
   var STATE_KEY = { audioFault: 'g_stFault', master: 'g_stMaster', slave: 'g_stSlave', noMaster: 'g_stNoMaster', alone: 'g_stAlone', waiting: 'g_stWait' };
 
   function booting(g) { return g.on && sim.now < g.loopAt; }
@@ -314,7 +310,7 @@
   var units = [0, 1].map(function (i) {
     var root = document.querySelector('[data-gunit="' + i + '"]');
     var q = function (r) { return root.querySelector('[data-role=' + r + ']'); };
-    return { root: root, state: q('state'), leds: [q('led0'), q('led1'), q('led2')], vol: q('vol'), text: q('ledtext') };
+    return { root: root, state: q('state'), vol: q('vol') };
   });
 
   function readout() {
@@ -323,27 +319,14 @@
     var nw = nowNote();
     if (nowEl.textContent !== nw) nowEl.textContent = nw;
     units.forEach(function (u, i) {
-      var g = sim.gates[i], parts = [], st, txt;
+      var g = sim.gates[i], st;
       var booted = g.on && !booting(g);
-      u.leds.forEach(function (el, k) {
-        var c = COLORS[g.leds[k]] || COLORS.off;
-        if (el.getAttribute('data-c') !== c) { el.setAttribute('data-c', c); el.style.background = c; el.style.boxShadow = c === COLORS.off ? 'none' : '0 0 12px ' + c; }
-      });
-      if (!g.on) { st = t('g_stOff'); txt = t('g_l0'); }
-      else if (!booted) { st = t('g_stBoot'); txt = t('g_lBoot'); }
-      else {
-        var gs = g.gateState(g.ms());
-        st = t(STATE_KEY[gs]);
-        var lvl = g.level;
-        parts.push(t(lvl === Core.BAT_UNKNOWN ? 'g_l1none' : LED1_KEYS[lvl]));
-        parts.push(t(LED2_KEYS[g._lightLink()]));
-        parts.push(t(LED3_KEYS[gs]));
-        txt = parts.join(' · ');
-      }
+      if (!g.on) st = t('g_stOff');
+      else if (!booted) st = t('g_stBoot');
+      else st = t(STATE_KEY[g.gateState(g.ms())]);
       if (u.state.textContent !== st) u.state.textContent = st;
       var gsNow = booted ? g.gateState(g.ms()) : '';
       u.state.className = 'pill' + (gsNow === 'master' || gsNow === 'slave' || gsNow === 'noMaster' ? ' ready' : gsNow ? ' warn' : '');
-      if (u.text.textContent !== txt) u.text.textContent = txt;
       var vt = g.on ? t('g_vol', { v: g.volume, max: CFG.VOLUME_MAX }) : '';
       if (u.vol.textContent !== vt) u.vol.textContent = vt;
     });

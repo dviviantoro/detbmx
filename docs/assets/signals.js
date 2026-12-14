@@ -84,6 +84,8 @@
     },
     check: function (ms) { return gauges(ms, true, { v: 12.1 }, { v: 11.2 }); },
     idle: function (ms) { return gauges(ms, false, FINE, FINE2); },
+    master: function (ms) { return gauges(ms, false, FINE, FINE2, MASTER); },
+    slave: function (ms) { return gauges(ms, false, FINE, FINE2, SLAVE); },
     status: function (ms) {                                  // every state in turn
       var states = [WAITING, ALONE, NO_MASTER, MASTER, SLAVE, FAULT, null];
       return gauges(ms, false, FINE, FINE2, states[Math.floor(ms / 1400) % states.length]);

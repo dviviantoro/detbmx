@@ -89,7 +89,7 @@ Two gates side by side on the start hill. Each gate is held up by an electromagn
 
 Once, after switching on:
 
-1. **Hold one pedal for 3 s.** That controller becomes the **master** (third status light white) and says "I am master". One second after it has finished, the other says "I am slave" (blue). There is no gate number to set: every controller runs the same firmware.
+1. **Hold one pedal for 3 s.** That controller becomes the **master** (the top ring of its light turns white) and says "I am master". One second after it has finished, the other says "I am slave" (blue). There is no gate number to set: every controller runs the same firmware.
 
 Then, for every start:
 
@@ -108,7 +108,7 @@ Then, for every start:
 
 **Leaving:** unplug a slave's RS-485 cable and after about 3.5 s it works on its own again; plugged back in, it follows the master again. The master stays the master until it is switched off, so to choose another one, switch it off and on, then hold the other pedal. Switching a master off frees its slaves after about 3.5 s.
 
-A slave drops only after it has played "ready" for that run: one that is plugged in or unplugged halfway stays held (one that was already told "go" releases and holds again by itself). A controller whose sound clips cannot be read refuses to start a run (otherwise the gate would drop in silence) and says so with a blinking red third light. A controller that loses power or is reset drops its gate: **a gate held by a magnet falls whenever the magnet loses power.**
+A slave drops only after it has played "ready" for that run: one that is plugged in or unplugged halfway stays held (one that was already told "go" releases and holds again by itself). A controller whose sound clips cannot be read refuses to start a run (otherwise the gate would drop in silence) and the second ring of its light blinks red. A controller that loses power or is reset drops its gate: **a gate held by a magnet falls whenever the magnet loses power.**
 
 The rules are in [lib/gate_protocol/gate_run.h](lib/gate_protocol/gate_run.h), which has no hardware in it: the firmware, the host tests and the website's simulator follow the same ones.
 
@@ -127,22 +127,6 @@ flowchart LR
     C1 <-->|"RS-485, 115200 baud"| C2
 ```
 
-### The three small lights on each controller
-
-| Colour | Light 1: battery | Light 2: light indicator | Light 3: gate |
-|---|---|---|---|
-| Green | 11.4 V or more | answering | the other controller is heard, no master yet |
-| Yellow | 10.8 V or more | | no other controller heard |
-| Red | 10.2 V or more | not answering, or not paired | |
-| Blinking red | below 10.2 V | | sound fault: starts are disabled |
-| White | | | master |
-| Blue | | | slave: follows the master |
-| Purple | no reading (below 5 V) | not checked yet | just switched on |
-
-At power-up the three lights show red, then green, then blue. The battery limits suit a 3S lithium-ion pack (12.6 V full); change `BAT_*` in [src/gate_controller/config.h](src/gate_controller/config.h) for another type. The light indicator runs its own test at power-up: the rings come on from the bottom up, red, yellow, yellow, green, then all off.
-
-The three lights are not needed to use the kit: the light indicator shows the same things, so a controller can be built without them.
-
 ### What the light indicator shows between starts
 
 The light is the status panel of its gate set, always on: rings 1 and 2 show three LEDs as marks, rings 3 and 4 are battery gauges:
@@ -154,13 +138,13 @@ The light is the status panel of its gate set, always on: rings 1 and 2 show thr
 | 3 | **The light's own battery** |
 | 4 (bottom) | **The gate controller's battery**, dark while the controller is not heard |
 
-The status rings are dimmer than the start light, to save the battery (`PANEL_BRIGHTNESS`); a battery check is at full brightness.
+The status rings are dimmer than the start light, to save the battery (`PANEL_BRIGHTNESS`); a battery check is at full brightness. At power-up the rings come on from the bottom up, red, yellow, yellow, green, then all off.
 
 Every ring is dark from the "ready" voice until the start lights go out, so riders see nothing but the start light. The controller sends its state and its battery with every link check (`bmx_light,0,<decivolts>,<level>,<state>,`), about once a second and at once when the state changes.
 
 ### The batteries on the light indicators
 
-Rings 3 and 4 show how full each battery is: the more of the 12 LEDs are lit, the fuller it is, one LED at 10.2 V and all twelve (100%) at 12.6 V. The number comes from the voltage alone, so treat it as a guide, not a meter; a charging pack reads high. The colour is the level: green good, yellow medium, red low, blinking red nearly empty, with the limits at 11.4 V, 10.8 V and 10.2 V.
+Rings 3 and 4 show how full each battery is: the more of the 12 LEDs are lit, the fuller it is, one LED at 10.2 V and all twelve (100%) at 12.6 V. The number comes from the voltage alone, so treat it as a guide, not a meter; a charging pack reads high. The colour is the level: green good, yellow medium, red low, blinking red nearly empty, with the limits at 11.4 V, 10.8 V and 10.2 V. They suit a 3S lithium-ion pack (12.6 V full); change `BAT_*` in [src/gate_controller/config.h](src/gate_controller/config.h) and [src/light_indicator/config.h](src/light_indicator/config.h) for another type.
 
 If a battery cannot be read, its ring shows **3 purple LEDs**. The light drops the controller's ring when it has not heard the controller for 3.5 s, so an old reading never lingers; just after switching on, and while both volume buttons of a controller are held for 1 s, the dropped ring shows purple instead. A start always wins: every ring is dark then.
 
@@ -182,11 +166,10 @@ Signals marked (LS) go through the 4-channel logic level converter (the board is
 | GPIO3 | volume up, to 3V3 when pressed, 10 kΩ pull-down |
 | GPIO4 | MOSFET gate, high holds the gate |
 | GPIO5, 6, 7 | I2S amplifier BCLK, DIN, LRC |
-| GPIO8 | 3 status LEDs data (LS channel 1, 2.2 kΩ pull-up from HV1 to 5 V). A boot pin: the converter's pull-up keeps it high while the board starts |
 | GPIO20 | RS-485 RO, data out of the module (LS channel 3) |
 | GPIO21 | RS-485 DI, data into the module (LS channel 2) |
 
-The pedal and both volume buttons are pull-down: LOW at rest, HIGH when pressed. The pins are the ones of [the bench test](#bench-test-of-one-controller-gate_controller_test), which has been tried on hardware; GPIO8 is this program's own choice, the test has no status LEDs. The RS-485 module has to switch direction by itself (only TX and RX). A controller wired for an earlier version of this program sends on GPIO10: move that wire to GPIO21.
+The pedal and both volume buttons are pull-down: LOW at rest, HIGH when pressed. The pins are the ones of [the bench test](#bench-test-of-one-controller-gate_controller_test), which has been tried on hardware. The RS-485 module has to switch direction by itself (only TX and RX). A controller wired for an earlier version of this program sends on GPIO10: move that wire to GPIO21.
 
 **GPIO2 is a boot pin.** The ESP32-C3 datasheet says it does not decide the boot mode, but recommends pulling it up because of glitches. The volume down pull-down holds it LOW, and the board it was tried on starts normally. If a board does not start, disconnect the volume down wire and try again.
 
@@ -248,7 +231,7 @@ pio device monitor -e gate_controller_test    # every press and magnet change is
 
 The volume starts at 1, the quietest step, after every power-up or reset.
 
-Its pins are the real controller's (the table under Wiring above), without the status LEDs:
+Its pins are the real controller's (the table under Wiring above):
 
 | ESP32-C3 pin | Connects to |
 |---|---|
@@ -329,8 +312,8 @@ Set in [src/gate_controller/config.h](src/gate_controller/config.h), [src/light_
 | `FOLLOW_TIMEOUT_MS` | 15000 | A slave gives up a run when the master's "go" never comes |
 | `RANDOM_DELAY_MIN_MS`, `RANDOM_DELAY_MAX_MS` | 2000, 6000 | The random wait, chosen by the master |
 | `VOLUME_MIN`, `VOLUME_MAX`, `VOLUME_DEFAULT` | 1, 10, 1 | Volume steps. It starts at the quietest one and the level you choose is saved. There is no mute: riders must hear "ready". Each press beeps at the new level (higher is louder), except during a start |
-| `STATUS_LED_ORDER`, `LED_ORDER` | `NEO_GRB` | Change to `NEO_RGB` if red and green look swapped |
-| `STATUS_LED_BRIGHTNESS`, `LED_BRIGHTNESS`, `PANEL_BRIGHTNESS` | 40, 100, 30 | 0 to 255: the controller's three LEDs, the light's start light, and its status rings between starts |
+| `LED_ORDER` | `NEO_GRB` | Change to `NEO_RGB` if red and green look swapped |
+| `LED_BRIGHTNESS`, `PANEL_BRIGHTNESS` | 100, 30 | 0 to 255: the light's start light, and its status rings between starts |
 | `BAT_DIVIDER_RATIO`, `BAT_CALIBRATION` | 6.556, 1.0 | Divider ((100 kΩ + 18 kΩ) / 18 kΩ) and a correction from a multimeter reading |
 | `BAT_GOOD_V`, `BAT_MEDIUM_V`, `BAT_LOW_V` | 11.4, 10.8, 10.2 | Battery light thresholds (3S lithium-ion), in both config files |
 | `BATTERY_CHECK_HOLD_MS` | 1000 | Both volume buttons held this long: the light runs a battery check (its battery rings show anyway) |
@@ -349,10 +332,10 @@ Set in [src/gate_controller/config.h](src/gate_controller/config.h), [src/light_
 ### Known limits (gate controller)
 
 - Not tested on hardware: a start with a real gate on the magnets, the browser installers and the radio range. The 3D model's sizes are exaggerated for visibility.
-- The radio runs far below full power ([include/radio.h](include/radio.h): the light indicator at 8.5 dBm, the gate controller at 5 dBm), which shortens its range: keep each light indicator close to its controller and check that the controller's second light is green.
+- The radio runs far below full power ([include/radio.h](include/radio.h): the light indicator at 8.5 dBm, the gate controller at 5 dBm), which shortens its range: keep each light indicator close to its controller and check that the light's second ring is not blinking purple.
 - The two gates drop a few milliseconds apart (the master's "go" takes time on the cable). The 3D page shows the skew the simulator calculates; it has not been measured on real gates.
 - Two gates start together only once a master is chosen. The choice is not saved: choose again after switching the master off.
-- If the RS-485 cable breaks, the slave is on its own after about 3.5 s and the gates no longer start together. Its third light turns from blue to yellow: look before each race.
+- If the RS-485 cable breaks, the slave is on its own after about 3.5 s and the gates no longer start together. The top ring of its light turns from blue to yellow: look before each race.
 - No encryption or authentication on the radio or the cable.
 - The browser installer cannot change compile-time settings (such as the MOSFET polarity or LED order); use PlatformIO for those.
 - The original `countdown_timer` and `check_point` projects of the source repository are not part of this one.

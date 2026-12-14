@@ -219,7 +219,7 @@
       el.textContent = (n === d[1] ? '★ ' : '') + t('wiresLeft', { n: n, total: d[1] });
       el.style.color = n === d[1] ? 'var(--green)' : '';
     });
-    if (App.gateWiring) [['gl', 'count-glight'], ['gc', 'count-gctrl']].forEach(function (d) {
+    if (App.gateWiring) [['gl', 'count-glight'], ['gc2', 'count-gctrl']].forEach(function (d) {
       var total = App.gateWiring.total(d[0]), n = 0, el = $(d[1]);
       for (var i = 1; i <= total; i++) if (store[d[0] + '-' + i]) n++;
       if (!el) return;
@@ -305,26 +305,12 @@
   })();
 
   // ======================= start =======================
-  // the LED table turns into cards on a phone: each cell gets the name of its column
-  function labelTables() {
-    document.querySelectorAll('table.ledtable').forEach(function (tb) {
-      var heads = [].map.call(tb.querySelectorAll('thead th'), function (th) { return th.textContent; });
-      tb.querySelectorAll('tbody tr').forEach(function (tr) {
-        [].forEach.call(tr.querySelectorAll('td'), function (td, i) {
-          td.setAttribute('data-label', heads[i + 1] || '');
-          td.classList.toggle('none', td.textContent.trim() === '—');
-        });
-      });
-    });
-  }
-
   // the little SMIL animations of the build page are not covered by the CSS reduced-motion rule: stop them here
   if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
     document.querySelectorAll('.an svg').forEach(function (v) { if (v.pauseAnimations) v.pauseAnimations(); });
   }
 
   App.onLang(renderWiring);
-  App.onLang(labelTables);
   App.initMinis();
   App.i18nStart();
   route();

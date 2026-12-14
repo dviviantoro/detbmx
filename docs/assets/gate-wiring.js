@@ -22,15 +22,15 @@
         w: [[0, 0, 'green', '330 Ω'], [1, 1, 'blue'], [2, 2, 'amber'], [3, 3, 'purple']], x: 2 },
       { id: 'lbat', meter: { board: 'ESP32-C3', pin: 'GPIO0', r1: '100 kΩ', r2: '18 kΩ' }, x: 1 }
     ],
-    gc: [   // the gate controller (ESP32-C3)
+    gc2: [  // the gate controller (ESP32-C3); "2": renumbered, so ticks saved for the old numbers are not reused
       { id: 'camp', l: ['@gb_n_c3Rails', ['GPIO5', 'GPIO7', 'GPIO6', '5 V', 'GND']], r: ['@gb_n_amp', ['BCLK', 'LRC', 'DIN', 'VIN', 'GND']],
         w: [[0, 0, 'blue'], [1, 1, 'green'], [2, 2, 'purple'], [3, 3, 'red'], [4, 4, 'ink']], x: 1 },
       { id: 'cinp', l: ['ESP32-C3', ['3V3', 'GPIO1', 'GPIO3', 'GPIO2', '3V3']], r: ['@gb_n_inputs', ['@gb_n_pedA', '@gb_n_pedB', '@gb_n_volUp', '@gb_n_volDn', '@gb_n_btn33']],
         w: [[0, 0, 'amber'], [1, 1, 'blue'], [2, 2, 'green'], [3, 3, 'purple'], [4, 4, 'amber']], x: 3 },
-      { id: 'cconv', l: ['@gb_n_c3Rails', ['3V3', '5 V', 'GND', 'GPIO8', 'GPIO21', 'GPIO20']], r: ['@gb_n_conv', ['LV', 'HV', 'GND', 'LV1', 'LV2', 'LV3']],
-        w: [[0, 0, 'amber'], [1, 1, 'red'], [2, 2, 'ink'], [3, 3, 'blue'], [4, 4, 'green'], [5, 5, 'purple']], x: 0 },
-      { id: 'cout', l: ['@gb_n_conv', ['HV1', 'HV2', 'HV3']], r: ['@gb_n_outs', ['LED 1 DIN', 'RS-485 DI', 'RS-485 RO']],
-        w: [[0, 0, 'blue'], [1, 1, 'green'], [2, 2, 'purple']], x: 4 },
+      { id: 'cconv', l: ['@gb_n_c3Rails', ['3V3', '5 V', 'GND', 'GPIO21', 'GPIO20']], r: ['@gb_n_conv', ['LV', 'HV', 'GND', 'LV2', 'LV3']],
+        w: [[0, 0, 'amber'], [1, 1, 'red'], [2, 2, 'ink'], [3, 3, 'green'], [4, 4, 'purple']], x: 0 },
+      { id: 'cout', l: ['@gb_n_conv', ['HV2', 'HV3']], r: ['@gb_n_outs', ['RS-485 DI', 'RS-485 RO']],
+        w: [[0, 0, 'green'], [1, 1, 'purple']], x: 1 },
       { id: 'cbat', meter: { board: 'ESP32-C3', pin: 'GPIO0', r1: '100 kΩ', r2: '18 kΩ' }, x: 1 },
       { id: 'cmag', l: ['@gb_n_mos', ['Signal', 'GND', '@gb_n_mosOut']], r: ['@gb_n_c3Mag', ['GPIO4', 'GND', '@gb_n_magMinus']],
         w: [[0, 0, 'blue'], [1, 1, 'ink'], [2, 2, 'amber']], x: 3 },
@@ -91,7 +91,7 @@
   }
 
   function render() {
-    [['gl', 'gwires-light'], ['gc', 'gwires-ctrl']].forEach(function (d) {
+    [['gl', 'gwires-light'], ['gc2', 'gwires-ctrl']].forEach(function (d) {
       var host = document.getElementById(d[1]);
       if (!host) return;
       var html = '', n = 1;

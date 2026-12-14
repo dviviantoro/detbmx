@@ -281,7 +281,6 @@
         c.fillStyle = '#8b94a3'; c.font = '800 24px ' + FONT;
         c.fillText('DETBMX', 36, 118);
         c.textAlign = 'center'; c.fillStyle = '#c8cfdb'; c.font = '700 22px ' + FONT;
-        [[0.04, 'BAT'], [0.12, 'LINK'], [0.2, 'GATE']].forEach(function (a) { c.fillText(a[1], (a[0] + 0.31) / 0.62 * w + 0, (0.18 - 0.045) / 0.36 * h); });
         c.fillText('VOL', (-0.22 + 0.31) / 0.62 * w, (0.18 + 0.02) / 0.36 * h);
         // speaker grille
         c.fillStyle = '#0a0b0e';
@@ -303,16 +302,6 @@
       face.position.set(0, BY, 0.1225);
       face.receiveShadow = true;
       g.add(face);
-      // three status LEDs
-      var leds = [0.04, 0.12, 0.2].map(function (x) {
-        var bezel = mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.012, 20), darkgrey, x + 0.0, BY + 0.115 - 0.0, 0.126);
-        bezel.rotation.x = Math.PI / 2;
-        g.add(bezel);
-        var l = mesh(new THREE.SphereGeometry(0.027, 14, 12), basic(0x17191f), x, BY + 0.115, 0.134);
-        l.castShadow = false;
-        g.add(l);
-        return l;
-      });
       // volume buttons
       var vol = [-1, 1].map(function (dir) {
         var x = -0.255 + (dir > 0 ? 0.07 : 0) + 0.0, y = BY - 0.07;
@@ -348,7 +337,7 @@
       });
       pickAll(g, 'ctrl', i);
       proxy(g, new THREE.BoxGeometry(0.66, 0.4, 0.28), 0, BY, 0, 'ctrl', i);
-      return { i: i, group: g, rocker: rocker, leds: leds, vol: vol, waves: waves, BY: BY };
+      return { i: i, group: g, rocker: rocker, vol: vol, waves: waves, BY: BY };
     });
 
     // ---------------------------------------------------------------- pedals
@@ -955,7 +944,6 @@
       // controllers
       ctrls.forEach(function (c, i) {
         var g = sim.gates[i];
-        c.leds.forEach(function (l, k) { l.material.color.setHex(COLORS[g.leds[k]] || COLORS.off); });
         c.rocker.rotation.z = lerp(c.rocker.rotation.z, g.on ? -0.32 : 0.32, ease(0.3, dtMs));
         c.vol.forEach(function (v) {
           v.press = Math.max(0, v.press - dtMs / 160);
@@ -1086,7 +1074,6 @@
         else if ((m = /^vol([01])(up|dn)$/.exec(name))) { var c = ctrls[+m[1]]; v.set(CTRL_POS[+m[1]].x - 0.255 + (m[2] === 'up' ? 0.07 : 0), H + c.BY - 0.07, CTRL_POS[+m[1]].z + 0.14); }
         else if ((m = /^power([01])$/.exec(name))) v.set(CTRL_POS[+m[1]].x + 0.2, H + 0.4, CTRL_POS[+m[1]].z - 0.02);
         else if ((m = /^ctrl([01])$/.exec(name))) v.set(CTRL_POS[+m[1]].x - 0.2, H + 0.3, CTRL_POS[+m[1]].z + 0.12);
-        else if ((m = /^led([01])([012])$/.exec(name))) v.set(CTRL_POS[+m[1]].x + [0.04, 0.12, 0.2][+m[2]], H + 0.315, CTRL_POS[+m[1]].z + 0.14);
         else if ((m = /^plug([01])$/.exec(name))) v.copy(bus.plugs[+m[1]].position);
         else if ((m = /^lpower([01])$/.exec(name))) v.set(towers[+m[1]].group.position.x + 0.17, 0.21, towers[+m[1]].group.position.z);
         else if ((m = /^tower([01])$/.exec(name))) v.set(towers[+m[1]].group.position.x, 1.2, towers[+m[1]].group.position.z);

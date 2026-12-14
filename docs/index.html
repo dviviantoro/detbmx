@@ -711,13 +711,11 @@
           <div class="gunits">
             <div class="gunit" data-gunit="0">
               <div class="gu-head"><b data-t="g_ctrl1"></b><span class="pill" data-role="state"></span></div>
-              <div class="gu-leds"><span class="gled" data-role="led0"></span><span class="gled" data-role="led1"></span><span class="gled" data-role="led2"></span><span class="gu-vol" data-role="vol"></span></div>
-              <p class="gu-txt" data-role="ledtext"></p>
+              <p class="gu-vol" data-role="vol"></p>
             </div>
             <div class="gunit" data-gunit="1">
               <div class="gu-head"><b data-t="g_ctrl2"></b><span class="pill" data-role="state"></span></div>
-              <div class="gu-leds"><span class="gled" data-role="led0"></span><span class="gled" data-role="led1"></span><span class="gled" data-role="led2"></span><span class="gu-vol" data-role="vol"></span></div>
-              <p class="gu-txt" data-role="ledtext"></p>
+              <p class="gu-vol" data-role="vol"></p>
             </div>
           </div>
           <p class="say" id="gsim-say" aria-live="polite"></p>
@@ -836,7 +834,6 @@
             <li><svg class="icon"><use href="#i-speaker"/></svg><span data-t="g_pDac"></span></li>
             <li><svg class="icon"><use href="#i-pedal"/></svg><span data-t="g_pPedal"></span></li>
             <li><svg class="icon"><use href="#i-btn"/></svg><span data-t="g_pVolBtn"></span></li>
-            <li><svg class="icon"><use href="#i-led"/></svg><span data-t="g_pStatus"></span></li>
             <li><svg class="icon"><use href="#i-wire"/></svg><span data-t="g_pConv"></span></li>
             <li><svg class="icon"><use href="#i-wire"/></svg><span data-t="g_pRs"></span></li>
             <li><svg class="icon"><use href="#i-magnet"/></svg><span data-t="g_pMag"></span></li>
@@ -954,7 +951,6 @@
           <tr><td>GPIO3</td><td data-t="g_pin3"></td></tr>
           <tr><td>GPIO4</td><td data-t="g_pin4"></td></tr>
           <tr><td>GPIO5 · 6 · 7</td><td data-t="g_pin5"></td></tr>
-          <tr><td>GPIO8</td><td data-t="g_pin8"></td></tr>
           <tr><td>GPIO20</td><td data-t="g_pin20"></td></tr>
           <tr><td>GPIO21</td><td data-t="g_pin21"></td></tr>
         </table>
@@ -1123,10 +1119,10 @@
       <h3 class="mid" data-t="g_linkTitle"></h3>
       <p data-t="g_linkIntro"></p>
       <div class="minis">
-        <div class="mini good"><div class="lrow"><i class="gled" style="background:#2ee59d;box-shadow:0 0 12px #2ee59d"></i><i class="gled" style="background:#2ee59d;box-shadow:0 0 12px #2ee59d"></i><i class="gled" style="background:#2ee59d;box-shadow:0 0 12px #2ee59d"></i></div><p data-t="g_okAll"></p></div>
-        <div class="mini bad"><div class="lrow"><i class="gled" style="background:#2ee59d;box-shadow:0 0 12px #2ee59d"></i><i class="gled" style="background:#2ee59d;box-shadow:0 0 12px #2ee59d"></i><i class="gled" style="background:#ffc414;box-shadow:0 0 12px #ffc414"></i></div><p data-t="g_notHeard"></p></div>
-        <div class="mini bad"><div class="lrow"><i class="gled" style="background:#2ee59d;box-shadow:0 0 12px #2ee59d"></i><i class="gled" style="background:#ff3b30;box-shadow:0 0 12px #ff3b30"></i><i class="gled" style="background:#2ee59d;box-shadow:0 0 12px #2ee59d"></i></div><p data-t="g_noLight"></p></div>
-        <div class="mini bad"><div class="lrow"><i class="gled" style="background:#2ee59d;box-shadow:0 0 12px #2ee59d"></i><i class="gled" style="background:#2ee59d;box-shadow:0 0 12px #2ee59d"></i><i class="gled blink" style="background:#ff3b30;box-shadow:0 0 12px #ff3b30"></i></div><p data-t="g_audioBad"></p></div>
+        <div class="mini good"><span class="rings2" aria-hidden="true"><span class="trio" style="--c:#2ee59d"><i></i><i></i><i></i></span><span class="trio off"><i></i><i></i><i></i></span></span><p data-t="g_okAll"></p></div>
+        <div class="mini bad"><span class="rings2" aria-hidden="true"><span class="trio" style="--c:#ffc414"><i></i><i></i><i></i></span><span class="trio" style="--c:#22e3ff"><i></i><i></i><i></i></span></span><p data-t="g_notHeard"></p></div>
+        <div class="mini bad"><span class="rings2" aria-hidden="true"><span class="trio off"><i></i><i></i><i></i></span><span class="trio blink" style="--c:#b06aff"><i></i><i></i><i></i></span></span><p data-t="g_noLight"></p></div>
+        <div class="mini bad"><span class="rings2" aria-hidden="true"><span class="trio off"><i></i><i></i><i></i></span><span class="trio blink" style="--c:#ff3b30"><i></i><i></i><i></i></span></span><p data-t="g_audioBad"></p></div>
       </div>
       <div class="tip"><p data-t="g_ledNote"></p></div>
 
@@ -1226,18 +1222,12 @@
 
       <h3 class="mid" data-t="g_ledsTitle"></h3>
       <p data-t="g_ledsIntro"></p>
-      <table class="ledtable">
-        <thead><tr><th></th><th data-t="g_led1"></th><th data-t="g_led2"></th><th data-t="g_led3"></th></tr></thead>
-        <tbody>
-          <tr><th><i class="gled" style="background:#2ee59d"></i> <span data-t="g_cGreen"></span></th><td data-t="g_t1green"></td><td data-t="g_t2green"></td><td data-t="g_t3green"></td></tr>
-          <tr><th><i class="gled" style="background:#ffc414"></i> <span data-t="g_cYellow"></span></th><td data-t="g_t1yellow"></td><td>—</td><td data-t="g_t3yellow"></td></tr>
-          <tr><th><i class="gled" style="background:#ff3b30"></i> <span data-t="g_cRed"></span></th><td data-t="g_t1red"></td><td data-t="g_t2red"></td><td>—</td></tr>
-          <tr><th><i class="gled blink" style="background:#ff3b30"></i> <span data-t="g_cBlink"></span></th><td data-t="g_t1blink"></td><td>—</td><td data-t="g_t3blink"></td></tr>
-          <tr><th><i class="gled" style="background:#fff"></i> <span data-t="g_cWhite"></span></th><td>—</td><td>—</td><td data-t="g_t3white"></td></tr>
-          <tr><th><i class="gled" style="background:#3ea6ff"></i> <span data-t="g_cBlue"></span></th><td>—</td><td>—</td><td data-t="g_t3blue"></td></tr>
-          <tr><th><i class="gled" style="background:#b06aff"></i> <span data-t="g_cPurple"></span></th><td data-t="g_t1purple"></td><td data-t="g_t2purple"></td><td data-t="g_t3purple"></td></tr>
-        </tbody>
-      </table>
+      <ol class="todo small">
+        <li data-t="g_ring1"></li>
+        <li data-t="g_ring2"></li>
+        <li data-t="g_ring3"></li>
+        <li data-t="g_ring4"></li>
+      </ol>
       <p data-t="g_ledsBoot"></p>
       <p><a href="#signals" data-t="sg_link"></a></p>
 
@@ -1318,14 +1308,14 @@
         <h3 class="mid first" data-t="sg_readyTitle"></h3>
         <div class="readybox">
           <div class="readyunits">
-            <div class="readyunit"><b data-t="g_ctrl1"></b><div class="bigleds"><i class="gled" style="--c:#2ee59d"></i><i class="gled" style="--c:#2ee59d"></i><i class="gled" style="--c:#ffffff"></i></div><span class="pill ready" data-t="sg_rMaster"></span></div>
-            <div class="readyunit"><b data-t="g_ctrl2"></b><div class="bigleds"><i class="gled" style="--c:#2ee59d"></i><i class="gled" style="--c:#2ee59d"></i><i class="gled" style="--c:#3ea6ff"></i></div><span class="pill ready" data-t="sg_rSlave"></span></div>
+            <div class="readyunit"><b data-t="g_ctrl1"></b><svg data-tower="master" aria-hidden="true"></svg><span class="pill ready" data-t="sg_rMaster"></span></div>
+            <div class="readyunit"><b data-t="g_ctrl2"></b><svg data-tower="slave" aria-hidden="true"></svg><span class="pill ready" data-t="sg_rSlave"></span></div>
           </div>
           <div>
             <p class="readytext" data-t="sg_readyGate"></p>
             <ul class="readyalt">
-              <li><span class="trio"><i class="gled" style="--c:#2ee59d"></i><i class="gled" style="--c:#2ee59d"></i><i class="gled" style="--c:#2ee59d"></i></span><span data-t="sg_rNoMaster"></span></li>
-              <li><span class="trio"><i class="gled" style="--c:#2ee59d"></i><i class="gled" style="--c:#2ee59d"></i><i class="gled" style="--c:#ffc414"></i></span><span data-t="sg_rAlone"></span></li>
+              <li><span class="rings2" aria-hidden="true"><span class="trio" style="--c:#2ee59d"><i></i><i></i><i></i></span><span class="trio off"><i></i><i></i><i></i></span></span><span data-t="sg_rNoMaster"></span></li>
+              <li><span class="rings2" aria-hidden="true"><span class="trio" style="--c:#ffc414"><i></i><i></i><i></i></span><span class="trio" style="--c:#22e3ff"><i></i><i></i><i></i></span></span><span data-t="sg_rAlone"></span></li>
             </ul>
           </div>
         </div>
@@ -1334,24 +1324,23 @@
         <p data-t="sg_ledsIntro"></p>
         <div class="ledcols">
           <section class="ledcol"><h4 data-t="sg_col1"></h4><ul>
+            <li><i class="gled" style="--c:#ffffff"></i><span data-t="sg_g_master"></span></li>
+            <li><i class="gled" style="--c:#3ea6ff"></i><span data-t="sg_g_slave"></span></li>
+            <li><i class="gled" style="--c:#2ee59d"></i><span data-t="sg_g_nomaster"></span></li>
+            <li><i class="gled" style="--c:#ffc414"></i><span data-t="sg_g_alone"></span></li>
+          </ul></section>
+          <section class="ledcol"><h4 data-t="sg_col2"></h4><ul>
+            <li><i class="gled" style="--c:#22e3ff"></i><span data-t="sg_r_ok"></span></li>
+            <li><i class="gled" style="--c:#b06aff"></i><span data-t="sg_r_new"></span></li>
+            <li><i class="gled blink" style="--c:#ff3b30"></i><span data-t="sg_r_fault"></span></li>
+            <li><i class="gled blink" style="--c:#b06aff"></i><span data-t="sg_r_lost"></span></li>
+          </ul></section>
+          <section class="ledcol"><h4 data-t="sg_col3"></h4><ul>
             <li><i class="gled" style="--c:#2ee59d"></i><span data-t="sg_b_good"></span></li>
             <li><i class="gled" style="--c:#ffc414"></i><span data-t="sg_b_mid"></span></li>
             <li><i class="gled" style="--c:#ff3b30"></i><span data-t="sg_b_low"></span></li>
             <li><i class="gled blink" style="--c:#ff3b30"></i><span data-t="sg_b_crit"></span></li>
             <li><i class="gled" style="--c:#b06aff"></i><span data-t="sg_b_none"></span></li>
-          </ul></section>
-          <section class="ledcol"><h4 data-t="sg_col2"></h4><ul>
-            <li><i class="gled" style="--c:#2ee59d"></i><span data-t="sg_l_ok"></span></li>
-            <li><i class="gled" style="--c:#ff3b30"></i><span data-t="sg_l_lost"></span></li>
-            <li><i class="gled" style="--c:#b06aff"></i><span data-t="sg_l_unk"></span></li>
-          </ul></section>
-          <section class="ledcol"><h4 data-t="sg_col3"></h4><ul>
-            <li><i class="gled" style="--c:#ffffff"></i><span data-t="sg_g_master"></span></li>
-            <li><i class="gled" style="--c:#3ea6ff"></i><span data-t="sg_g_slave"></span></li>
-            <li><i class="gled" style="--c:#2ee59d"></i><span data-t="sg_g_nomaster"></span></li>
-            <li><i class="gled" style="--c:#ffc414"></i><span data-t="sg_g_alone"></span></li>
-            <li><i class="gled" style="--c:#b06aff"></i><span data-t="sg_g_wait"></span></li>
-            <li><i class="gled blink" style="--c:#ff3b30"></i><span data-t="sg_g_fault"></span></li>
           </ul></section>
         </div>
 
