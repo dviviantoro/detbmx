@@ -11,6 +11,10 @@ constexpr size_t   CHUNK_SAMPLES = 256;       // mono samples read from flash pe
 constexpr size_t   FLUSH_FRAMES  = 6 * 240;   // size of the I2S DMA ring (ESP_I2S default)
 constexpr size_t   BEEP_SAMPLES  = SAMPLE_RATE * 150 / 1000;
 constexpr size_t   FADE_SAMPLES  = SAMPLE_RATE / 200;   // 5 ms in and out, so the beep does not click
+constexpr int      SINE_BITS     = 10;                  // the beep's wave: one cycle of a sine in 2^10 steps
+constexpr float    BEEP_PEAK     = 20000.0f;
+
+int16_t      sine[1 << SINE_BITS];    // filled once, in audioBegin()
 
 I2SClass     i2s;
 TaskHandle_t audioTaskHandle = nullptr;
@@ -56,17 +60,21 @@ void flushSilence() {
     }
 }
 
+// Whole numbers only: the chip has no floating-point unit, and working out a sine for every sample while playing
+// could not keep up with the sound.
 void playBeep() {
     int16_t stereo[CHUNK_SAMPLES * 2];
     int32_t g = gainQ8;
-    float step = 2.0f * (float)M_PI * beepHz / SAMPLE_RATE;
+    uint32_t phase = 0;                                              // a full turn is 2^32
+    const uint32_t step = (uint32_t)(((uint64_t)beepHz << 32) / SAMPLE_RATE);
     for (size_t at = 0; at < BEEP_SAMPLES && !preempted(); at += CHUNK_SAMPLES) {
         size_t n = BEEP_SAMPLES - at < CHUNK_SAMPLES ? BEEP_SAMPLES - at : CHUNK_SAMPLES;
-        for (size_t i = 0; i < n; i++) {
+        for (size_t i = 0; i < n; i++, phase += step) {
             size_t pos = at + i;
             size_t edge = pos < BEEP_SAMPLES - pos ? pos : BEEP_SAMPLES - pos;
-            float fade = edge < FADE_SAMPLES ? (float)edge / FADE_SAMPLES : 1.0f;
-            int16_t s = (int16_t)((int32_t)(20000.0f * fade * sinf(step * pos)) * g >> 8);
+            int32_t wave = sine[phase >> (32 - SINE_BITS)];
+            if (edge < FADE_SAMPLES) wave = wave * (int32_t)edge / (int32_t)FADE_SAMPLES;
+            int16_t s = (int16_t)((wave * g) >> 8);
             stereo[2 * i] = stereo[2 * i + 1] = s;
         }
         i2s.write((const uint8_t *)stereo, n * 4);
@@ -161,6 +169,8 @@ bool audioBegin() {
         Serial.println("[AUDIO] I2S start failed");
         return false;
     }
+
+    for (int i = 0; i < (1 << SINE_BITS); i++) sine[i] = (int16_t)(BEEP_PEAK * sinf(2.0f * (float)M_PI * i / (1 << SINE_BITS)));
 
     if (xTaskCreate(audioTask, "audio", 6144, nullptr, 5, &audioTaskHandle) != pdPASS) {
         audioTaskHandle = nullptr;
