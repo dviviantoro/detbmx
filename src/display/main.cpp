@@ -587,6 +587,7 @@ void setup() {
   refresh();
   delay(1500);
 
+  WiFi.setSleep(false);   // it must hear every crossing: the core would let the radio sleep. Before mode()
   WiFi.mode(WIFI_STA);
   esp_wifi_set_max_tx_power(RADIO_TX_POWER);   // full power never arrives (radio.h)
   esp_wifi_set_channel(ESPNOW_CHANNEL, WIFI_SECOND_CHAN_NONE);

@@ -42,7 +42,7 @@ Run from the repository root.
 
 ```bash
 # Both sets
-node tools/radio-test.js                   # every program that uses ESP-NOW lowers the transmit power (include/radio.h)
+node tools/radio-test.js                   # every program that uses ESP-NOW lowers the transmit power (include/radio.h); the listening ones stay awake
 
 # Gate controller set
 node tools/gate-test.js                    # the in-browser gate simulator against the real C++ headers (scenarios, a whole two-gate world, thousands of starts): 132 checks

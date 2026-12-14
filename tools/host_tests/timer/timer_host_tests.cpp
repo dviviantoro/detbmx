@@ -62,7 +62,9 @@ struct Board {
   int busyPasses = 0;            // rounds of loop() that neither paused nor took a reading
   int readsDone = 0;
   bool espNowUp = false;
-  int powerSave = -1;            // esp_wifi_set_ps, -1 = never called
+  int powerSave = -1;            // the radio's modem sleep, -1 = Wi-Fi not started
+  bool stationStarted = false;
+  int sleepWanted = WIFI_PS_MIN_MODEM;   // the Arduino core's default, applied when the station starts
   int wakeWindow = 65535;        // esp_now_set_wake_window: 65535 = the radio listens all the time (the default)
   int wakeInterval = 0;
 };
@@ -129,6 +131,15 @@ esp_err_t esp_partition_write(const esp_partition_t *, size_t offset, const void
   return ESP_OK;
 }
 std::string HostWiFi::macAddress() { return "AA:BB:CC:00:00:00"; }
+void HostWiFi::mode(int) {
+  boards[running].stationStarted = true;
+  boards[running].powerSave = boards[running].sleepWanted;
+}
+bool HostWiFi::setSleep(bool enabled) {
+  boards[running].sleepWanted = enabled ? WIFI_PS_MIN_MODEM : WIFI_PS_NONE;
+  if (boards[running].stationStarted) boards[running].powerSave = boards[running].sleepWanted;
+  return true;
+}
 esp_err_t esp_wifi_set_protocol(int, uint8_t protocols) { boards[running].protocols = protocols; return ESP_OK; }
 esp_err_t esp_now_set_peer_rate_config(const uint8_t *, esp_now_rate_config_t *c) {
   boards[running].rateMode = c->phymode;
@@ -628,7 +639,7 @@ int main() {
   for (int id = CP1; id <= CP2; id++)
     check(boards[id].powerSave == WIFI_PS_MIN_MODEM && boards[id].wakeWindow == 0 && boards[id].wakeInterval > 0,
           id == CP1 ? "checkpoint 1 lets its radio sleep between messages" : "and so does checkpoint 2");
-  check(boards[DISPLAY].wakeWindow == 65535 && boards[DISPLAY].powerSave != WIFI_PS_MAX_MODEM,
+  check(boards[DISPLAY].wakeWindow == 65535 && boards[DISPLAY].powerSave == WIFI_PS_NONE,
         "the display's radio never sleeps: it must hear every crossing");
 
   // ---- a sensor that stops answering is still noticed ----

@@ -2,7 +2,8 @@
 #include "Arduino.h"
 #define WIFI_STA 1
 struct HostWiFi {
-  void mode(int) {}
+  void mode(int);
+  bool setSleep(bool enabled);
   std::string macAddress();
 };
 extern HostWiFi WiFi;

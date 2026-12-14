@@ -52,9 +52,9 @@ static void onDataReceived(const esp_now_recv_info_t *, const uint8_t *data, int
 
 static bool initEspNow() {
     WiFi.persistent(false);   // do not wear the flash with WiFi settings
+    WiFi.setSleep(false);   // a sleeping radio would miss "go": the core turns sleep on unless told before mode()
     WiFi.mode(WIFI_STA);
     esp_wifi_set_max_tx_power(RADIO_TX_POWER);   // full power never arrives (radio.h)
-    esp_wifi_set_ps(WIFI_PS_NONE);   // a sleeping radio would miss "go"
     esp_wifi_set_channel(gate::ESPNOW_CHANNEL, WIFI_SECOND_CHAN_NONE);
     if (esp_now_init() != ESP_OK) return false;
     return esp_now_register_recv_cb(onDataReceived) == ESP_OK;
