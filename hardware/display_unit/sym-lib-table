@@ -1,0 +1,3 @@
+(sym_lib_table
+  (lib (name "detbmx")(type "KiCad")(uri "${KIPRJMOD}/../lib/detbmx.kicad_sym")(options "")(descr "DetBMX modules"))
+)
