@@ -31,7 +31,7 @@ Two products that work on their own and fit together on a BMX start hill:
 | `src/display_test/` | Bench test of the display unit on its own: the 7-segment digits, the button and the battery |
 | `src/checkpoint_test/` | Bench test of one checkpoint on an ESP32-C3: the VL53L0X distance and the battery, no ESP-NOW |
 | `lib/gate_protocol/`, `lib/device_status/`, `lib/wav_file/` | Gate code shared by the controller, the light indicator and the host tests: messages, the run controller with master and slave, battery levels, the battery gauges, LEDs, the address of the light |
-| `include/` | Timer set protocol, clock sync and battery code; the radio settings both sets share |
+| `include/` | Timer set protocol, clock sync and battery code; the radio settings both sets share; auto sleep (`idle_sleep.h`, `deep_sleep.h`) |
 | `data/` | Voice clips of the gate controller (flashed to its LittleFS) |
 | `docs/` | The website: `index.html`, `assets/` (simulators, installer, translations), `firmware/` (ready-made images), `audio/`, `img/` |
 | `tools/` | Build scripts and the checks below |
@@ -43,6 +43,8 @@ Run from the repository root.
 ```bash
 # Both sets
 node tools/radio-test.js                   # every program that uses ESP-NOW lowers the transmit power (include/radio.h); the listening ones stay awake
+./tools/run-idle-host-tests.sh             # auto sleep's record and quiet-time clock (include/idle_sleep.h), shared by all four programs (needs a C++17 compiler)
+node tools/idle-test.js                    # the auto sleep dropdown of the website: the image it writes against the firmware's reader, the flash layout of all four boards, the installer manifests
 
 # Gate controller set
 node tools/gate-test.js                    # the in-browser gate simulator against the real C++ headers (scenarios, a whole two-gate world, thousands of starts): 127 checks
@@ -75,7 +77,29 @@ Every board runs at 80 MHz (`platformio.ini`) and rests between the rounds of it
 | Light indicator | The status rings are dimmer than the start light (`PANEL_BRIGHTNESS`). Its radio listens all the time: a missed "go" would be a missed start |
 | Display | Its radio listens all the time: a missed message would be a missed crossing |
 
-The two big loads are the gate's magnet and the display's LEDs, and the programs reduce neither. A gate falls when its magnet weakens, so do not save power there in software. **How much power the above saves has not been measured yet.**
+The two big loads are the gate's magnet and the display's LEDs, and the programs reduce neither while they work. A gate falls when its magnet weakens, so the gate controller never lets it go to save power: it does so only when it goes to sleep (below). **How much power the above saves has not been measured yet.**
+
+### Auto sleep
+
+A board that has been quiet for a chosen time goes into deep sleep, to save the battery of a unit that was left switched on. The time is chosen on the website, in *Load programs*, with a dropdown for each set: **15 minutes** (the default), **30 minutes** or **1 hour**. It is written into every board while its program is installed, so choose it before you load the boards, and load a board again to change it.
+
+| Board | Something happening (resets the quiet time) | What goes off when it sleeps |
+|---|---|---|
+| Display | a crossing, a press of the button, a checkpoint that becomes ready, a command over USB | all segments dark, the three lines to the driver board held low, radio off |
+| Checkpoint | a crossing, its board put in place or moved, a command over USB | the sensor stopped, radio off |
+| Gate controller | a pedal or button held down, any start (the master's own, or one it follows) | **the magnet is released: the gate drops**; audio, RS-485 cable and radio off |
+| Light indicator | any message from its controller, the link check every second too | rings dark, radio off |
+
+What does **not** count, because it goes on by itself: the checkpoints' heartbeat, the controllers' "I am here" on the cable, the link check to the light (the light is the exception above: it counts it, so it never sleeps while its controller is awake, and it goes up to one time after its controller). A checkpoint going offline does not count for the display either.
+
+- **Waking:** only the power switch: switch the board off and on. Nothing else wakes it (the radio and the cable cannot wake this chip), and the USB connection of the computer is gone while it sleeps.
+- **Never on USB power:** a board only sleeps when it measures a battery (more than 5 V on its divider). Without one, a cable may be all that powers it and somebody may be working on it. A board whose divider is not built (`BAT_SENSE 0` on the light) never sleeps.
+- **Never during a start,** and not while a pedal or button is held.
+- **No choice, no sleep:** a program put on the board another way (`pio run -t upload`) has no record, so it uses `IDLE_SLEEP_MIN_DEFAULT` (0 = never). The browser installer always writes one.
+- **Every board keeps its own clock.** In normal use every board sees the same crossings, so they sleep together. A rider who passes only one checkpoint keeps only that checkpoint and the display awake; the other sleeps on time.
+- **How it is stored:** a 4 KB custom data partition `idle` at `0x151000` on all four boards ([partitions_checkpoint.csv](partitions_checkpoint.csv), [partitions_gate.csv](partitions_gate.csv), and [partitions_idle.csv](partitions_idle.csv) for the display and the light). The record is `DBMI`, version 1, the minutes (low byte first) and a check byte ([include/idle_sleep.h](include/idle_sleep.h)); the page builds the same bytes in [docs/assets/idle.js](docs/assets/idle.js). It has its own sector because a checkpoint rewrites its whole `peer` sector when you change a setting.
+- **The pins that matter are held** through the sleep (`gpio_hold_en`): the magnet's switch low, the display's data, clock and latch lines low, the light's ring data line low, the RS-485 transmit line high and the audio lines low. A floating pin could switch the magnet, light segments or make noise. After a reset, not a power-off, the programs let go of them again.
+- **Not measured:** the current of a sleeping board. The chip itself needs about 5 µA, but what is left on the board (the buck module, the 3.3 V regulator and its power LED, the 0.1 mA battery divider, the amplifier, the sensor and above all the 48 LEDs of the light, which draw some current even when dark) was never measured. If the sleeping current is too high, a switch that cuts the battery from the whole board does more than software can.
 
 ---
 
@@ -286,7 +310,7 @@ The serial monitor also prints the battery voltage, its level and the millivolts
 
 Each controller keeps the address of **its own** light indicator in its memory (NVS), so it survives power-off. Without one the controller still starts and drops its gate, but its light never starts, and three LEDs on the light's second ring keep blinking purple.
 
-The website's part C writes the address next to the program, into a 4 KB partition `peer` at `0x150000` ([partitions_gate.csv](partitions_gate.csv), the place of the second program slot, which is not used). At its next start the controller takes it over into NVS and empties the partition. The format is in [lib/device_status/installed_peer.h](lib/device_status/installed_peer.h). The installer erases the whole board first, so the address has to come with every install.
+The website's part C writes the address next to the program, into a 4 KB partition `peer` at `0x150000` ([partitions_gate.csv](partitions_gate.csv), the place of the second program slot, which is not used). At its next start the controller takes it over into NVS and empties the partition. The format is in [lib/device_status/installed_peer.h](lib/device_status/installed_peer.h). The installer erases the whole board first, so the address has to come with every install. The same page writes the *auto sleep* time into a second 4 KB partition, `idle` at `0x151000` (see [Auto sleep](#auto-sleep)).
 
 After a PlatformIO upload, or to change the light without installing again, type in the controller's console or serial monitor (115200 baud):
 
@@ -320,11 +344,13 @@ Set in [src/gate_controller/config.h](src/gate_controller/config.h), [src/light_
 | `BAT_SENSE`, `BAT_DIVIDER_RATIO`, `BAT_CALIBRATION` | 1, 6.556, 1.0 | Light indicator: is the divider on GPIO0 built, its ratio, and a multimeter correction |
 | `LIGHT_STEP_MS`, `LIGHT_HOLD_MS` | 120, 5000 | Time between rings, and how long all rings stay on |
 | `ESPNOW_CHANNEL`, `RS485_BAUD` | 1, 115200 | Radio channel and cable speed |
+| `IDLE_SLEEP_MIN_DEFAULT` | 0 | Controller and light indicator ([auto sleep](#auto-sleep)): minutes of nothing before the board sleeps, for a program installed without the website. 0 = never. The website's choice (15, 30 or 60) wins over it |
 
 ### Safety
 
 - **A gate held by a magnet falls whenever the magnet loses power**: switching the controller off, a flat battery, a reset, an install, power-up. Make sure a falling gate cannot hurt anyone, and use a prop or lock if you can.
 - Connect the magnets **last**. Test with a 12 V lamp in place of the magnet.
+- **A controller that goes to sleep releases the magnet too**, after the time chosen on the website (15 minutes, 30 minutes or 1 hour) without a pedal or button press or a start, on battery power. The gate drops by itself, with nobody pressing anything. Choose a long time when riders may wait on the gate, and do not leave a gate with riders on it unattended.
 - Charge the battery before race day, and never let it run out with riders on the gate.
 - Check the polarity of your MOSFET module before the first real start: if the gate is released while the controller is idle, the driver is inverted.
 
@@ -421,10 +447,14 @@ Both checkpoints run **identical firmware** and are told which timer to talk to 
 | Ready | Trigger from any checkpoint | Timer starts. That checkpoint is remembered as "start". |
 | Running | Trigger from the **other** checkpoint (more than 200 ms after the start) | Timer stops, time stays on screen. |
 | Running | Trigger from the **same** checkpoint again | Ignored. |
-| Any | Short button press | Reset to ready. |
+| Finished (or the countdown ran out) | Trigger from **either** checkpoint, more than 3 s after the finish | **New race, no reset needed.** The old time is cleared and the timer starts again. That checkpoint is remembered as "start". |
+| Finished | Trigger within 3 s of the finish | Ignored: it is the same rider still passing (rear wheel, a trailing arm). The log says `crossing ignored`. |
+| Any | Short button press | Reset to ready. Only needed to cancel a race in progress, or to see the status screens again. |
 | Any | Button held 1.5 s | Next mode (also resets). |
 
 Repeated copies of the same trigger are discarded using the packet's sequence number.
+
+**Between riders nobody touches the timer:** the finished time stays on the display until the next rider goes through a checkpoint, which starts the next race by itself. The 3 s wait is `RESTART_LOCKOUT_MS`, measured from the moment of the finish crossing (not from when its message arrived). A race that is still running is not restarted by a checkpoint: if a rider falls and never finishes, press the button.
 
 #### Status screens (before the race)
 
@@ -438,7 +468,7 @@ While the timer is ready (not started), the display cycles through status screen
 | Battery, checkpoint 2 | `b2: 5` | `b2:--` while checkpoint 2 is not connected | 1.5 s |
 | Ready | `0.00` (or `5:00` in countdown mode) | The start value. Steady = go. | 3 s |
 
-A battery page blinks when its charge is below 15 %. `--` means there is no reading: the checkpoint is not connected, or the board's battery pin sees less than 5 V (USB power, no divider). The cycle stops as soon as the race starts, so after a race reset the timer to see the batteries again. Status screens are not shown in test mode.
+A battery page blinks when its charge is below 15 %. `--` means there is no reading: the checkpoint is not connected, or the board's battery pin sees less than 5 V (USB power, no divider). The cycle stops as soon as the race starts, and the next rider restarts the timer by itself, so tap the button to see the batteries again. Status screens are not shown in test mode.
 
 #### Ready check
 
@@ -680,7 +710,10 @@ On the website, under the three parts of the timer set's *Load programs*, is one
 | `button: pressed` / `button: released after 180 ms` | display: what its button does. Nothing when you press it = the pin never reaches 3V3 |
 | `button: already pressed at start. ...` | display: check the button's two wires (see Wiring); it is ignored until it lets go |
 | `checkpoint 1 AA:..: heard 400 ms ago, ready, idle 1752 mm (wanted 300-1800), sensor ok, battery 63% (3900 mV)` | display, every 5 s |
-| `START by ...` / `FINISH by ...` | display; `heard N ms after the crossing` is the delay that was taken out of the time |
+| `START by ...` / `FINISH by ...` | display; `heard N ms after the crossing` is the delay that was taken out of the time. A start that ends with `the finished time is cleared` began a new race right after a finished one |
+| `crossing ignored: 1200 ms after the finish, ...` | display: a crossing within `RESTART_LOCKOUT_MS` of the finish, the same rider still passing. It did not start a race |
+| `Display auto sleep: after 15 min ...` / `... : off` | display, at start: how long it waits (`off` = the program was installed without a choice). A checkpoint says `Checkpoint auto sleep: ...` |
+| `Display auto sleep: nothing happened for 15 min. Switching off ...` | the last line before the board goes to sleep. Its port disappears from the computer. Switch it off and on to wake it |
 
 ### Registering the timer
 
@@ -703,13 +736,15 @@ Other ways to register, in the order the checkpoint looks for them:
 
 If a registered checkpoint prints `timer does not answer`, the timer is off, out of range, or the address is wrong (re-register it).
 
+The same page also writes the **auto sleep** time into every board, the display too, in a second partition `idle` at `0x151000`: see [Auto sleep](#auto-sleep). The display and the light indicator have their own partition table for it ([partitions_idle.csv](partitions_idle.csv)).
+
 ---
 
 ### Build and flash
 
 **Easiest:** open the website, go to *Timer set*, then *Load program*, plug the **timer** in and press its Install button (Chrome or Edge, no software needed). The page reads the timer's address, then offers the checkpoint install, which you run once for each of the two checkpoints. It writes the ready-made images from [`docs/firmware/`](docs/firmware/).
 
-**Developers:** after changing any firmware, run `tools/build-firmware.sh`. It builds both environments and refreshes `docs/firmware/` (one merged image and one manifest per board), which you then commit. Otherwise the installer on the page keeps flashing the old program. The protocol and the checkpoint partition table changed with the registration feature, so **flash all three devices** after updating.
+**Developers:** after changing any firmware, run `tools/build-firmware.sh`. It builds both environments and refreshes `docs/firmware/` (one merged image and one manifest per board), which you then commit. Otherwise the installer on the page keeps flashing the old program. The protocol and the checkpoint partition table changed with the registration feature, and all partition tables changed with auto sleep, so **flash all three devices** after updating.
 
 To build and flash by hand, install [PlatformIO](https://platformio.org/):
 
@@ -735,8 +770,10 @@ The port on macOS looks like `/dev/cu.usbmodemXXXX`. Do not use `/dev/cu.Bluetoo
 
 | Setting | File | Default | Meaning |
 |---|---|---|---|
+| `IDLE_SLEEP_MIN_DEFAULT` | display, checkpoint | 0 | Minutes of nothing before the board sleeps, for a program installed without the website. 0 = never. The website's choice (15, 30 or 60) wins over it: see [Auto sleep](#auto-sleep) |
 | `COUNTDOWN_SECONDS` | display | 300 | Start value of countdown mode (max 5999) |
 | `MIN_RACE_MS` | display | 200 | Ignore a finish trigger this soon after the start |
+| `RESTART_LOCKOUT_MS` | display | 3000 | After a finish, crossings this soon are the same rider and do not start a new race. Later ones do, with no reset. Too short: a slow rider's rear wheel restarts the timer. Too long: a quick next rider is missed |
 | `LONG_PRESS_MS` | display | 1500 | Hold time for mode change |
 | `BUTTON_PIN` | display | 0 | Button input: HIGH while pressed |
 | `SEG_ACTIVE_HIGH`, `MSB_FIRST` | display | true, true | Shift register polarity and bit order |
@@ -791,7 +828,7 @@ node tools/sim-test.js     # the in-browser port of the display firmware
 node tools/peer-test.js    # the address image, the partition table and the install manifest against the real protocol.h
 ```
 
-Typing `a` then `b` should start and stop the stopwatch. Typing `a` twice should only start it. Simulated checkpoints send one heartbeat per key press, so they show as offline (and their half blinks) 3.5 s after the last key.
+Typing `a` then `b` should start and stop the stopwatch. Typing `a` twice should only start it. After a finish, typing `a` or `b` within 3 s is ignored, and later it starts a new race without `r`. Simulated checkpoints send one heartbeat per key press, so they show as offline (and their half blinks) 3.5 s after the last key.
 
 The checkpoint prints `TRIGGER seq=... distance=... baseline=... limit=...` on its serial port each time it fires, and the display prints `START` / `FINISH` with the last two bytes of the checkpoint's MAC.
 
@@ -801,9 +838,12 @@ The checkpoint prints `TRIGGER seq=... distance=... baseline=... limit=...` on i
 
 | Symptom | Likely cause |
 |---|---|
+| A board is dark and silent, and its USB port is gone | It went to sleep (auto sleep): nothing happened for the time chosen when it was installed. Switch it off and on. The last line of its log said `auto sleep: nothing happened for ... min` |
+| A board never goes to sleep | It is on USB power (it measures no battery), has no divider, or was installed without the website, so no time was chosen. Or something keeps happening: a checkpoint that flips between ready and not ready keeps itself and the display awake |
 | Display is dark | Display board not powered, grounds not shared, or DATA/CLK/LATCH on the wrong pins |
 | Digits scrambled or segments wrong | Check `HW_BIT`, `MSB_FIRST` and `SEG_ACTIVE_HIGH` |
 | Digits appear right-to-left | Toggle `REVERSE_DIGITS` |
+| The timer started again right after a finish, or did not start again | A crossing within `RESTART_LOCKOUT_MS` (3 s) of the finish is ignored (`crossing ignored`), a later one starts a new race. A slow rider whose rear wheel breaks the beam after more than 3 s restarts the timer: raise `RESTART_LOCKOUT_MS`. A next rider who comes within 3 s is missed: lower it. A race that is still running never restarts by itself: press the button |
 | The button does not reset | Connect the display in the website's console and press it. No `button:` line: check the button between **3V3** and GPIO 0, the 10 kΩ from GPIO 0 to GND, and the contact. `already pressed at start`: the button is connected all the time, for example by two legs that are always joined. `released after` and `reset -> ready`, then `START by ...`: the button works, and something passed a checkpoint right after |
 | Checkpoint prints "VL53L0X not found - check wiring (retrying)", display shows `E` | I2C wiring, wrong SDA/SCL pins, or no 3.3 V on the sensor. The checkpoint keeps retrying, no restart needed |
 | Display blinks and the link screen shows `r` | No board in place. Hold it still for 5 s; read the end of the checkpoint's `status` lines. Too far or nothing seen: re-aim, move the board closer, or change the range. Under bright light the long-range profile may not reach 1.8 m |
@@ -819,6 +859,7 @@ The checkpoint prints `TRIGGER seq=... distance=... baseline=... limit=...` on i
 
 ### Known limits
 
+- **Auto sleep wakes only with the power switch** and has not been measured or tried on hardware: the programs were run on a computer (`./tools/run-timer-host-tests.sh`) but not compiled for the chip here. Each board counts its own quiet time, so a rider who passes one checkpoint only leaves the other asleep first. See [Auto sleep](#auto-sleep).
 - **Radio range:** the boards send at 8.5 dBm instead of full power ([include/radio.h](include/radio.h)), because at full power nothing they send can be received. On a desk the signal arrived weak (about -66 dBm), so the timer set uses long range mode (`LONG_RANGE_RADIO`). The gain has not been measured: walk each checkpoint out to its place and watch the link screen before a race. If the range is too short, try boards with a better antenna.
 - **Timing accuracy:** radio delay does not count, because a crossing is timed by the checkpoint's clock (checked in `./tools/run-timer-host-tests.sh`, not yet measured on the track). What is left is the sensor: it takes a reading about every 33 ms, so each end can be up to that much late. This is fine for human-scale timing, not for competition-grade results.
 - **Same latency for both checkpoints:** the shortest radio travel time is the same at both ends and cancels out in the elapsed time.

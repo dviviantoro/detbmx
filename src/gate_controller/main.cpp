@@ -12,6 +12,8 @@
 #include "config.h"
 #include "audio.h"
 #include "radio.h"
+#include "idle_sleep.h"
+#include "deep_sleep.h"
 
 // Gate controller, ESP32-C3. Every controller runs this same firmware.
 //
@@ -31,6 +33,12 @@
 // What the pedal, the cable and the clock mean is all in lib/gate_protocol/gate_run.h, which has no
 // hardware in it. This file connects it to the pins. Everything is non-blocking, so RS-485, the
 // buttons and the audio keep running during a start.
+//
+// Auto sleep: when nothing has happened for the time chosen on the website (include/idle_sleep.h), the controller
+// RELEASES THE MAGNET (the gate drops), stops the audio and the cable, and goes into deep sleep. A pedal or button
+// that is down, and every start (the master's own or one it follows), count as something happening; the "I am here"
+// on the cable and the link check to the light do not. It never sleeps without a battery reading (USB power), nor
+// during a start. To wake it, switch it off and on: nothing else wakes it.
 
 static uint32_t selfId = 0;
 static bool     audioOk = false;
@@ -52,6 +60,7 @@ static BatteryMonitor battery;
 static PeerPairing    lightPairing;
 static uint8_t        volume = VOLUME_DEFAULT;
 static Preferences    prefs;
+static idle::Timer    idleTimer;         // how long nothing has happened
 
 // ---------------------------------------------------------------------------
 // ESP-NOW (controller -> its light indicator)
@@ -341,10 +350,27 @@ static void changeVolume(int step) {
 
 // ---------------------------------------------------------------------------
 
+// Nothing has happened for the chosen time. The gate is let go first, then everything that could keep drawing or make
+// noise is stopped, and the pins that matter are held at their idle levels, because a floating pin of the chip could
+// switch the magnet, spam the cable or hiss in the speaker.
+[[noreturn]] static void sleepNow() {
+    Serial.printf("[SLEEP] nothing happened for %u min: the magnet is released (the gate drops) and this controller switches off. "
+                  "Switch the power off and on to start again.\n", idleTimer.minutes());
+    Serial.flush();
+    digitalWrite(SWITCH_PIN, GATE_DROP_LEVEL);
+    Serial1.end();
+    WiFi.mode(WIFI_OFF);
+    static const HeldPin held[] = {{SWITCH_PIN, GATE_DROP_LEVEL}, {TX_485, HIGH}, {I2S_BCLK, LOW}, {I2S_LRC, LOW}, {I2S_DIN, LOW}};
+    idleDeepSleep(held, sizeof(held) / sizeof(held[0]));
+}
+
 void setup() {
     // Hold the gate before anything else.
     pinMode(SWITCH_PIN, OUTPUT);
     digitalWrite(SWITCH_PIN, GATE_HOLD_LEVEL);
+    // A reset after an auto sleep leaves these pins frozen: let go of them, now that the magnet's switch has its level.
+    static const uint8_t heldPins[] = {SWITCH_PIN, TX_485, I2S_BCLK, I2S_LRC, I2S_DIN};
+    idleReleasePins(heldPins, sizeof(heldPins));
 
     Serial.begin(115200);
 #if ARDUINO_USB_CDC_ON_BOOT
@@ -389,6 +415,11 @@ void setup() {
     timing.dropMs = GATE_DROP_MS;
     timing.followTimeoutMs = FOLLOW_TIMEOUT_MS;
     controller.begin(selfId, audioOk, timing, millis());
+
+    const uint16_t sleepMin = idleMinutesInstalled(IDLE_SLEEP_MIN_DEFAULT);
+    idleTimer.begin(millis(), sleepMin);
+    if (sleepMin) Serial.printf("[SLEEP] after %u min with nothing happening, on battery power, the magnet is released and this controller switches off\n", sleepMin);
+    else Serial.println("[SLEEP] auto sleep is off");
 }
 
 void loop() {
@@ -417,6 +448,11 @@ void loop() {
         bothSince = 0;
         bothSent = false;
     }
+
+    // Something is happening while a pedal or a button is down, or a start is under way.
+    const bool idleNow = controller.phase() == gate::RunPhase::Idle;
+    if (foot.down() || volUp.down() || volDown.down() || !idleNow) idleTimer.activity(now);
+    if (idleTimer.due(now) && idleNow && !audioIsPlaying() && battery.level() != BatteryLevel::Unknown) sleepNow();
 
     delay(1);
 }

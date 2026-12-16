@@ -17,6 +17,7 @@
   var CFG = {
     COUNTDOWN_SECONDS: 300,
     MIN_RACE_MS: 200,
+    RESTART_LOCKOUT_MS: 3000,   // after a finish, crossings this soon are the same rider: no new race
     LONG_PRESS_MS: 1500,
     LINK_TIMEOUT_MS: 3500,
     LOW_BATTERY_PCT: 15,
@@ -234,11 +235,19 @@
     src.lastSeq = e.seq;
     if (this.mode === MODE_TEST) return;
     var tail = hex2(e.mac[4]) + ':' + hex2(e.mac[5]);
-    if (this.state === ST_READY) {
+    // After a finished race (or a countdown that ran out) the next crossing starts a new race by itself,
+    // but not within RESTART_LOCKOUT_MS of the finish: that is the rider who just finished, still passing.
+    var restart = this.state === ST_STOPPED;
+    if (restart && e.t - this.stopMs <= CFG.RESTART_LOCKOUT_MS) {
+      this.log('display', 'crossing ignored: ' + (e.t - this.stopMs) + ' ms after the finish, the same rider is still passing');
+      return;
+    }
+    if (this.state === ST_READY || restart) {
       this.startSlot = s;
       this.startMs = e.t;
+      this.timeUp = false;
       this.state = ST_RUNNING;
-      this.log('display', 'START by checkpoint ' + tail);
+      this.log('display', 'START by checkpoint ' + tail + (restart ? '  (the finished time is cleared)' : ''));
     } else if (this.state === ST_RUNNING && s !== this.startSlot && e.t - this.startMs > CFG.MIN_RACE_MS) {
       this.stopMs = e.t;
       this.state = ST_STOPPED;

@@ -35,6 +35,11 @@
 // Timing, ms. The random delay range is in lib/gate_protocol, and so are the
 // timings of the messages between controllers (gate_run.h).
 // ---------------------------------------------------------------------------
+// Auto sleep: minutes without a pedal or button press and without a start, after which the controller lets the gate go
+// and switches off to save the battery. The website writes the choice (15 / 30 / 60) into the "idle" flash area while it
+// installs the program, and that wins over this. This is only for a program put on the board another way. 0 = never.
+#define IDLE_SLEEP_MIN_DEFAULT 0
+
 #define FOOT_HOLD_MS        500    // pedal must stay down this long to start a run
 #define MASTER_HOLD_MS      3000   // held this long with another controller connected: be the master
 #define SLAVE_AFTER_MS      1000   // a slave says so this long after the master has finished

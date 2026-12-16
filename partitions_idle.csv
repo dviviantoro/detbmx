@@ -1,0 +1,8 @@
+# Flash layout of the display and the light indicator: one program, plus a 4 KB "idle" area that holds how long the
+# board may be quiet before it goes to sleep (include/idle_sleep.h). The website writes it when it installs the program.
+# The same program area and offsets as partitions_checkpoint.csv. These two programs keep nothing else in flash.
+# Name,    Type, SubType, Offset,   Size
+nvs,       data, nvs,     0x9000,   0x5000
+otadata,   data, ota,     0xe000,   0x2000
+app0,      app,  ota_0,   0x10000,  0x140000
+idle,      data, 0x41,    0x151000, 0x1000

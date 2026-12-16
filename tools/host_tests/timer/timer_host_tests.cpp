@@ -18,6 +18,8 @@
 #include "protocol.h"
 #include "battery.h"
 #include "radio.h"
+#include "idle_sleep.h"
+#include "deep_sleep.h"
 
 namespace display {
 #include "../../../src/display/main.cpp"
@@ -67,15 +69,26 @@ struct Board {
   int sleepWanted = WIFI_PS_MIN_MODEM;   // the Arduino core's default, applied when the station starts
   int wakeWindow = 65535;        // esp_now_set_wake_window: 65535 = the radio listens all the time (the default)
   int wakeInterval = 0;
+  bool asleep = false;           // went into deep sleep: its program is over until the board is switched on again
+  bool sleepHoldAll = false;     // gpio_deep_sleep_hold_en()
+  bool wakeSourcesOff = false;   // every wake-up source disabled: nothing but the power switch starts it
+  bool sensorStopped = false;    // the distance sensor was told to stop
+  bool wifiOff = false;
+  int  pinLevel[32] = {};        // what the board drives on each pin
+  bool pinHeld[32] = {};         // pads whose level the chip keeps through the sleep
+  int  heldAtSleep = 0;          // how many pads were held when it went to sleep
+  uint32_t sleptAtMs = 0;        // its own clock when it went to sleep
 };
 static Board boards[BOARDS];
+struct BoardAsleep {};           // thrown by esp_deep_sleep_start(): the program does not go on
 static BoardId running = DISPLAY;
 static double world = 0;
 static esp_now_recv_cb_t displayReceive = nullptr;
 
 struct Packet { double at; int from; std::vector<uint8_t> data; };
 static std::vector<Packet> air;
-static uint8_t flash[BOARDS][4096];   // the "peer" area of each board
+static uint8_t flash[BOARDS][4096];       // the "peer" area of each board
+static uint8_t idleFlash[BOARDS][4096];   // the "idle" area of each board: what the website wrote for auto sleep
 
 // How late a packet arrives, in ms. The base is the shortest possible travel time, the same for every
 // packet; a test adds more for the packets it wants to be late.
@@ -116,10 +129,13 @@ int HostSerial::read() {
   boards[running].in.erase(0, 1);
   return c;
 }
-static const esp_partition_t PEER_AREA = {4096};
-const esp_partition_t *esp_partition_find_first(int, int, const char *) { return &PEER_AREA; }
-esp_err_t esp_partition_read(const esp_partition_t *, size_t offset, void *out, size_t length) {
-  memcpy(out, flash[running] + offset, length);
+static const esp_partition_t PEER_AREA = {4096, 0};
+static const esp_partition_t IDLE_AREA = {4096, 1};
+const esp_partition_t *esp_partition_find_first(int, int, const char *name) {
+  return strcmp(name, "idle") == 0 ? &IDLE_AREA : &PEER_AREA;
+}
+esp_err_t esp_partition_read(const esp_partition_t *part, size_t offset, void *out, size_t length) {
+  memcpy(out, (part->which ? idleFlash[running] : flash[running]) + offset, length);
   return ESP_OK;
 }
 esp_err_t esp_partition_erase_range(const esp_partition_t *, size_t offset, size_t length) {
@@ -131,7 +147,8 @@ esp_err_t esp_partition_write(const esp_partition_t *, size_t offset, const void
   return ESP_OK;
 }
 std::string HostWiFi::macAddress() { return "AA:BB:CC:00:00:00"; }
-void HostWiFi::mode(int) {
+void HostWiFi::mode(int m) {
+  if (m == WIFI_OFF) { boards[running].stationStarted = false; boards[running].wifiOff = true; return; }
   boards[running].stationStarted = true;
   boards[running].powerSave = boards[running].sleepWanted;
 }
@@ -164,6 +181,20 @@ esp_err_t esp_now_send(const uint8_t *, const uint8_t *data, size_t length) {
     air.push_back({lastArrival[running], running, {data, data + length}});
   }
   return ESP_OK;
+}
+void digitalWrite(int pin, int level) { if (pin >= 0 && pin < 32) boards[running].pinLevel[pin] = level; }
+void VL53L0X::stopContinuous() { boards[running].sensorStopped = true; }
+esp_err_t gpio_hold_en(gpio_num_t pin) { if (pin >= 0 && pin < 32) boards[running].pinHeld[pin] = true; return ESP_OK; }
+esp_err_t gpio_hold_dis(gpio_num_t pin) { if (pin >= 0 && pin < 32) boards[running].pinHeld[pin] = false; return ESP_OK; }
+void gpio_deep_sleep_hold_en(void) { boards[running].sleepHoldAll = true; }
+void gpio_deep_sleep_hold_dis(void) { boards[running].sleepHoldAll = false; }
+esp_err_t esp_sleep_disable_wakeup_source(esp_sleep_source_t) { boards[running].wakeSourcesOff = true; return ESP_OK; }
+[[noreturn]] void esp_deep_sleep_start() {
+  Board &b = boards[running];
+  b.asleep = true;
+  b.sleptAtMs = millis();
+  for (bool held : b.pinHeld) b.heldAtSleep += held;
+  throw BoardAsleep{};
 }
 bool VL53L0X::init() { return !boards[running].silent; }
 bool VL53L0X::timeoutOccurred() { return boards[running].timedOut; }
@@ -211,15 +242,20 @@ static void runUntil(double until) {
       air.erase(air.begin() + packet);
       running = DISPLAY;
       esp_now_recv_info_t info = {boards[p.from].mac};
-      if (world >= boards[DISPLAY].bootAt)   // a display that is not switched on yet hears nothing
+      if (world >= boards[DISPLAY].bootAt && !boards[DISPLAY].asleep)   // a display that is not switched on yet, or asleep, hears nothing
         displayReceive(&info, p.data.data(), (int)p.data.size());
     } else {
       running = (BoardId)who;
       const double rested = boards[who].restedMs;
       const int reads = boards[who].readsDone;
-      if (who == DISPLAY) display::loop();
-      else if (who == CP1) first::loop();
-      else second::loop();
+      try {
+        if (who == DISPLAY) display::loop();
+        else if (who == CP1) first::loop();
+        else second::loop();
+      } catch (const BoardAsleep &) {
+        boards[who].nextLoop = 1e18;   // it is off: its program never runs again, and it hears and sends nothing
+        continue;
+      }
       if (boards[who].restedMs == rested && boards[who].readsDone == reads) boards[who].busyPasses++;
       boards[who].nextLoop = world + 1;
     }
@@ -302,6 +338,29 @@ static void install(BoardId id, int version, uint8_t percent = 0, uint16_t minMm
 }
 
 static bool said(BoardId id, const char *text) { return boards[id].out.find(text) != std::string::npos; }
+
+// The record the website writes for auto sleep, laid out by hand to pin the format: "DBMI", version 1, the minutes
+// (low byte first), then the check byte. `damage` flips a bit of the check byte.
+static void installIdle(BoardId id, unsigned minutes, bool damage = false) {
+  uint8_t r[8] = {'D', 'B', 'M', 'I', 1, (uint8_t)minutes, (uint8_t)(minutes >> 8), 0};
+  uint8_t check = 0xA5;
+  for (int i = 4; i < 7; i++) check ^= r[i];
+  r[7] = damage ? (uint8_t)(check ^ 0x08) : check;
+  memset(idleFlash[id], 0xFF, sizeof(idleFlash[id]));
+  memcpy(idleFlash[id], r, sizeof(r));
+}
+static bool asleep(BoardId id) { return boards[id].asleep; }
+static const double MINUTE = 60000.0;
+
+// Switch all three boards on, on battery power, and let the checkpoints get ready. Returns when the display came on.
+static double startAll() {
+  dividerMv[DISPLAY] = dividerMv[CP1] = dividerMv[CP2] = 1900;
+  const double on = world + 100;
+  boot(DISPLAY, on, 0);
+  bootAndWait(CP1, 1750, 100);
+  bootAndWait(CP2, 1750, 9000);
+  return on;
+}
 
 // Press the display's button for `ms`, then let go.
 static void press(double ms) {
@@ -559,6 +618,46 @@ int main() {
   runUntil(world + 2000);
   check(display::mode == display::MODE_STOPWATCH, "two more long presses are back at the stopwatch");
 
+  // ---- the next rider needs no reset: a crossing after a finished race starts a new one ----
+  display::resetTimer();
+  boards[DISPLAY].out.clear();
+  t = world + 500;
+  cross(CP1, t);
+  cross(CP2, t + 3000);
+  runUntil(t + 4000);
+  check(display::state == display::ST_STOPPED, "a finished race stays on the display");
+  const uint32_t finishedStart = display::startMs, finishedStop = display::stopMs;
+  cross(CP2, t + 4300);   // the rider's rear wheel, 1 s after the front one
+  runUntil(t + 5000);
+  check(display::state == display::ST_STOPPED && display::startMs == finishedStart && display::stopMs == finishedStop,
+        "a second break of the beam right after the finish does not start a new race");
+  check(said(DISPLAY, "crossing ignored: "), "and the serial log says why");
+  boards[DISPLAY].out.clear();
+  cross(CP1, t + 7000);   // the next rider, 4 s after the finish
+  runUntil(t + 7500);
+  check(display::state == display::ST_RUNNING && display::startSlot == 0, "the next rider starts a new race without any reset");
+  check((int32_t)(display::startMs - finishedStart) > 6500, "the finished time is gone: the timer counts from the new crossing");
+  check(said(DISPLAY, "START by checkpoint") && said(DISPLAY, "the finished time is cleared") && !said(DISPLAY, "reset -> ready"),
+        "the serial log shows a start, not a reset");
+  cross(CP2, t + 9000);
+  runUntil(t + 10000);
+  check(display::state == display::ST_STOPPED && fabs((double)(uint32_t)(display::stopMs - display::startMs) - 2000) < 100,
+        "and the other checkpoint finishes it with the new time");
+
+  // either checkpoint starts the next race, and so does a countdown that ran out
+  display::mode = display::MODE_COUNTDOWN;
+  display::resetTimer();
+  t = world + 500;
+  cross(CP1, t);
+  runUntil(t + 301000);
+  check(display::state == display::ST_STOPPED && display::timeUp, "a countdown that ran out is a finished race too");
+  cross(CP2, t + 305000);
+  runUntil(t + 305500);
+  check(display::state == display::ST_RUNNING && !display::timeUp && display::startSlot == 1,
+        "a crossing starts the countdown again, even of the other checkpoint, and the 0.00 stops blinking");
+  display::mode = display::MODE_STOPWATCH;
+  display::resetTimer();
+
   // ---- no zero in front of the time ----
   check(showsSoon(" 0.00"), "ready shows 0.00 with the first place blank");
   t = world + 500;
@@ -652,6 +751,111 @@ int main() {
   runUntil(world + 10000);
   check(isReady(0), "and the checkpoint comes back when it answers again");
 
+  // ======================= auto sleep =======================
+  // The time comes from what the website wrote while it installed the board. Most runs here use 2 minutes, which
+  // is the same program path as 15 and quicker to simulate; the first one uses the real 15.
+  memset(idleFlash, 0xFF, sizeof(idleFlash));
+  display::bannerUntil = 0;
+
+  for (int i = 0; i < BOARDS; i++) installIdle((BoardId)i, 15);
+  double on = startAll();
+  check(said(DISPLAY, "Display auto sleep: after 15 min") && said(CP1, "Checkpoint auto sleep: after 15 min"),
+        "each board says on its serial port how long it waits");
+  runUntil(on + 14 * MINUTE);
+  check(!asleep(DISPLAY) && !asleep(CP1) && !asleep(CP2), "after 14 minutes of nothing no board has gone to sleep");
+  runUntil(on + 16 * MINUTE);
+  check(asleep(DISPLAY) && asleep(CP1) && asleep(CP2),
+        "after 15 minutes of nothing all three have, though the checkpoints' heartbeat never stopped");
+  check(boards[DISPLAY].sleptAtMs >= 15 * MINUTE && boards[CP1].sleptAtMs >= 15 * MINUTE, "and not a second before the 15 minutes");
+  check(display::frame[0] == 0 && display::frame[1] == 0 && display::frame[2] == 0 && display::frame[3] == 0 &&
+        boards[DISPLAY].pinLevel[PIN_DATA] == LOW && boards[DISPLAY].pinLevel[PIN_CLK] == LOW && boards[DISPLAY].pinLevel[PIN_LATCH] == LOW,
+        "the display is dark, and its three lines to the driver board are low");
+  check(boards[DISPLAY].pinHeld[PIN_DATA] && boards[DISPLAY].pinHeld[PIN_CLK] && boards[DISPLAY].pinHeld[PIN_LATCH] &&
+        boards[DISPLAY].heldAtSleep == 3 && boards[DISPLAY].sleepHoldAll,
+        "those three lines are held through the sleep, so the segments cannot light by themselves");
+  check(boards[DISPLAY].wakeSourcesOff && boards[CP1].wakeSourcesOff && boards[CP2].wakeSourcesOff,
+        "no wake-up source is left: only the power switch starts a board again");
+  check(boards[CP1].sensorStopped && boards[CP2].sensorStopped && boards[CP1].wifiOff && boards[DISPLAY].wifiOff,
+        "the checkpoints stop their sensors and every board switches its radio off");
+  check(said(DISPLAY, "Display auto sleep: nothing happened for 15 min") && said(CP2, "Checkpoint auto sleep: nothing happened for 15 min"),
+        "and each says why on the serial port");
+  const size_t said1 = boards[DISPLAY].out.size() + boards[CP1].out.size();
+  runUntil(world + 1 * MINUTE);
+  check(boards[DISPLAY].out.size() + boards[CP1].out.size() == said1, "a board that sleeps says and sends nothing more");
+
+  // something happening pushes the sleep back: a crossing (the display and the checkpoint that saw it), a press of the
+  // button; a checkpoint that saw nothing goes to sleep on time
+  for (int i = 0; i < BOARDS; i++) installIdle((BoardId)i, 2);
+  on = startAll();
+  cross(CP1, on + 90000);
+  runUntil(on + 2.7 * MINUTE);
+  check(asleep(CP2) && !asleep(CP1) && !asleep(DISPLAY),
+        "a crossing keeps the board that saw it and the display awake: the other checkpoint goes to sleep alone");
+  runUntil(on + 3 * MINUTE);
+  press(200);
+  runUntil(on + 3.9 * MINUTE);
+  check(asleep(CP1) && !asleep(DISPLAY), "the checkpoint sleeps 2 minutes after its crossing; the display is kept awake by the button");
+  runUntil(on + 5.5 * MINUTE);
+  check(asleep(DISPLAY), "and the display sleeps 2 minutes after the press");
+
+  // a board that is moved, a command typed over USB
+  installIdle(CP1, 2);
+  installIdle(CP2, 2);
+  memset(idleFlash[DISPLAY], 0xFF, sizeof(idleFlash[DISPLAY]));
+  on = startAll();
+  runUntil(on + 1.5 * MINUTE);
+  type(CP1, "?");
+  moveBoard(CP2, 600);
+  runUntil(on + 2.6 * MINUTE);
+  check(!asleep(CP1) && !asleep(CP2), "a command over USB, and a board that is moved, both count as something happening");
+  runUntil(on + 4.5 * MINUTE);
+  check(asleep(CP1) && asleep(CP2), "and the two sleep 2 minutes after that");
+
+  // a checkpoint that goes to sleep does not keep the display awake (going offline is not "something happening")
+  installIdle(DISPLAY, 2);
+  installIdle(CP1, 1);
+  installIdle(CP2, 1);
+  on = startAll();
+  runUntil(on + 1.7 * MINUTE);
+  check(asleep(CP1) && asleep(CP2) && !asleep(DISPLAY), "both checkpoints sleep after 1 minute, the display after 2");
+  runUntil(on + 2.5 * MINUTE);
+  check(asleep(DISPLAY), "the display does not wait longer because they went offline");
+
+  // switching a checkpoint on is something happening
+  installIdle(DISPLAY, 2);
+  memset(idleFlash[CP1], 0xFF, sizeof(idleFlash[CP1]));
+  memset(idleFlash[CP2], 0xFF, sizeof(idleFlash[CP2]));
+  dividerMv[DISPLAY] = dividerMv[CP1] = dividerMv[CP2] = 1900;
+  on = world + 100;
+  boot(DISPLAY, on, 0);
+  runUntil(on + 1.5 * MINUTE);
+  bootAndWait(CP1, 1750);
+  runUntil(on + 3 * MINUTE);
+  check(!asleep(DISPLAY), "a checkpoint switched on at 1:30 keeps the display awake past 2 minutes");
+  runUntil(on + 4.2 * MINUTE);
+  check(asleep(DISPLAY), "and it sleeps 2 minutes after that");
+
+  // no record, record for "never", a damaged record: none of them ever sleeps
+  memset(idleFlash, 0xFF, sizeof(idleFlash));
+  installIdle(CP1, 0);
+  installIdle(CP2, 1, true);   // 1 minute, but the check byte is wrong: it must be ignored, not obeyed
+  on = startAll();
+  runUntil(on + 3 * MINUTE);
+  check(!asleep(DISPLAY) && !asleep(CP1) && !asleep(CP2),
+        "no record, 0 minutes, and a damaged record: none of the three boards ever sleeps");
+  check(said(DISPLAY, "Display auto sleep: off") && said(CP1, "Checkpoint auto sleep: off"), "and they say that it is off");
+
+  // USB power: no battery to measure, so no sleep. The moment a battery is measured, the overdue sleep happens.
+  for (int i = 0; i < BOARDS; i++) installIdle((BoardId)i, 2);
+  on = startAll();
+  dividerMv[DISPLAY] = dividerMv[CP1] = dividerMv[CP2] = 0;
+  runUntil(on + 3 * MINUTE);
+  check(!asleep(DISPLAY) && !asleep(CP1) && !asleep(CP2), "on USB power (no battery reading) nothing sleeps, however long it is quiet");
+  dividerMv[DISPLAY] = dividerMv[CP1] = dividerMv[CP2] = 1900;
+  runUntil(world + 5000);
+  check(asleep(DISPLAY) && asleep(CP1) && asleep(CP2), "and once a battery is measured they go to sleep at once");
+
+  memset(idleFlash, 0xFF, sizeof(idleFlash));
   printf("%d passed, %d failed\n", passed, failed);
   return failed ? 1 : 0;
 }

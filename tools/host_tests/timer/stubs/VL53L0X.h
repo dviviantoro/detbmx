@@ -10,6 +10,7 @@ struct VL53L0X {
   void setVcselPulsePeriod(vcselPeriodType, uint8_t) {}
   void setMeasurementTimingBudget(uint32_t) {}
   void startContinuous() {}
+  void stopContinuous();                        // a test can see that the sensor was told to stop
   uint16_t readRangeContinuousMillimeters();   // waits for the next reading, one every 33 ms, like the real one
   uint8_t readReg(uint8_t reg);                // "a reading is ready" (bits 0..2), and the range status (bits 3..6, 11 = good)
   bool timeoutOccurred();

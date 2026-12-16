@@ -94,6 +94,8 @@ void lightBarUpdate(uint32_t now) {
 
 bool lightBarBusy() { return lit != 0; }
 
+void lightBarOff() { allOff(); }
+
 void lightBarShow(const gate::View &view, bool full) {
     if (shownValid && full == shownFull && memcmp(&view, &shown, sizeof(view)) == 0) return;
     strip.setBrightness(full ? LED_BRIGHTNESS : PANEL_BRIGHTNESS);   // applies to the colours set after it

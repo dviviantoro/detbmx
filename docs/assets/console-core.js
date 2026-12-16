@@ -11,10 +11,10 @@
   'use strict';
 
   var KINDS = {
-    display: /^(DETBMX timer=|Display MAC|button: |display battery |ESP-NOW ready|new checkpoint |no checkpoint heard|checkpoint \d|START by|FINISH by|reset -> ready|mode \d)/,
-    checkpoint: /^(status battery=|TRIGGER seq=|Baseline = |Calibrating |Settings|Sensor OK|Sensor lost|VL53L0X not found|Registered to timer|Not registered|path clear|Triggers below|READY|NOT READY|not ready|Hold the board|timer does not answer)/,
-    light: /^(\[BOOT\] light indicator|\[BOOT\] on its gate controller|\[LIGHT\] go$|\[LIGHT\] controller: |\[LIGHT\] battery check$)/,
-    controller: /^(\[BOOT\] gate controller|\[BOOT\] audio|\[(PAIR|INPUT|VOLUME|RUN|ROLE|BUS|PEDAL|AUDIO)\] |\[ESP-NOW\] (light indicator|go |no light)|\[LIGHT\] battery check( requested|:))/
+    display: /^(DETBMX timer=|Display MAC|Display auto sleep|button: |display battery |ESP-NOW ready|new checkpoint |no checkpoint heard|checkpoint \d|START by|FINISH by|crossing ignored|reset -> ready|mode \d)/,
+    checkpoint: /^(status battery=|Checkpoint auto sleep|TRIGGER seq=|Baseline = |Calibrating |Settings|Sensor OK|Sensor lost|VL53L0X not found|Registered to timer|Not registered|path clear|Triggers below|READY|NOT READY|not ready|Hold the board|timer does not answer)/,
+    light: /^(\[BOOT\] light indicator|\[BOOT\] on its gate controller|\[LIGHT\] go$|\[LIGHT\] controller: |\[LIGHT\] battery check$|\[LIGHT\] auto sleep)/,
+    controller: /^(\[BOOT\] gate controller|\[BOOT\] audio|\[(PAIR|INPUT|VOLUME|RUN|ROLE|BUS|PEDAL|AUDIO|SLEEP)\] |\[ESP-NOW\] (light indicator|go |no light)|\[LIGHT\] battery check( requested|:))/
   };
 
   // `text` is what the program prints (a part of the line); `key` is the words shown for it (i18n.js).
@@ -28,6 +28,10 @@
     { kind: 'display', key: 'hFault', text: 'distance sensor not available' },
     { kind: 'display', key: 'hVersion', text: 'Install all three boards again' },
     { kind: 'display', key: 'hRadio', text: 'ESP-NOW init failed' },
+    { kind: 'display', key: 'hSleep', text: 'Display auto sleep: nothing happened' },
+    { kind: 'checkpoint', key: 'hSleep', text: 'Checkpoint auto sleep: nothing happened' },
+    { kind: 'controller', key: 'hgSleep', text: '[SLEEP] nothing happened' },
+    { kind: 'light', key: 'hSleep', text: '[LIGHT] auto sleep: nothing heard' },
     { kind: 'checkpoint', key: 'hNoAnswer', text: 'timer does not answer' },
     { kind: 'checkpoint', key: 'hNoSensor', text: 'SENSOR UNAVAILABLE' },
     { kind: 'checkpoint', key: 'hNoSensor', text: 'VL53L0X not found' },

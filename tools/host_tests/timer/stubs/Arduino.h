@@ -18,7 +18,7 @@
 uint32_t millis();                          // the running board's own clock
 void delay(uint32_t ms);
 inline void pinMode(int, int) {}
-inline void digitalWrite(int, int) {}
+void digitalWrite(int pin, int level);          // a test can look at what each board drives
 int digitalRead(int pin);                       // the display's button: a test can press it
 uint32_t analogReadMilliVolts(int pin);      // the battery divider: a test can set it, per board
 
@@ -26,6 +26,7 @@ struct HostSerial {
   void begin(unsigned long) {}
   void setTxTimeoutMs(int ms);                // how long a write may wait for a computer to read
   size_t setTxBufferSize(size_t bytes);
+  void flush() {}
   void printf(const char *format, ...) __attribute__((format(printf, 2, 3)));
   void print(const char *text) { printf("%s", text); }
   void println(const char *text) { printf("%s\n", text); }

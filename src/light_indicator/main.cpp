@@ -10,6 +10,8 @@
 #include "battery.h"
 #include "light_bar.h"
 #include "radio.h"
+#include "idle_sleep.h"
+#include "deep_sleep.h"
 
 // Light indicator, ESP32-C3.
 //
@@ -22,6 +24,12 @@
 //
 // The serial monitor repeats this light's address every ADDRESS_LINE_MS, so the website can read it whenever the
 // cable is plugged in: resetting the board would drop its USB serial port.
+//
+// Auto sleep: when nothing has been heard from its gate controller for the time chosen on the website
+// (include/idle_sleep.h), the rings go dark and the light goes into deep sleep. Every message of the controller
+// counts, the link check it sends every second too, so a light never sleeps while its controller is awake: it follows
+// its controller, up to one idle time later. It never sleeps without a battery reading (USB power), nor during a start.
+// To wake it, switch it off and on: nothing else wakes it.
 
 static volatile bool     goReceived = false;
 static volatile bool     checkReceived = false;
@@ -32,6 +40,7 @@ static volatile uint8_t  pingState = 0;
 
 static gate::LightView view;
 static char ownMac[18] = "";
+static idle::Timer idleTimer;   // how long nothing has been heard from the controller
 
 // Runs in the WiFi task, not in loop(). Only record the event here; loop() does the work.
 static void onDataReceived(const esp_now_recv_info_t *, const uint8_t *data, int len) {
@@ -82,6 +91,17 @@ static void printBattery() {
     else Serial.printf("[BATTERY] %.2f V\n", batteryVolts());
 }
 
+// Nothing heard from the controller for the chosen time. The data line is held low so the rings stay dark.
+[[noreturn]] static void sleepNow() {
+    Serial.printf("[LIGHT] auto sleep: nothing heard from the controller for %u min. The rings go dark and this light switches off. "
+                  "Switch the power off and on to start again.\n", idleTimer.minutes());
+    Serial.flush();
+    lightBarOff();
+    WiFi.mode(WIFI_OFF);
+    static const HeldPin held[] = {{NEO_PIN, LOW}};
+    idleDeepSleep(held, sizeof(held) / sizeof(held[0]));
+}
+
 void setup() {
     Serial.begin(115200);
 #if ARDUINO_USB_CDC_ON_BOOT
@@ -89,6 +109,8 @@ void setup() {
 #endif
 
     lightBarBegin();
+    static const uint8_t heldPins[] = {NEO_PIN};   // a reset after an auto sleep: let go of the data line
+    idleReleasePins(heldPins, sizeof(heldPins));
     batteryBegin();
 
     uint8_t mac[6] = {};
@@ -109,6 +131,11 @@ void setup() {
     lightBarSelfTest();
     goReceived = false;       // ignore anything that arrived during the test
     view.begin(millis(), BAT_EMPTY_MV, BAT_FULL_MV);
+
+    const uint16_t sleepMin = idleMinutesInstalled(IDLE_SLEEP_MIN_DEFAULT);
+    idleTimer.begin(millis(), sleepMin);
+    if (sleepMin) Serial.printf("[LIGHT] auto sleep: after %u min without a word from its controller, on battery power\n", sleepMin);
+    else Serial.println("[LIGHT] auto sleep is off");
 }
 
 void loop() {
@@ -116,11 +143,13 @@ void loop() {
 
     if (goReceived) {
         goReceived = false;
+        idleTimer.activity(now);
         Serial.println("[LIGHT] go");
         lightBarStart(now);
     }
     if (pingReceived) {
         pingReceived = false;
+        idleTimer.activity(now);
         gate::GateState state = (gate::GateState)pingState;
         static gate::GateState logged = gate::GateState::Unknown;
         if (state != logged) {
@@ -131,12 +160,14 @@ void loop() {
     }
     if (checkReceived) {
         checkReceived = false;
+        idleTimer.activity(now);
         Serial.println("[LIGHT] battery check");
         view.requestCheck(now);
     }
 
     batteryUpdate(now);
     view.setOwn(batteryLevel(), ownMilliVolts());
+    if (idleTimer.due(now) && !lightBarBusy() && batteryLevel() != BatteryLevel::Unknown) sleepNow();
 
     static uint32_t lastAddressMs = 0, lastBatteryMs = 0;
     if (now - lastAddressMs >= ADDRESS_LINE_MS) {

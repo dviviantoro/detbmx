@@ -9,6 +9,8 @@
 #include "protocol.h"
 #include "battery.h"
 #include "radio.h"
+#include "idle_sleep.h"
+#include "deep_sleep.h"
 
 // Checkpoint: ESP32-C3 + VL53L0X. Flash the same firmware to BOTH checkpoints.
 //
@@ -41,6 +43,12 @@
 // If the sensor is missing or stops answering, the checkpoint keeps running (so the display can show
 // it) and retries every SENSOR_RETRY_MS.
 //
+// Auto sleep: when nothing has happened for the time chosen on the guide page (15 / 30 / 60 minutes, written into the
+// "idle" flash area while the checkpoint is installed), the sensor is stopped and the checkpoint goes into deep sleep,
+// to save the battery. A crossing, a board that is put in place or moved, or a command over USB counts as something
+// happening; the heartbeat every second does not. It never sleeps on USB power (no battery to measure). To wake it,
+// switch it off and on. Nothing chosen = it never sleeps.
+//
 // Wiring: VL53L0X VIN->3V3, GND->GND, SDA->SDA_PIN, SCL->SCL_PIN.
 
 #define SDA_PIN 8
@@ -60,6 +68,7 @@
 #define REARM_MS          500    // minimum time between two triggers
 #define SEND_REPEATS      3      // each trigger is sent several times (the display ignores the repeats)
 #define RANGE_STATUS_OK   11     // the sensor's own mark on a good reading
+#define IDLE_SLEEP_MIN_DEFAULT 0 // minutes of nothing before it sleeps, when the installer chose none. 0 = never
 
 // Battery: 3S lithium-ion pack (12.6 V full) through a divider to an ADC1 pin (see include/battery.h)
 #define BATTERY_ADC_PIN        0      // ESP32-C3 ADC1 pin (GPIO 0-4)
@@ -73,6 +82,7 @@ volatile uint16_t sendOk = 0, sendFail = 0;                  // delivery results
 
 CheckpointSettings settings = defaultSettings();
 uint8_t savedMac[6] = {0};   // the timer address in flash (all zero = none)
+idle::Timer idleTimer;       // how long nothing has happened
 
 float baseline = 0;           // normal distance (where the board stands), only meaningful while ready
 bool ready = false;
@@ -202,6 +212,7 @@ void readyText(char *text, size_t size) {
 }
 
 void sendTrigger(uint16_t distance) {
+  idleTimer.activity(millis());
   CheckpointPacket p = newPacket(PKT_TRIGGER, ++seq, distance);
   p.eventMs = firstSeenMs;
   for (int i = 0; i < SEND_REPEATS; i++) {
@@ -328,6 +339,7 @@ void handleSerial() {
     if (c != '\n' && c != '\r') { if (len < sizeof(line) - 1) line[len++] = c; continue; }
     line[len] = 0;
     len = 0;
+    idleTimer.activity(millis());
     if (strncmp(line, "set ", 4) == 0) {
       changeSettings(line + 4);
     } else if (strcmp(line, "c") == 0) {
@@ -391,6 +403,17 @@ bool startSensor() {
   return true;
 }
 
+// Nothing has happened for the chosen time: stop the sensor and go to sleep. The radio is not on between messages, and
+// the chip switches the rest off.
+[[noreturn]] void sleepNow() {
+  Serial.printf("Checkpoint auto sleep: nothing happened for %u min. Switching off to save the battery. Switch the power off and on to start again.\n",
+                idleTimer.minutes());
+  Serial.flush();
+  if (sensorOk) sensor.stopContinuous();
+  WiFi.mode(WIFI_OFF);
+  idleDeepSleep(nullptr, 0);
+}
+
 void setup() {
   Serial.begin(115200);
 #if ARDUINO_USB_CDC_ON_BOOT
@@ -428,6 +451,11 @@ void setup() {
   sensorOk = startSensor();
   Serial.println(sensorOk ? "Sensor OK" : "VL53L0X not found - check wiring (retrying)");
   lastRetryMs = millis();
+
+  const uint16_t sleepMin = idleMinutesInstalled(IDLE_SLEEP_MIN_DEFAULT);
+  idleTimer.begin(millis(), sleepMin);
+  if (sleepMin) Serial.printf("Checkpoint auto sleep: after %u min with no crossing and no board moved, on battery power\n", sleepMin);
+  else Serial.println("Checkpoint auto sleep: off");
 }
 
 void loop() {
@@ -436,6 +464,13 @@ void loop() {
     lastStatusMs = millis();
     sendStatus();
   }
+
+  static bool wasReady = false;
+  if (ready != wasReady) {   // a board put in place, moved or taken away: somebody is here
+    wasReady = ready;
+    idleTimer.activity(millis());
+  }
+  if (idleTimer.due(millis()) && idle::onBattery(batteryMv)) sleepNow();
 
   if (!sensorOk) {   // try to bring a missing / lost sensor back
     if (millis() - lastRetryMs >= SENSOR_RETRY_MS) {

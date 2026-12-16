@@ -6,13 +6,20 @@
 #include "battery.h"
 #include "radio.h"
 #include "clock_sync.h"
+#include "idle_sleep.h"
+#include "deep_sleep.h"
 
 // Race timer display: ESP32-C3 + large 4-digit 7-segment (74HC595 driver board), laid out M M : S S
 //
 // Two unlabeled checkpoints send ESP-NOW triggers. The FIRST checkpoint triggered starts the timer,
 // the OTHER checkpoint stops it (so you can swap them around freely).
 //
+// The next rider needs no reset: once a race is finished, the first crossing of EITHER checkpoint clears the
+// finished time and starts the timer again. Crossings in the first RESTART_LOCKOUT_MS after the finish are
+// ignored: they are the same rider still passing (rear wheel, a trailing arm), not a new one.
+//
 // Button (3V3 to GPIO BUTTON_PIN, pulled down by a resistor):  short press = reset      long press (1.5 s) = next mode
+//   A reset is still needed to cancel a race that is running, and to see the status screens (link, battery) again.
 // Modes (shown briefly as "P1", "P2", "P3" after a long press):
 //   1 STOPWATCH : counts up, SS.hh below 100 s, then MM:SS
 //   2 COUNTDOWN : counts down from COUNTDOWN_SECONDS (MM:SS), blinks 0.00 at zero
@@ -45,6 +52,12 @@
 // Registering: the checkpoints are flashed with THIS display's address, so they send to it alone. The display
 // repeats "DETBMX timer=7C:DF:A1:00:42:18" on the serial port every ADDRESS_LINE_MS; the guide page reads that
 // line so you do not have to copy the address by hand.
+//
+// Auto sleep: when nothing has happened for the time chosen on the guide page (15 / 30 / 60 minutes, written into the
+// "idle" flash area while the display is installed), the display goes dark and into deep sleep, to save the battery.
+// A crossing, a press of the button, a checkpoint that becomes ready or a command over USB all count as something
+// happening; the checkpoints' heartbeat does not. It never sleeps on USB power (no battery to measure). To wake it,
+// switch it off and on. Nothing chosen = it never sleeps.
 
 #define NUM_DIGITS 4
 
@@ -63,6 +76,7 @@
 // ---------- Timer settings ----------
 #define COUNTDOWN_SECONDS   300    // countdown mode start value (max 5999)
 #define MIN_RACE_MS         200    // ignore a "finish" trigger this soon after the start
+#define RESTART_LOCKOUT_MS  3000   // after a finish, crossings this soon are the same rider: they do not start a new race
 #define LONG_PRESS_MS       1500
 #define LINK_TIMEOUT_MS     3500   // checkpoint counts as disconnected after this long without a packet
 #define READY_INDICATOR     true   // false switches the blinking "not ready" halves off
@@ -74,10 +88,13 @@
 #define DOT_BLINK_MS        400    // dot is on for this long, then off for this long
 #define ADDRESS_LINE_MS     2000   // how often the serial port repeats this display's address
 #define REPORT_MS           5000   // how often the serial port says what each checkpoint reports
+#define IDLE_SLEEP_MIN_DEFAULT 0   // minutes of nothing before it sleeps, when the installer chose none. 0 = never
 
 // ---------- Battery of this display unit (see include/battery.h) ----------
 #define BATTERY_ADC_PIN        1      // ESP32-C3 ADC1 pin (GPIO 0-4)
 #define BATTERY_DIVIDER_RATIO  6.5556f // (R1 + R2) / R2 = (100k + 18k) / 18k, for the 3S pack
+
+idle::Timer idleTimer;   // how long nothing has happened
 
 // Logical segment bits used in the font: a=0 b=1 c=2 d=3 e=4 f=5 g=6 dp=7
 const uint8_t FONT[10] = {0x3F, 0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0x07, 0x7F, 0x6F};
@@ -269,6 +286,7 @@ void handleEvent(const Event &e) {
   sources[s].clock.add(e.sentMs, e.t);
   if (e.type == PKT_STATUS) sources[s].idleMm = e.dist;   // heartbeat: carries the idle distance
   if (e.type != PKT_TRIGGER) return;
+  idleTimer.activity(e.t);                  // a rider went through, whatever is done with it below
 
   if (sources[s].lastSeq == e.seq) return;  // repeat of an already handled trigger
   sources[s].lastSeq = e.seq;
@@ -276,11 +294,20 @@ void handleEvent(const Event &e) {
   if (mode == MODE_TEST) return;
   const uint32_t at = sources[s].clock.toLocal(e.eventMs);   // when it happened, not when the message got here
   const unsigned long late = e.t - at;
-  if (state == ST_READY) {
+  // After a finished race (or a countdown that ran out) the next crossing starts a new race by itself.
+  // Not within RESTART_LOCKOUT_MS of the finish though: that is the rider who just finished still passing.
+  const bool restart = state == ST_STOPPED;
+  if (restart && (int32_t)(at - stopMs) <= RESTART_LOCKOUT_MS) {
+    Serial.printf("crossing ignored: %ld ms after the finish, the same rider is still passing\n", (long)(int32_t)(at - stopMs));
+    return;
+  }
+  if (state == ST_READY || restart) {
     startSlot = s;
     startMs = at;
+    timeUp = false;
     state = ST_RUNNING;
-    Serial.printf("START by checkpoint %02X:%02X  (heard %lu ms after the crossing)\n", e.mac[4], e.mac[5], late);
+    Serial.printf("START by checkpoint %02X:%02X  (heard %lu ms after the crossing%s)\n", e.mac[4], e.mac[5], late,
+                  restart ? ", the finished time is cleared" : "");
   } else if (state == ST_RUNNING && s != startSlot && (int32_t)(at - startMs) > MIN_RACE_MS) {
     stopMs = at;
     state = ST_STOPPED;
@@ -464,6 +491,7 @@ void logReadiness(uint32_t now) {
     int st = sensorState(i, now);
     if (st == last[i]) continue;
     last[i] = st;
+    if (st == SS_READY) idleTimer.activity(now);   // somebody switched it on or put its board in place
     switch (st) {
       case SS_READY:   Serial.printf("checkpoint %d: ready (idle %u mm)\n", i + 1, sources[i].idleMm); break;
       case SS_RANGE:   Serial.printf("checkpoint %d: NOT READY, board not in place: idle %u mm (wanted %u-%u mm, still for 5 s)\n",
@@ -530,6 +558,7 @@ void handleButton(uint32_t now) {
   if (pressed != buttonDown && now - lastChange > 30) {  // debounce
     lastChange = now;
     buttonDown = pressed;
+    idleTimer.activity(now);
     if (buttonDown) {
       buttonDownAt = now;
       longFired = false;
@@ -553,6 +582,7 @@ void pushFake(const uint8_t *mac, uint8_t type, uint16_t seq, uint16_t dist) {
 void handleSerial() {
   while (Serial.available()) {
     char c = Serial.read();
+    idleTimer.activity(millis());
     static uint16_t fakeSeq = 0;
     if (c == 'r') resetTimer();
     else if (c == 'm') nextMode();
@@ -568,6 +598,19 @@ void handleSerial() {
   }
 }
 
+// Nothing has happened for the chosen time: everything dark, then deep sleep. The three lines to the driver board are
+// held low, so the segments cannot light by themselves while the chip sleeps.
+[[noreturn]] void sleepNow() {
+  Serial.printf("Display auto sleep: nothing happened for %u min. Switching off to save the battery. Switch the power off and on to start again.\n",
+                idleTimer.minutes());
+  Serial.flush();
+  clearFrame();
+  refresh();
+  WiFi.mode(WIFI_OFF);
+  static const HeldPin held[] = {{PIN_DATA, LOW}, {PIN_CLK, LOW}, {PIN_LATCH, LOW}};
+  idleDeepSleep(held, sizeof(held) / sizeof(held[0]));
+}
+
 void setup() {
 #if ARDUINO_USB_CDC_ON_BOOT
   Serial.setTxBufferSize(1024);   // a whole report at once
@@ -580,6 +623,8 @@ void setup() {
   pinMode(PIN_CLK, OUTPUT);
   pinMode(PIN_LATCH, OUTPUT);
   pinMode(BUTTON_PIN, INPUT_PULLDOWN);   // beside the resistor: keeps the pin at 0 without it too
+  static const uint8_t heldPins[] = {PIN_DATA, PIN_CLK, PIN_LATCH};   // a reset after an auto sleep: let go of them
+  idleReleasePins(heldPins, sizeof(heldPins));
   updateOwnBattery();
 
   // Lamp test: everything on for 1.5 s
@@ -602,6 +647,11 @@ void setup() {
   Serial.println(WiFi.macAddress());
   startButton();
   resetTimer();
+
+  const uint16_t sleepMin = idleMinutesInstalled(IDLE_SLEEP_MIN_DEFAULT);
+  idleTimer.begin(millis(), sleepMin);
+  if (sleepMin) Serial.printf("Display auto sleep: after %u min with no crossing and no button press, on battery power\n", sleepMin);
+  else Serial.println("Display auto sleep: off");
 }
 
 void loop() {
@@ -634,6 +684,8 @@ void loop() {
     lastBatteryMs = now;
     updateOwnBattery();
   }
+
+  if (idleTimer.due(now) && idle::onBattery(ownMv)) sleepNow();
 
   updateLowBatteryFlags(now);
   logReadiness(now);

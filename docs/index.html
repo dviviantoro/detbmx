@@ -424,6 +424,18 @@
         <div><p class="kicker"><span class="bar-sm"></span><span data-t="m2"></span></p><h2 data-t="installTitle"></h2><p class="lead" data-t="installIntro"></p></div>
       </header>
 
+      <fieldset class="settings idle" id="idle-timer-box">
+        <legend data-t="idleTitle"></legend>
+        <label class="field"><span data-t="idleLabel"></span>
+          <select id="idle-timer">
+            <option value="15" data-t="idle15"></option>
+            <option value="30" data-t="idle30"></option>
+            <option value="60" data-t="idle60"></option>
+          </select>
+        </label>
+        <p class="small" data-t="idleHelp"></p>
+      </fieldset>
+
       <ol class="flow">
         <li class="stage" id="stage-timer">
           <div class="s-head"><span class="plate">A</span><svg class="icon"><use href="#i-led"/></svg></div>
@@ -434,7 +446,7 @@
             <li data-t="ins3"></li>
             <li data-t="ins4"></li>
           </ol>
-          <esp-web-install-button manifest="firmware/display.json">
+          <esp-web-install-button id="display-install" manifest="firmware/display.json">
             <button slot="activate" type="button" class="btn primary wide" data-t="installDisplay"></button>
             <span slot="unsupported" class="msg bad" data-t="unsupported"></span>
             <span slot="not-allowed" class="msg bad" data-t="needHttps"></span>
@@ -974,6 +986,18 @@
         <div><p class="kicker"><span class="bar-sm"></span><span data-t="m2"></span></p><h2 data-t="g_installTitle"></h2><p class="lead" data-t="g_installIntro"></p></div>
       </header>
 
+      <fieldset class="settings idle" id="idle-gate-box">
+        <legend data-t="idleTitle"></legend>
+        <label class="field"><span data-t="idleLabel"></span>
+          <select id="idle-gate">
+            <option value="15" data-t="idle15"></option>
+            <option value="30" data-t="idle30"></option>
+            <option value="60" data-t="idle60"></option>
+          </select>
+        </label>
+        <p class="small" data-t="g_idleHelp"></p>
+      </fieldset>
+
       <ol class="flow">
         <li class="stage" id="gstage-light">
           <div class="s-head"><span class="plate">A</span><svg class="icon"><use href="#i-light"/></svg></div>
@@ -1467,6 +1491,7 @@
 <script src="assets/sim-core.js"></script>
 <script src="assets/gate-core.js"></script>
 <script src="assets/peer.js"></script>
+<script src="assets/idle.js"></script>
 <script src="assets/console-core.js"></script>
 <script src="assets/i18n.js"></script>
 <script src="assets/i18n-gate.js"></script>
@@ -1478,6 +1503,7 @@
 <script src="assets/sim-ui.js"></script>
 <script src="assets/gate-ui.js"></script>
 <script src="assets/steps.js"></script>
+<script src="assets/idle-ui.js"></script>
 <script src="assets/pair.js"></script>
 <script src="assets/console-ui.js"></script>
 <script src="assets/gate-install.js"></script>

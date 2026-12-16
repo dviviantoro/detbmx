@@ -19,6 +19,14 @@
 #define LED_ORDER            NEO_GRB
 
 // ---------------------------------------------------------------------------
+// Auto sleep: minutes without a word from its gate controller (not even the link check it sends every second), after
+// which the light switches its rings off and goes to sleep to save the battery. The website writes the choice
+// (15 / 30 / 60) into the "idle" flash area while it installs the program, and that wins over this. This is only for a
+// program put on the board another way. 0 = never.
+// ---------------------------------------------------------------------------
+#define IDLE_SLEEP_MIN_DEFAULT 0
+
+// ---------------------------------------------------------------------------
 // Timing, ms
 // ---------------------------------------------------------------------------
 #define LIGHT_STEP_MS        120    // between one ring and the next: the beeps of go.wav are 120 ms apart

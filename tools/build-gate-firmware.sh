@@ -9,6 +9,9 @@
 # Needs PlatformIO (pio) and python3. Writes:
 #   docs/firmware/light-indicator.json        light indicator  (ESP32-C3)
 #   docs/firmware/gate-controller.json        gate controller  (ESP32-C3)
+# The page adds two 4 KB parts to the gate controller (0x150000: the light's address, 0x151000: the auto sleep time)
+# and one to the light indicator (0x151000: the auto sleep time; partitions_idle.csv). Nothing written here may
+# reach 0x150000 (node tools/idle-test.js and node tools/peer-test.js check it).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

@@ -1,10 +1,10 @@
 /* Step 2, parts B and C: get the timer's address, then build the checkpoint installer with that address inside.
    The address comes from the timer itself (it prints "DETBMX timer=..." on USB) or is typed by hand, and is
    remembered in this browser, like the checkpoint settings chosen in part C. The checkpoint installer is the
-   usual one plus one extra file (address and settings), made on the spot. */
+   usual one plus two extra files, made on the spot: address and settings, and the auto sleep time (idle-ui.js). */
 (function () {
   'use strict';
-  var App = window.DetBMX, Peer = App && App.Peer;
+  var App = window.DetBMX, Peer = App && App.Peer, Idle = App && App.Idle;
   if (!App || !Peer) return;
   var t = App.t;
   var $ = function (id) { return document.getElementById(id); };
@@ -80,13 +80,19 @@
     render();
     if (!mac || !settings) return Promise.resolve();
     var base = new URL('firmware/checkpoint.json', document.baseURI).href;
-    var bytes = mac.slice(), chosen = settings;
+    var bytes = mac.slice(), chosen = settings, sleepMin = Idle && App.IdleChoice ? App.IdleChoice.get('timer') : null;
     return fetch(base).then(function (r) { if (!r.ok) throw new Error('checkpoint.json ' + r.status); return r.json(); }).then(function (json) {
       if (token !== buildToken) return;
       revokeOld();
       var img = URL.createObjectURL(new Blob([Peer.buildImage(bytes, chosen)], { type: 'application/octet-stream' }));
       var man = Peer.buildManifest(json, base, img);
       man.version = (json.version || '') + ' · timer ' + Peer.formatMac(bytes) + ' · ' + chosen.minCm + '-' + chosen.maxCm + ' cm, ' + chosen.pct + ' %';
+      if (sleepMin) {
+        var idleImg = URL.createObjectURL(new Blob([Idle.buildImage(sleepMin)], { type: 'application/octet-stream' }));
+        Idle.addPart(man, idleImg);
+        man.version += ' · sleep ' + Idle.describe(sleepMin);
+        urls.push(idleImg);
+      }
       var mu = URL.createObjectURL(new Blob([JSON.stringify(man)], { type: 'application/json' }));
       urls.push(img, mu);
       cpInstall.manifest = mu;
@@ -188,6 +194,7 @@
   readSettings();
   var saved = null;
   try { saved = Peer.parseMac(localStorage.getItem(KEY)); } catch (e) {}
+  if (App.IdleChoice) App.IdleChoice.onChange('timer', function () { buildManifest(); });   // another sleep time: new installer
   App.onLang(render);
   if (saved) { setMsg('aSaved', 'good', { mac: Peer.formatMac(saved) }); setMac(saved); } else render();
 

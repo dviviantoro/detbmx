@@ -327,6 +327,11 @@ ul.wires input { width: 22px; height: 22px; accent-color: var(--ok); flex: none;
 .field { display: block; margin: 16px 0 0; font-size: 14px; color: var(--mute); font-weight: 700; }
 .field input { display: block; width: 100%; margin-top: 6px; padding: 12px 14px; background: #0b0d11; color: var(--ink); border: 2px solid var(--line2); border-radius: 8px; font: 700 18px/1 var(--f-num); letter-spacing: .08em; }
 .field input:focus { outline: none; border-color: var(--plate); box-shadow: 0 0 0 3px rgba(255,214,10,.25); }
+.field select { display: block; width: 100%; max-width: 360px; margin-top: 6px; padding: 12px 14px; background: #0b0d11; color: var(--ink); border: 2px solid var(--line2); border-radius: 8px; font: 700 18px/1 var(--f-num); cursor: pointer; }
+.field select:focus { outline: none; border-color: var(--plate); box-shadow: 0 0 0 3px rgba(255,214,10,.25); }
+.settings.idle { margin: 0 0 22px; }
+.settings.idle .field { margin: 6px 0 0; }
+.settings.idle .small { margin: 10px 0 0; max-width: 78ch; }
 .stage .msg { margin: 10px 0 0; min-height: 1.4em; font-size: 14px; }
 .stage .small { margin: 8px 0 0; }
 .settings { margin: 16px 0 0; padding: 10px 14px 12px; border: 1px solid var(--line2); border-radius: 10px; background: #0f1218; min-width: 0; }

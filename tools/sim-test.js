@@ -121,6 +121,29 @@ eq(C.batteryPercentFromMv(11160), 17, 'battery curve interpolates (11160 mV pack
   eq(s.state, C.ST_STOPPED, 'roles can be swapped: B starts, A finishes');
 }
 
+// ---- 6b. the next rider needs no reset ----
+{
+  const s = mk(); bootWithCheckpoints(s);
+  s.cross(0); run(s, 2500); s.cross(1); run(s, 100);
+  eq(s.state, C.ST_STOPPED, 'a race is finished');
+  const startA = s.startMs, stopA = s.stopMs;
+  run(s, 900); s.cross(1); run(s, 300);       // the same rider's rear wheel, about 1 s after the front one
+  eq([s.state, s.startMs, s.stopMs], [C.ST_STOPPED, startA, stopA], 'a second break of the beam right after the finish changes nothing');
+  ok(s.logs.some((m) => m.startsWith('crossing ignored: ')), 'and the log says why');
+  run(s, 3500); s.cross(0); run(s, 300);      // the next rider, about 5 s after the finish
+  eq(s.state, C.ST_RUNNING, 'the next rider starts a new race without a reset');
+  ok(s.startMs - startA > 6000, 'the timer counts from the new crossing, not from the old one');
+  ok(s.logs.filter((m) => m.startsWith('START')).length === 2 && !s.logs.slice(-6).some((m) => m === 'reset -> ready'),
+    'the log shows a second START and no reset');
+  run(s, 2000); s.cross(1); run(s, 100);
+  eq(s.state, C.ST_STOPPED, 'and it finishes like the first one');
+  const t2 = s.stopMs - s.startMs;
+  ok(t2 >= 2300 && t2 <= 2450, 'with its own time, about 2.3 s (' + t2 + ' ms)');   // 300 ms in the beam + 2 s
+  // the finishing checkpoint can start the next race too
+  run(s, 4000); s.cross(1); run(s, 300);
+  eq([s.state, s.startSlot], [C.ST_RUNNING, 1], 'either checkpoint starts the next race');
+}
+
 // ---- 7. same checkpoint twice does not finish ----
 {
   const s = mk(); bootWithCheckpoints(s);

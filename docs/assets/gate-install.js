@@ -2,10 +2,11 @@
    controller installer with that address inside. The address comes from the light itself (it prints
    "[BOOT] light indicator, MAC …" on USB) or is typed by hand, and is remembered in this browser until the next
    light is loaded, so that no controller is given the light of the one before. The installer is the usual one
-   plus one extra file, made on the spot (peer.js). There can be any number of gates: A, B, C for each. */
+   plus two extra files, made on the spot: the light's address (peer.js) and the auto sleep time (idle-ui.js). There can be
+   any number of gates: A, B, C for each. */
 (function () {
   'use strict';
-  var App = window.DetBMX, Peer = App && App.Peer;
+  var App = window.DetBMX, Peer = App && App.Peer, Idle = App && App.Idle;
   if (!App || !Peer) return;
   var t = App.t;
   var $ = function (id) { return document.getElementById(id); };
@@ -50,13 +51,19 @@
     render();
     if (!mac) return Promise.resolve();
     var base = new URL('firmware/gate-controller.json', document.baseURI).href;
-    var bytes = mac.slice();
+    var bytes = mac.slice(), sleepMin = Idle && App.IdleChoice ? App.IdleChoice.get('gate') : null;
     return fetch(base).then(function (r) { if (!r.ok) throw new Error('gate-controller.json ' + r.status); return r.json(); }).then(function (json) {
       if (token !== buildToken) return;
       revokeOld();
       var img = URL.createObjectURL(new Blob([Peer.buildLightImage(bytes)], { type: 'application/octet-stream' }));
       var man = Peer.buildManifest(json, base, img);
       man.version = (json.version || '') + ' · light ' + Peer.formatMac(bytes);
+      if (sleepMin) {
+        var idleImg = URL.createObjectURL(new Blob([Idle.buildImage(sleepMin)], { type: 'application/octet-stream' }));
+        Idle.addPart(man, idleImg);
+        man.version += ' · sleep ' + Idle.describe(sleepMin);
+        urls.push(idleImg);
+      }
       var mu = URL.createObjectURL(new Blob([JSON.stringify(man)], { type: 'application/json' }));
       urls.push(img, mu);
       ctrlInstall.manifest = mu;
@@ -158,6 +165,7 @@
   // ---------- start ----------
   var saved = null;
   try { saved = Peer.parseMac(localStorage.getItem(KEY)); } catch (e) {}
+  if (App.IdleChoice) App.IdleChoice.onChange('gate', function () { buildManifest(); });   // another sleep time: new installer
   App.onLang(render);
   if (saved) { setMsg('g_aSaved', 'good', { mac: Peer.formatMac(saved) }); setMac(saved); } else render();
 
