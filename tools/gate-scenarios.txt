@@ -50,19 +50,19 @@ state A 1500
 pedal A 0 1600
 tick A 1500 7000 100
 sound A 0
-random A 3000
+random A 2700
 update A 7100
 state A 7100
-update A 10099
-update A 10100
-state A 10100
-update A 10959
-update A 10960
-state A 10960
+update A 9799
+update A 9800
+state A 9800
+update A 10659
+update A 10660
+state A 10660
 pedal A 1 11000
-update A 14959
-update A 14960
-state A 14960
+update A 14659
+update A 14660
+state A 14660
 tick A 15000 16000 100
 state A 16000
 

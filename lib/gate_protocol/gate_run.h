@@ -34,6 +34,8 @@ struct RunTiming {
     uint32_t masterClipMs    = 1330;    // length of the "I am master" clip
     uint32_t dropAtMs        = 0;       // release this long after the "go" clip starts: 0 = with its first beep
     uint32_t dropMs          = 4000;    // how long the magnet stays off
+    uint32_t waitMinMs       = RANDOM_DELAY_MIN_MS;   // the random wait after the "ready" voice: shortest...
+    uint32_t waitMaxMs       = RANDOM_DELAY_MAX_MS;   // ...and longest, both included
     uint32_t followTimeoutMs = 15000;   // a slave gives up a run when no "go" comes
 };
 
@@ -220,7 +222,7 @@ private:
                     break;
                 }
                 if (io_.soundPlaying()) break;
-                waitMs_ = io_.randomMs(RANDOM_DELAY_MIN_MS, RANDOM_DELAY_MAX_MS);
+                waitMs_ = io_.randomMs(t_.waitMinMs, t_.waitMaxMs);
                 phase_ = RunPhase::Wait;
                 since_ = now;
                 char note[48];

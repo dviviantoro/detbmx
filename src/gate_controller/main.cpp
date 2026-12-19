@@ -15,6 +15,10 @@
 #include "idle_sleep.h"
 #include "deep_sleep.h"
 
+// A slave starts its timeout with the "ready" voice (about 5.5 s), so the wait has to leave room for it.
+static_assert(GATE_WAIT_MIN_MS <= GATE_WAIT_MAX_MS, "GATE_WAIT_MIN_MS must not be above GATE_WAIT_MAX_MS");
+static_assert(GATE_WAIT_MAX_MS + 6000 < FOLLOW_TIMEOUT_MS, "GATE_WAIT_MAX_MS is too long: the slaves would give up before \"go\"");
+
 // Gate controller, ESP32-C3. Every controller runs this same firmware.
 //
 //   foot switch --> ESP32-C3 --> MOSFET --> magnetic switch (the gate)
@@ -413,6 +417,8 @@ void setup() {
     timing.masterClipMs = audioClipMs(Clip::Master);
     timing.dropAtMs = GATE_DROP_AT_MS;
     timing.dropMs = GATE_DROP_MS;
+    timing.waitMinMs = GATE_WAIT_MIN_MS;
+    timing.waitMaxMs = GATE_WAIT_MAX_MS;
     timing.followTimeoutMs = FOLLOW_TIMEOUT_MS;
     controller.begin(selfId, audioOk, timing, millis());
 

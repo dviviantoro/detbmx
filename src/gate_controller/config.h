@@ -45,6 +45,8 @@
 #define SLAVE_AFTER_MS      1000   // a slave says so this long after the master has finished
 #define GATE_DROP_AT_MS     0      // ms from the start of the "go" clip to magnet and light. 0: with its first beep
 #define GATE_DROP_MS        4000   // how long the magnet stays released
+#define GATE_WAIT_MIN_MS    1200   // random wait between the "ready" voice and "go": shortest, ms
+#define GATE_WAIT_MAX_MS    2700   // ...and longest. Both included; the master picks one value in between
 #define FOLLOW_TIMEOUT_MS   15000  // a slave gives up a run when the master's "go" never comes
 #define BUTTON_DEBOUNCE_MS  30
 #define BATTERY_CHECK_HOLD_MS 1000 // both volume buttons held this long: the light shows the batteries

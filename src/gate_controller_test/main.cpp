@@ -54,8 +54,8 @@ constexpr uint32_t FOOT_HOLD_MS = 500;
 constexpr uint32_t MASTER_HOLD_MS = 3000;  // held this long with another controller connected: be the master
 constexpr uint32_t SLAVE_AFTER_MS = 1000;  // a slave speaks this long after the master has finished
 constexpr uint32_t DEBOUNCE_MS  = 30;
-constexpr uint32_t WAIT_MIN_MS  = 2000;   // random wait between "ready" and the tones
-constexpr uint32_t WAIT_MAX_MS  = 6000;
+constexpr uint32_t WAIT_MIN_MS  = 1200;   // random wait between "ready" and the tones
+constexpr uint32_t WAIT_MAX_MS  = 2700;
 constexpr uint32_t DROP_AT_MS   = 0;      // ms from the start of go.wav to the release. 0 = with the first beep
 constexpr uint32_t DROP_MS      = 4000;   // how long the magnet stays off
 

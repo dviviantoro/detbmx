@@ -45,7 +45,7 @@
     sg_soundTitle: ["What you hear", "Yang terdengar"],
     sg_play: ["▶ Play", "▶ Putar"],
     sg_s_ready: ["“Ready” voice", "Suara “siap”"],
-    sg_s_ready_d: ["A run has started, about 5½ seconds. Riders get set. A random 2 to 6 s wait follows.", "Lari dimulai, sekitar 5½ detik. Pembalap bersiap. Lalu tunggu acak 2 sampai 6 dtk."],
+    sg_s_ready_d: ["A run has started, about 5½ seconds. Riders get set. A random 1.2 to 2.7 s wait follows.", "Lari dimulai, sekitar 5½ detik. Pembalap bersiap. Lalu tunggu acak 1,2 sampai 2,7 dtk."],
     sg_s_go: ["“Go” tones", "Nada “go”"],
     sg_s_go_d: ["The gate drops with the first beep, and its light starts at the same moment.", "Gerbang jatuh bersama bip pertama, dan lampunya menyala pada saat yang sama."],
     sg_s_master: ["“I am master”", "“I am master”"],

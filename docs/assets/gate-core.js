@@ -36,7 +36,7 @@
     VOLUME_DEFAULT: 1,
     BAT_GOOD_V: 11.4, BAT_MEDIUM_V: 10.8, BAT_LOW_V: 10.2, BAT_HYSTERESIS_V: 0.15, BAT_PRESENT_V: 5.0,
     // gate_protocol.h
-    RANDOM_DELAY_MIN_MS: 2000, RANDOM_DELAY_MAX_MS: 6000,
+    RANDOM_DELAY_MIN_MS: 1200, RANDOM_DELAY_MAX_MS: 2700,
     // the clips in data/ and the silence that flushes the audio buffer
     READY_CLIP_MS: 5540, GO_CLIP_MS: 2556, MASTER_CLIP_MS: 1330, SLAVE_CLIP_MS: 1330, AUDIO_FLUSH_MS: 90,
     // about 25 bytes at 115200 baud, rounded up; the radio takes a few milliseconds to confirm

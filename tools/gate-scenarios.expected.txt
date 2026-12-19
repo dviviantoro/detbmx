@@ -47,7 +47,7 @@ A send bmx,1a2b3c4d,R,0,0,
 A send bmx,1a2b3c4d,R,0,0,
 A send bmx,1a2b3c4d,R,0,0,
 A send bmx,1a2b3c4d,R,0,0,
-A log [RUN] random wait 3000 ms
+A log [RUN] random wait 2700 ms
 state A wait role=0 connected=0 following=0
 A send bmx,1a2b3c4d,R,0,0,
 A log [RUN] go tones
@@ -61,6 +61,7 @@ A send bmx,1a2b3c4d,R,0,0,
 A magnet hold
 A log [RUN] finished, gate held again
 state A idle role=0 connected=0 following=0
+A send bmx,1a2b3c4d,R,0,0,
 state A idle role=0 connected=0 following=0
 
 # --- a pedal held at power-up is ignored until it is let go; no sound: nothing at all

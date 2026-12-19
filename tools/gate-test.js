@@ -191,7 +191,7 @@ const links = (w) => w.g.map((g) => g._lightLink());
   ok(w.g[0].audioPlaying(), 'the voice is still talking after 5 s');
   ok(until(w.sim, () => drops(w).length === 2, 20000), 'both gates drop');
   const delay = w.g[0].randomDelay;
-  ok(delay >= 2000 && delay <= 6000, 'a random delay of 2 to 6 s', delay);
+  ok(delay >= 1200 && delay <= 2700, 'a random delay of 1.2 to 2.7 s', delay);
   const d = drops(w);
   const expected = CFG.FOOT_HOLD_MS + CFG.BUTTON_DEBOUNCE_MS + CFG.READY_CLIP_MS + CFG.AUDIO_FLUSH_MS + delay;
   ok(near(d[0].at - t1, expected, 30), 'release: after the voice and the delay', [d[0].at - t1, expected]);

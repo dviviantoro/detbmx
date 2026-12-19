@@ -376,7 +376,7 @@ static void runAlone() {
         assert(a.heard(Sound::Ready) == 1 && a.ctl.phase() == RunPhase::Ready && a.held);
         assert(a.heardAt(Sound::Ready) >= t + 500 && a.heardAt(Sound::Ready) <= t + 502);
         a.pedal = false;
-        w.run(READY_MS + 4000);                                                       // voice, then the 4 s wait
+        w.run(READY_MS + 2700);                                                       // voice, then the longest wait
         assert(a.heard(Sound::Go) == 1);
         uint32_t go = a.heardAt(Sound::Go);
         w.run(900);
