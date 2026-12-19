@@ -55,6 +55,7 @@ node --test tools/web_tests/serial_helper.test.mjs   # the browser's Web Serial 
 ./tools/run-timer-host-tests.sh            # the real display and checkpoint programs with simulated clocks, sensors and late or lost packets (needs a C++17 compiler)
 node tools/sim-test.js                     # the in-browser display simulator
 node tools/peer-test.js                    # what the website writes into a checkpoint and a gate controller, against the headers and partition tables
+node tools/gate-wait-test.js               # the website's random wait fields: the image it writes against the firmware's reader (gate_wait.h), the flash layout, the manifest
 node --test tools/web_tests/console_core.test.mjs   # the logic of the website's console panels, and that their hints match what the programs print
 
 # Firmware images for the website (commit docs/firmware/ afterwards)
@@ -119,7 +120,7 @@ Then, for every start:
 
 2. **Hold the master's pedal for 0.5 s.** The slave's pedal does nothing.
 3. Every controller plays the **"ready" voice** (about 5.5 s).
-4. The master waits a random **1.2 to 2.7 s**, then tells the others to go.
+4. The master waits a random **1.2 to 2.7 s** (set on the website before loading the controller, 0.5 to 8 s), then tells the others to go.
 5. **Go:** every controller starts the tones and, at the same moment (`GATE_DROP_AT_MS` = 0), releases its magnet (the gate drops) and sends "go" by radio to **its own light indicator** (rings light from the bottom up: red, yellow, yellow, green, one with each beep, 120 ms apart). The beeps give no countdown: the only warning is the "ready" voice and the random wait.
 6. After **4 s** the magnet is energized again, so the gate can be lifted back and sticks. The lights go off 5 s after green.
 
@@ -310,7 +311,7 @@ The serial monitor also prints the battery voltage, its level and the millivolts
 
 Each controller keeps the address of **its own** light indicator in its memory (NVS), so it survives power-off. Without one the controller still starts and drops its gate, but its light never starts, and three LEDs on the light's second ring keep blinking purple.
 
-The website's part C writes the address next to the program, into a 4 KB partition `peer` at `0x150000` ([partitions_gate.csv](partitions_gate.csv), the place of the second program slot, which is not used). At its next start the controller takes it over into NVS and empties the partition. The format is in [lib/device_status/installed_peer.h](lib/device_status/installed_peer.h). The installer erases the whole board first, so the address has to come with every install. The same page writes the *auto sleep* time into a second 4 KB partition, `idle` at `0x151000` (see [Auto sleep](#auto-sleep)).
+The website's part C writes the address next to the program, into a 4 KB partition `peer` at `0x150000` ([partitions_gate.csv](partitions_gate.csv), the place of the second program slot, which is not used). At its next start the controller takes it over into NVS and empties the partition. The format is in [lib/device_status/installed_peer.h](lib/device_status/installed_peer.h). The installer erases the whole board first, so the address has to come with every install. The same page writes the *auto sleep* time into a second 4 KB partition, `idle` at `0x151000` (see [Auto sleep](#auto-sleep)), and the *random wait* into a third, `wait` at `0x152000`: the two fields "Shortest wait" and "Longest wait" in part C of the gate install page, 0.5 to 8 seconds in steps of 0.1, 1.2 and 2.7 at first and remembered in the browser. The record is `DBMW`, a version, the two times in ms and a check byte ([lib/gate_protocol/gate_wait.h](lib/gate_protocol/gate_wait.h)). A controller without a record (a PlatformIO upload) uses `GATE_WAIT_MIN_MS` and `GATE_WAIT_MAX_MS` of its `config.h`, and says which one it used in `[BOOT] random wait ...`. Wrong times (outside the range, shortest above longest) lock the install button. Only the master's numbers count, because the master picks the wait for both gates.
 
 After a PlatformIO upload, or to change the light without installing again, type in the controller's console or serial monitor (115200 baud):
 
@@ -333,7 +334,7 @@ Set in [src/gate_controller/config.h](src/gate_controller/config.h), [src/light_
 | `GATE_DROP_AT_MS` | 0 | Time from the start of the "go" clip to magnet and light. 0 = with the first beep; 360 = where the long tone starts |
 | `GATE_DROP_MS` | 4000 | How long the magnet stays released |
 | `FOLLOW_TIMEOUT_MS` | 15000 | A slave gives up a run when the master's "go" never comes |
-| `GATE_WAIT_MIN_MS`, `GATE_WAIT_MAX_MS` (gate controller `config.h`) | 1200, 2700 | The random wait between the "ready" voice and "go", chosen by the master. The maximum must stay below 9 s, or the slaves give up before "go" |
+| `GATE_WAIT_MIN_MS`, `GATE_WAIT_MAX_MS` (gate controller `config.h`) | 1200, 2700 | The random wait between the "ready" voice and "go", chosen by the master. Only for a program installed without the website: the website's two fields (0.5 to 8 s) win over it. The build refuses values outside 0.5 to 8 s, because the slaves give up after 15 s and the "ready" voice takes 5.5 s of it |
 | `VOLUME_MIN`, `VOLUME_MAX`, `VOLUME_DEFAULT` | 1, 10, 1 | Volume steps. It starts at the quietest one and the level you choose is saved. There is no mute: riders must hear "ready". Each press beeps at the new level (higher is louder), except during a start |
 | `LED_ORDER` | `NEO_GRB` | Change to `NEO_RGB` if red and green look swapped |
 | `LED_BRIGHTNESS`, `PANEL_BRIGHTNESS` | 100, 30 | 0 to 255: the light's start light, and its status rings between starts |

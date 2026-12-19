@@ -2,11 +2,11 @@
    controller installer with that address inside. The address comes from the light itself (it prints
    "[BOOT] light indicator, MAC …" on USB) or is typed by hand, and is remembered in this browser until the next
    light is loaded, so that no controller is given the light of the one before. The installer is the usual one
-   plus two extra files, made on the spot: the light's address (peer.js) and the auto sleep time (idle-ui.js). There can be
-   any number of gates: A, B, C for each. */
+   plus three extra files, made on the spot: the light's address (peer.js), the auto sleep time (idle-ui.js) and the
+   random wait before "go" (gate-wait-ui.js). There can be any number of gates: A, B, C for each. */
 (function () {
   'use strict';
-  var App = window.DetBMX, Peer = App && App.Peer, Idle = App && App.Idle;
+  var App = window.DetBMX, Peer = App && App.Peer, Idle = App && App.Idle, GW = App && App.GateWait;
   if (!App || !Peer) return;
   var t = App.t;
   var $ = function (id) { return document.getElementById(id); };
@@ -37,10 +37,14 @@
     var ready = !!mac && manifestReady;
     ctrlBtn.disabled = !ready;
     readBtn.disabled = reading;
-    ctrlAfter.textContent = mac ? t('g_s4Ready', { mac: Peer.formatMac(mac) }) : t('g_s4Locked');
+    ctrlAfter.textContent = mac ? (waitBad() ? t('g_s4WaitBad') : t('g_s4Ready', { mac: Peer.formatMac(mac) })) : t('g_s4Locked');
     ctrlAfter.className = 'after' + (ready ? ' ok' : '');
     renderMsg();
   }
+
+  // The random wait the page asks for: null when the two fields hold a wrong wait. Without the fields: no wait file.
+  function waitChoice() { return GW && App.GateWaitChoice ? App.GateWaitChoice.get() : undefined; }
+  function waitBad() { return waitChoice() === null; }
 
   function revokeOld() { urls.forEach(function (u) { URL.revokeObjectURL(u); }); urls = []; }
 
@@ -49,7 +53,7 @@
     var token = ++buildToken;
     manifestReady = false;
     render();
-    if (!mac) return Promise.resolve();
+    if (!mac || waitBad()) return Promise.resolve();   // no address, or a wrong wait: the install stays locked
     var base = new URL('firmware/gate-controller.json', document.baseURI).href;
     var bytes = mac.slice(), sleepMin = Idle && App.IdleChoice ? App.IdleChoice.get('gate') : null;
     return fetch(base).then(function (r) { if (!r.ok) throw new Error('gate-controller.json ' + r.status); return r.json(); }).then(function (json) {
@@ -63,6 +67,13 @@
         Idle.addPart(man, idleImg);
         man.version += ' · sleep ' + Idle.describe(sleepMin);
         urls.push(idleImg);
+      }
+      var wait = waitChoice();
+      if (wait) {
+        var waitImg = URL.createObjectURL(new Blob([GW.buildImage(wait)], { type: 'application/octet-stream' }));
+        GW.addPart(man, waitImg);
+        man.version += ' · wait ' + GW.describe(wait);
+        urls.push(waitImg);
       }
       var mu = URL.createObjectURL(new Blob([JSON.stringify(man)], { type: 'application/json' }));
       urls.push(img, mu);
@@ -166,6 +177,7 @@
   var saved = null;
   try { saved = Peer.parseMac(localStorage.getItem(KEY)); } catch (e) {}
   if (App.IdleChoice) App.IdleChoice.onChange('gate', function () { buildManifest(); });   // another sleep time: new installer
+  if (App.GateWaitChoice) App.GateWaitChoice.onChange(function () { buildManifest(); });   // another random wait: new installer
   App.onLang(render);
   if (saved) { setMsg('g_aSaved', 'good', { mac: Peer.formatMac(saved) }); setMac(saved); } else render();
 

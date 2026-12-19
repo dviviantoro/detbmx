@@ -34,6 +34,8 @@ function page(stored = {}) {
   els["idle-timer"].value = "15"; els["idle-gate"].value = "15";
   for (const id of ["addr-show", "addr-input", "addr-msg", "addr-read", "cp-btn", "cp-after", "set-msg", "set-default",
     "gaddr-show", "gaddr-input", "gaddr-msg", "gaddr-read", "ctrl-btn", "ctrl-after"]) els[id] = element(id);
+  els["wait-min"] = element("wait-min", "1.2"); els["wait-max"] = element("wait-max", "2.7");
+  for (const id of ["wait-msg", "wait-default"]) els[id] = element(id);
   els["set-min"] = element("set-min", "30"); els["set-max"] = element("set-max", "180"); els["set-pct"] = element("set-pct", "70");
   const storage = { ...stored };
   const sandbox = {
@@ -50,9 +52,9 @@ function page(stored = {}) {
     },
   };
   sandbox.window = sandbox; sandbox.self = sandbox;
-  sandbox.window.DetBMX = { t: (k) => k, onLang: (fn) => fn(), Steps: { mark() {}, on() {} } };
+  sandbox.window.DetBMX = { t: (k, v) => (v ? k + JSON.stringify(v) : k), onLang: (fn) => fn(), Steps: { mark() {}, on() {} } };
   vm.createContext(sandbox);
-  for (const name of ["peer.js", "idle.js", "idle-ui.js", "pair.js", "gate-install.js"]) vm.runInContext(read(name), sandbox, { filename: name });
+  for (const name of ["peer.js", "idle.js", "gate-wait.js", "idle-ui.js", "gate-wait-ui.js", "pair.js", "gate-install.js"]) vm.runInContext(read(name), sandbox, { filename: name });
   return { els, storage, App: sandbox.window.DetBMX };
 }
 
@@ -173,4 +175,107 @@ test("the two sets keep their own choice: the gate's dropdown does not change th
   await settle();
   assert.equal(minutesOf(await flashed(els["cp-install"])), 30);
   assert.equal(minutesOf(await flashed(els["ctrl-install"])), 60);
+});
+
+// ---------------------------------------------------------------- the random wait before "go"
+
+// The shortest and longest wait in the wait file of a manifest: the part at 0x152000, a record the firmware reads.
+function waitOf(installed) {
+  const part = installed.parts.filter((p) => p.offset === 0x152000);
+  assert.equal(part.length, 1, "exactly one wait file");
+  const b = part[0].bytes;
+  assert.equal(b.length, 4096);
+  assert.equal(b.subarray(0, 4).toString(), "DBMW");
+  assert.equal(b[9], 0xA5 ^ b[4] ^ b[5] ^ b[6] ^ b[7] ^ b[8], "check byte");
+  return [b[5] | (b[6] << 8), b[7] | (b[8] << 8)];
+}
+
+async function gateInstaller(els) {
+  els["gaddr-input"].value = "A4:CF:12:9B:7E:01";
+  els["gaddr-input"].fire("input");
+  await settle();
+}
+
+test("the gate controller installer carries the 1.2 to 2.7 second wait unless something else is chosen", async () => {
+  const { els } = page();
+  await gateInstaller(els);
+  const ctrl = await flashed(els["ctrl-install"]);
+  assert.deepEqual(waitOf(ctrl), [1200, 2700]);
+  assert.match(ctrl.version, /wait 1\.2–2\.7 s$/);
+  assert.ok(ctrl.parts.some((p) => p.offset === 0x150000) && ctrl.parts.some((p) => p.offset === 0x151000), "the address and the sleep time are still there");
+  assert.ok(ctrl.parts.some((p) => p.offset === 0x290000), "and the voice clips");
+});
+
+test("typing another wait gives a new controller installer, and is remembered", async () => {
+  const { els, storage } = page();
+  await gateInstaller(els);
+  els["wait-min"].value = "1.5"; els["wait-min"].fire("input");
+  els["wait-max"].value = "4"; els["wait-max"].fire("input");
+  await settle();
+  assert.deepEqual(waitOf(await flashed(els["ctrl-install"])), [1500, 4000]);
+  assert.deepEqual(JSON.parse(storage["detbmx-gate-wait"]), { minMs: 1500, maxMs: 4000 });
+  assert.equal(els["wait-msg"].textContent, "", "no complaint");
+  assert.equal(els["ctrl-btn"].disabled, false);
+});
+
+test("a wait from the last visit is back in the fields and in the installer", async () => {
+  const { els } = page({ "detbmx-gate-wait": JSON.stringify({ minMs: 2000, maxMs: 3500 }) });
+  assert.equal(els["wait-min"].value, "2");
+  assert.equal(els["wait-max"].value, "3.5");
+  await gateInstaller(els);
+  assert.deepEqual(waitOf(await flashed(els["ctrl-install"])), [2000, 3500]);
+});
+
+test("a remembered wait the page does not offer is ignored", async () => {
+  for (const bad of ["oops", JSON.stringify({ minMs: 100, maxMs: 2000 }), JSON.stringify({ minMs: 3000, maxMs: 2000 }), JSON.stringify({ minMs: 1000, maxMs: 99000 })]) {
+    const { els } = page({ "detbmx-gate-wait": bad });
+    assert.equal(els["wait-min"].value, "1.2");
+    assert.equal(els["wait-max"].value, "2.7");
+    await gateInstaller(els);
+    assert.deepEqual(waitOf(await flashed(els["ctrl-install"])), [1200, 2700]);
+  }
+});
+
+test("a wrong wait locks the controller installer and says why; fixing it unlocks it", async () => {
+  const { els, storage } = page();
+  await gateInstaller(els);
+  assert.equal(els["ctrl-btn"].disabled, false);
+  els["wait-min"].value = "5"; els["wait-min"].fire("input");     // longer than the longest (2.7)
+  await settle();
+  assert.match(els["wait-msg"].textContent, /^gw_bad/);
+  assert.match(els["wait-msg"].className, /bad/);
+  assert.equal(els["ctrl-btn"].disabled, true, "the install button is locked");
+  assert.equal(els["ctrl-after"].textContent, "g_s4WaitBad");
+  assert.equal(storage["detbmx-gate-wait"], undefined, "a wrong wait is not remembered");
+  els["wait-max"].value = "6"; els["wait-max"].fire("input");
+  await settle();
+  assert.equal(els["wait-msg"].textContent, "");
+  assert.equal(els["ctrl-btn"].disabled, false);
+  assert.deepEqual(waitOf(await flashed(els["ctrl-install"])), [5000, 6000]);
+  for (const [lo, hi] of [["0.2", "2"], ["1", "8.5"], ["", "2"], ["1", "abc"]]) {
+    els["wait-min"].value = lo; els["wait-min"].fire("input");
+    els["wait-max"].value = hi; els["wait-max"].fire("input");
+    await settle();
+    assert.equal(els["ctrl-btn"].disabled, true, "locked for " + lo + " to " + hi);
+  }
+});
+
+test("the reset button brings back 1.2 and 2.7", async () => {
+  const { els } = page({ "detbmx-gate-wait": JSON.stringify({ minMs: 2000, maxMs: 3500 }) });
+  await gateInstaller(els);
+  els["wait-default"].fire("click");
+  await settle();
+  assert.equal(els["wait-min"].value, "1.2");
+  assert.equal(els["wait-max"].value, "2.7");
+  assert.deepEqual(waitOf(await flashed(els["ctrl-install"])), [1200, 2700]);
+});
+
+test("the wait does not touch the timer set or the light", async () => {
+  const { els } = page();
+  els["wait-max"].value = "5"; els["wait-max"].fire("input");
+  await settle();
+  for (const id of ["display-install", "light-install"]) {
+    const installed = await flashed(els[id]);
+    assert.ok(!installed.parts.some((p) => p.offset === 0x152000), id + " has no wait file");
+  }
 });

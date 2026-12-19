@@ -2,9 +2,11 @@
 #include <WiFi.h>
 #include <esp_now.h>
 #include <esp_wifi.h>
+#include <esp_partition.h>
 #include <Preferences.h>
 #include <gate_protocol.h>
 #include <gate_run.h>
+#include <gate_wait.h>
 #include <battery_monitor.h>
 #include <debounced_button.h>
 #include <node_id.h>
@@ -17,7 +19,24 @@
 
 // A slave starts its timeout with the "ready" voice (about 5.5 s), so the wait has to leave room for it.
 static_assert(GATE_WAIT_MIN_MS <= GATE_WAIT_MAX_MS, "GATE_WAIT_MIN_MS must not be above GATE_WAIT_MAX_MS");
-static_assert(GATE_WAIT_MAX_MS + 6000 < FOLLOW_TIMEOUT_MS, "GATE_WAIT_MAX_MS is too long: the slaves would give up before \"go\"");
+static_assert(GATE_WAIT_MIN_MS >= gate::wait::MIN_ALLOWED_MS && GATE_WAIT_MAX_MS <= gate::wait::MAX_ALLOWED_MS,
+              "the wait is outside what the website offers (gate_wait.h)");
+static_assert(gate::wait::MAX_ALLOWED_MS + 6000 < FOLLOW_TIMEOUT_MS, "the longest allowed wait is too long: the slaves would give up before \"go\"");
+
+// The wait the website wrote while it installed this controller (lib/gate_protocol/gate_wait.h), or the defaults of
+// config.h when there is no record. Returns true when it came from the website.
+static bool waitInstalled(uint32_t &minMs, uint32_t &maxMs) {
+    minMs = GATE_WAIT_MIN_MS;
+    maxMs = GATE_WAIT_MAX_MS;
+    const esp_partition_t *part = esp_partition_find_first(
+        ESP_PARTITION_TYPE_DATA, (esp_partition_subtype_t)gate::wait::PARTITION_SUBTYPE, gate::wait::PARTITION_NAME);
+    uint8_t bytes[gate::wait::RECORD_LENGTH];
+    uint32_t lo = 0, hi = 0;
+    if (!part || esp_partition_read(part, 0, bytes, sizeof(bytes)) != ESP_OK || !gate::wait::readRecord(bytes, lo, hi)) return false;
+    minMs = lo;
+    maxMs = hi;
+    return true;
+}
 
 // Gate controller, ESP32-C3. Every controller runs this same firmware.
 //
@@ -417,8 +436,9 @@ void setup() {
     timing.masterClipMs = audioClipMs(Clip::Master);
     timing.dropAtMs = GATE_DROP_AT_MS;
     timing.dropMs = GATE_DROP_MS;
-    timing.waitMinMs = GATE_WAIT_MIN_MS;
-    timing.waitMaxMs = GATE_WAIT_MAX_MS;
+    const bool waitFromSite = waitInstalled(timing.waitMinMs, timing.waitMaxMs);
+    Serial.printf("[BOOT] random wait %lu to %lu ms (%s)\n", (unsigned long)timing.waitMinMs, (unsigned long)timing.waitMaxMs,
+                  waitFromSite ? "chosen on the website" : "config.h default");
     timing.followTimeoutMs = FOLLOW_TIMEOUT_MS;
     controller.begin(selfId, audioOk, timing, millis());
 

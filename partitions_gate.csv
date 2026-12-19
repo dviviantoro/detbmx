@@ -2,6 +2,7 @@
 # over the air) replaced by two 4 KB areas. The website writes into them when it installs the program:
 #   peer  the address of the light indicator; see lib/device_status/installed_peer.h
 #   idle  how long the controller may be quiet before it goes to sleep; see include/idle_sleep.h
+#   wait  the shortest and longest random wait before "go"; see lib/gate_protocol/gate_wait.h
 # nvs and spiffs stay where they were.
 # Name,    Type, SubType, Offset,   Size
 nvs,       data, nvs,     0x9000,   0x5000
@@ -9,5 +10,6 @@ otadata,   data, ota,     0xe000,   0x2000
 app0,      app,  ota_0,   0x10000,  0x140000
 peer,      data, 0x40,    0x150000, 0x1000
 idle,      data, 0x41,    0x151000, 0x1000
+wait,      data, 0x42,    0x152000, 0x1000
 spiffs,    data, spiffs,  0x290000, 0x160000
 coredump,  data, coredump,0x3F0000, 0x10000
