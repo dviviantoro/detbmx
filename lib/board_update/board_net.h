@@ -399,4 +399,27 @@ inline size_t jsonEscape(const char *in, char *out, size_t cap) {
     return at;
 }
 
+// ---- The radio's transmit power while the board joins the hotspot (board_update.cpp) ----
+// In steps of 0.25 dBm. The chip starts at about 20 dBm, and the boards of this kit do not all work there (include/radio.h:
+// on the timer boards nothing got through above 8.5 dBm; one gate controller board sent badly at 8.5 and well at 5 and from
+// 13). So a join that fails is tried again at the next power on this list: 8.5, 5, 13, 2 and 20 dBm. The first two are
+// radio.h's RADIO_TX_POWER and RADIO_TX_POWER_GATE (board_update.cpp checks that they still are).
+constexpr size_t TX_COUNT = 5;
+constexpr int8_t TX_LADDER[TX_COUNT] = {34, 20, 52, 8, 80};
+
+inline bool knownTxPower(int8_t power) {
+    for (size_t i = 0; i < TX_COUNT; i++) if (TX_LADDER[i] == power) return true;
+    return false;
+}
+
+// The powers in the order to try them: first the one that worked last time (`kept`, 0 = nothing kept; one that is not on
+// the list is ignored), else the first of the kind of board (the gate controller has only ever been tried at the chip's
+// own power, so it starts there; the others at 8.5 dBm), then the others, each once. Writes TX_COUNT values.
+inline void txPowerOrder(const char *kind, int8_t kept, int8_t out[TX_COUNT]) {
+    const int8_t first = knownTxPower(kept) ? kept : (kind && !strcmp(kind, "gate")) ? 80 : TX_LADDER[0];
+    size_t n = 0;
+    out[n++] = first;
+    for (size_t i = 0; i < TX_COUNT; i++) if (TX_LADDER[i] != first) out[n++] = TX_LADDER[i];
+}
+
 }  // namespace boardnet

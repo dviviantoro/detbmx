@@ -14,6 +14,7 @@
 #include <mac_address.h>
 #include <idle_sleep.h>
 #include <deep_sleep.h>
+#include <radio.h>             // RADIO_TX_POWER and RADIO_TX_POWER_GATE: what the boards of this kit are known to need
 
 #if __has_include("fw_version.h")
 #include "fw_version.h"       // written by tools/fw_version.py at every build: FW_VERSION and FW_BUILD
@@ -41,7 +42,8 @@ namespace boardupdate {
 static const uint32_t CONFIRM_AFTER_MS = 6000;       // a new program is kept after it has run this long
 static const uint32_t IDLE_LEAVE_MS    = 600000;     // 10 minutes without a request: back to normal work
 static const uint32_t PEDAL_LEAVE_MS   = 700;        // the pedal / button held this long leaves update mode
-static const uint32_t JOIN_MS          = 12000;
+static const uint32_t JOIN_MS          = 12000;      // one attempt that neither joins nor fails by itself
+static const uint32_t JOIN_ALL_MS      = 20000;      // all attempts together (a wrong password must not hold the board for long)
 static const uint32_t SCAN_CHANNEL_MS  = 110;
 
 static Hooks            H = {};
@@ -403,22 +405,80 @@ static void onProgramDone() {
 // Joining the hotspot and serving
 // ---------------------------------------------------------------------------
 
+// The radio's transmit power, in steps of 0.25 dBm (include/radio.h). The chip starts at about 20 dBm, and boards of this kit
+// do not all work there: on the timer boards nothing got through above 8.5 dBm (measured on 2026-12-13), and one gate
+// controller board sent badly at 8.5 dBm and well at 5 and from 13. A board that cannot send at full power still hears the
+// hotspot (a scan only listens) but its request to join never arrives, which looks like "the light does not connect".
+// So the radio is set before the scan, and a join that fails is tried again at the next power on the list in board_net.h.
+// The power that worked is kept ("txp" in the board's settings) and tried first from then on.
+static_assert(boardnet::TX_LADDER[0] == RADIO_TX_POWER && boardnet::TX_LADDER[1] == RADIO_TX_POWER_GATE,
+              "board_net.h's list of transmit powers starts with the two of radio.h");
+static const size_t POWER_COUNT = boardnet::TX_COUNT;
+static int8_t       powerOrder[POWER_COUNT];       // the powers in the order to try them
+static volatile int lastReason = 0;                // why the last attempt to join failed (WIFI_REASON_*), 0 = it has not
+
+static void onWifiEvent(arduino_event_id_t, arduino_event_info_t info) {
+    if (info.wifi_sta_disconnected.reason != WIFI_REASON_ASSOC_LEAVE) lastReason = info.wifi_sta_disconnected.reason;   // leaving on purpose is not a failure
+}
+
+static void orderPowers() {
+    int8_t kept = 0;
+    Preferences p;
+    if (p.begin("bmx-net", true)) { kept = p.getChar("txp", 0); p.end(); }
+    boardnet::txPowerOrder(DETBMX_KIND, kept, powerOrder);
+}
+
+static void rememberPower(int8_t power) {
+    Preferences p;
+    if (!p.begin("bmx-net", false)) return;
+    if (p.getChar("txp", 0) != power) p.putChar("txp", power);
+    p.end();
+}
+
+static void setPower(int8_t power) {
+    const esp_err_t err = esp_wifi_set_max_tx_power(power);
+    int8_t now = 0;
+    esp_wifi_get_max_tx_power(&now);
+    if (err != ESP_OK) Serial.printf("[UPDATE] could not set the transmit power to %.1f dBm (error %d); it is %.1f dBm\n", power * 0.25f, (int)err, now * 0.25f);
+}
+
 static bool visible(const char *ssid) {
     const int n = WiFi.scanNetworks(false, false, false, SCAN_CHANNEL_MS, 0, ssid);
+    if (n > 0) Serial.printf("[UPDATE] hotspot \"%s\" found: signal %d dBm, channel %d\n", ssid, (int)WiFi.RSSI(0), (int)WiFi.channel(0));
+    else Serial.printf("[UPDATE] hotspot \"%s\" not found (scan result %d)\n", ssid, n);
     WiFi.scanDelete();
     return n > 0;
 }
 
-static bool joinOne(const char *ssid, const char *pass) {
-    Serial.printf("[UPDATE] joining hotspot \"%s\"\n", ssid);
-    WiFi.disconnect(true);
-    WiFi.begin(ssid, pass[0] ? pass : nullptr);
-    const uint32_t start = millis();
-    while (WiFi.status() != WL_CONNECTED && millis() - start < JOIN_MS) {
-        if (WiFi.status() == WL_CONNECT_FAILED) break;
-        delay(100);
+// One hotspot, at one power after the other until one of them gets the board on. A wrong password ends it at once.
+static bool joinOne(const char *ssid, const char *pass, uint32_t &budgetStart) {
+    for (size_t i = 0; i < POWER_COUNT; i++) {
+        if (i && millis() - budgetStart > JOIN_ALL_MS) break;
+        lastReason = 0;
+        WiFi.setAutoReconnect(false);          // one attempt at a time: a failure is reported, not retried behind our back
+        WiFi.disconnect(false);                // not "true": that would stop the radio and with it the power set below
+        setPower(powerOrder[i]);
+        int8_t power = 0;
+        esp_wifi_get_max_tx_power(&power);
+        Serial.printf("[UPDATE] joining hotspot \"%s\" at %.1f dBm\n", ssid, power * 0.25f);
+        WiFi.begin(ssid, pass[0] ? pass : nullptr);
+        const uint32_t start = millis();
+        while (WiFi.status() != WL_CONNECTED && millis() - start < JOIN_MS) {
+            if (lastReason || WiFi.status() == WL_CONNECT_FAILED) break;
+            delay(50);
+        }
+        if (WiFi.status() == WL_CONNECTED) {
+            WiFi.setAutoReconnect(true);       // a hotspot that drops for a moment is joined again
+            rememberPower(powerOrder[i]);
+            Serial.printf("[UPDATE] joined at %.1f dBm, signal %d dBm\n", power * 0.25f, (int)WiFi.RSSI());
+            return true;
+        }
+        const int reason = lastReason;
+        Serial.printf("[UPDATE] not joined at %.1f dBm: %s\n", power * 0.25f,
+                      reason ? WiFi.disconnectReasonName((wifi_err_reason_t)reason) : "no answer in time");
+        if (reason == WIFI_REASON_AUTH_FAIL) { Serial.println("[UPDATE] the hotspot refused the password"); break; }
     }
-    return WiFi.status() == WL_CONNECTED;
+    return false;
 }
 
 static void runServer() {
@@ -481,18 +541,27 @@ void begin(const Hooks &hooks) {
     if (H.leaveRequested && H.leaveRequested()) { Serial.println("[UPDATE] pedal or button held at power-on: no update mode"); return; }
 
     show(Searching, 0);
+    orderPowers();
     WiFi.persistent(false);
     WiFi.setSleep(false);
     WiFi.setHostname(NET.name);
+    WiFi.onEvent(onWifiEvent, ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
     WiFi.mode(WIFI_STA);
+    setPower(powerOrder[0]);               // before the first thing the radio sends, the scan's probe requests
     const bool first = visible(NET.ssid);
     const bool second = NET.ssid2[0] && visible(NET.ssid2);
     bool joined = false;
-    if (first) joined = joinOne(NET.ssid, NET.pass);
-    if (!joined && (second || (first && NET.ssid2[0]))) joined = joinOne(NET.ssid2, NET.pass2);
+    uint32_t budgetStart = millis();
+    if (first) joined = joinOne(NET.ssid, NET.pass, budgetStart);
+    if (!joined && (second || (first && NET.ssid2[0]))) { budgetStart = millis(); joined = joinOne(NET.ssid2, NET.pass2, budgetStart); }
     if (!joined) {
-        if (first || second) Serial.println("[UPDATE] the hotspot is there but the board could not join it (password?)");
-        else Serial.println("[UPDATE] no hotspot in range: normal start");
+        if (first || second) {
+            Serial.println("[UPDATE] the hotspot is there but the board could not join it (password? signal?): normal start");
+            show(Failed, 0);                  // "Err", red rings or a beep for a moment: the board said so itself
+            delay(1200);
+        } else {
+            Serial.println("[UPDATE] no hotspot in range: normal start");
+        }
         WiFi.disconnect(true);
         WiFi.mode(WIFI_OFF);
         delay(50);

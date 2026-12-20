@@ -480,8 +480,31 @@ static int smallFirstPieces() {
     return 0;
 }
 
+// The order in which a board tries the transmit powers while it joins the hotspot.
+static int txPowers() {
+    int8_t o[TX_COUNT];
+    auto order = [&](const char *kind, int8_t kept) { txPowerOrder(kind, kept, o); std::string s; for (size_t i = 0; i < TX_COUNT; i++) s += std::to_string((int)o[i]) + (i + 1 < TX_COUNT ? " " : ""); return s; };
+    CHECK(TX_LADDER[0] == 34 && TX_LADDER[1] == 20);                                       // 8.5 and 5 dBm, as in radio.h
+    CHECK(order("light", 0) == "34 20 52 8 80" && order("display", 0) == "34 20 52 8 80" && order("checkpoint", 0) == "34 20 52 8 80");
+    CHECK(order("gate", 0) == "80 34 20 52 8");                                            // the gate controller keeps the chip's own power first
+    CHECK(order("light", 20) == "20 34 52 8 80" && order("light", 80) == "80 34 20 52 8" && order("gate", 20) == "20 34 52 8 80");   // what worked last time goes first
+    CHECK(order("light", 7) == "34 20 52 8 80" && order("light", -3) == "34 20 52 8 80" && order("gate", 99) == "80 34 20 52 8");   // a kept value that is on no list is ignored
+    CHECK(order(nullptr, 0) == "34 20 52 8 80");
+    for (const char *kind : {"gate", "light", "display", "checkpoint"}) {                  // every power exactly once, whatever was kept
+        for (int kept = -128; kept <= 127; kept++) {
+            txPowerOrder(kind, (int8_t)kept, o);
+            for (size_t i = 0; i < TX_COUNT; i++) {
+                int seen = 0;
+                for (size_t k = 0; k < TX_COUNT; k++) seen += o[k] == TX_LADDER[i];
+                CHECK(seen == 1);
+            }
+        }
+    }
+    return 0;
+}
+
 int main() {
-    if (names() || texts() || record() || hashing() || uploads() || json() || bundles() || smallFirstPieces()) return 1;
+    if (txPowers() || names() || texts() || record() || hashing() || uploads() || json() || bundles() || smallFirstPieces()) return 1;
     printf("board update host checks passed (%d checks)\n", checks);
     return 0;
 }

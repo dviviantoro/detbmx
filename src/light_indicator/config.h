@@ -15,6 +15,8 @@
 #define LED_BRIGHTNESS       100    // 0-255: the start light, the power-up test and the battery check
 #define PANEL_BRIGHTNESS     30     // 0-255: the status rings between starts, which are lit all day. Raise it if they are
                                     // hard to read in the sun
+#define UPDATE_BRIGHTNESS    40     // 0-255: the rings while the board looks for the hotspot, joins it and takes an update. Dim on
+                                    // purpose: the radio is sending at the same time, and a weak supply sags under both
 // If the red and green rings look swapped, change this to NEO_RGB.
 #define LED_ORDER            NEO_GRB
 

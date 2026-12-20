@@ -111,7 +111,7 @@ void lightBarShow(const gate::View &view, bool full) {
 }
 
 void lightBarUpdateMode(uint8_t phase, int percent) {
-    strip.setBrightness(LED_BRIGHTNESS);
+    strip.setBrightness(UPDATE_BRIGHTNESS);
     strip.clear();
     uint32_t color = strip.Color(0, 0, 255);
     uint8_t rings = 1;
