@@ -13,10 +13,10 @@ struct Color { uint8_t r, g, b; };
 // By place in the chain, which starts at the top of the lamp. Like a traffic light: red on top, then yellow, yellow,
 // and green at the bottom. The start light lights the rings in that order, from the top down.
 constexpr Color RING_COLORS[RING_COUNT] = {
-    {255, 0, 0},      // red, the top ring
-    {255, 255, 0},    // yellow
-    {255, 255, 0},    // yellow
-    {0, 255, 0},      // green, the bottom ring
+    {START_COLOR_1},      // red, the top ring
+    {START_COLOR_2},      // yellow
+    {START_COLOR_3},      // yellow
+    {START_COLOR_4},      // green, the bottom ring
 };
 
 uint8_t  lit = 0;            // rings currently on, 0 = idle

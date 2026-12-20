@@ -411,6 +411,7 @@ Set in [src/gate_controller/config.h](src/gate_controller/config.h), [src/light_
 | `VOLUME_MIN`, `VOLUME_MAX`, `VOLUME_DEFAULT` | 1, 10, 1 | Volume steps. It starts at the quietest one and the level you choose is saved. There is no mute: riders must hear "ready". Each press beeps at the new level (higher is louder), except during a start |
 | `LED_ORDER` | `NEO_GRB` | Change to `NEO_RGB` if red and green look swapped |
 | `LED_BRIGHTNESS`, `PANEL_BRIGHTNESS` | 100, 30 | 0 to 255: the light's start light, and its status rings between starts |
+| `START_COLOR_1` to `START_COLOR_4` (light indicator `config.h`) | red `255, 0, 0`; yellow `255, 200, 0`; yellow `255, 255, 0`; green `0, 255, 0` | The start light's colour of each ring, top ring first, as red, green, blue (0 to 255). The second ring has less green than the third: the same yellow looks greener on it (the green LED is the brightest, and the rings further down the chain get a little less voltage). If it still looks green, lower the green of the second ring; if it looks orange, raise it |
 | `BAT_DIVIDER_RATIO`, `BAT_CALIBRATION` | 6.556, 1.0 | Divider ((100 kΩ + 18 kΩ) / 18 kΩ) and a correction from a multimeter reading |
 | `BAT_GOOD_V`, `BAT_MEDIUM_V`, `BAT_LOW_V` | 11.4, 10.8, 10.2 | Battery light thresholds (3S lithium-ion), in both config files |
 | `BATTERY_CHECK_HOLD_MS` | 1000 | Both volume buttons held this long: the light runs a battery check (its battery rings show anyway) |

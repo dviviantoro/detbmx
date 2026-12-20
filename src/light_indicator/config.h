@@ -20,6 +20,15 @@
 // If the red and green rings look swapped, change this to NEO_RGB.
 #define LED_ORDER            NEO_GRB
 
+// The start light, top ring first: red, green, blue (0-255) of each ring. The same colour does not look the same on every
+// ring: the green LED is the brightest, and the rings further down the chain get a little less voltage and so a little
+// less green. A plain yellow (255, 255, 0) then looks greener on the second ring than on the third, so the second has less
+// green. If the two yellows still differ, change the green of the second: lower is more orange, higher is more lemon.
+#define START_COLOR_1        255,   0, 0     // red, the top ring
+#define START_COLOR_2        255, 200, 0     // yellow
+#define START_COLOR_3        255, 255, 0     // yellow
+#define START_COLOR_4          0, 255, 0     // green, the bottom ring
+
 // ---------------------------------------------------------------------------
 // Auto sleep: minutes without a word from its gate controller (not even the link check it sends every second), after
 // which the light switches its rings off and goes to sleep to save the battery. The website writes the choice

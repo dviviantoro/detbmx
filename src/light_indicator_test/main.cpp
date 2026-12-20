@@ -67,11 +67,12 @@ BatteryMonitor    battery;
 
 constexpr uint32_t rgb(uint8_t r, uint8_t g, uint8_t b) { return ((uint32_t)r << 16) | ((uint32_t)g << 8) | b; }
 constexpr uint32_t RED = rgb(255, 0, 0), YELLOW = rgb(255, 255, 0), GREEN = rgb(0, 255, 0);
+constexpr uint32_t YELLOW_2 = rgb(255, 200, 0);   // the second ring has less green, as in src/light_indicator/config.h (START_COLOR_2)
 constexpr uint32_t BLUE = rgb(0, 0, 255), WHITE = rgb(255, 255, 255);
 
 // The start light, in the order it lights: from the top ring down, like a traffic light. The same colours as the light
 // indicator.
-constexpr uint32_t START_COLORS[RING_COUNT] = {RED, YELLOW, YELLOW, GREEN};
+constexpr uint32_t START_COLORS[RING_COUNT] = {RED, YELLOW_2, YELLOW, GREEN};
 
 // Ring counted from the bottom (0 = bottom) -> its place in the chain (0 = the first ring, nearest the controller).
 uint8_t chainRing(uint8_t fromBottom) { return CHAIN_STARTS_AT_TOP ? RING_COUNT - 1 - fromBottom : fromBottom; }
