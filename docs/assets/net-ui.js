@@ -5,7 +5,8 @@
    chosen on the board's own page (update-ui.js).
    The fields start with the default hotspot, detbmx / detbmx123 (net.js): the phone's hotspot is set to that, or something
    else is typed. An emptied hotspot name loads the board without update mode, as before.
-   The hotspot name is remembered in this browser. The password is kept only until the tab is closed.
+   The hotspot name is remembered in this browser. The password is kept only until the tab is closed. An eye next to the
+   password shows or hides what is typed (on both pages at once; it is hidden again whenever the page is opened).
    Each kind of board has its own number: after a board is loaded the next number is suggested, and a number already
    loaded in this browser is warned about. */
 (function () {
@@ -19,6 +20,7 @@
   var CARD = { timer: { A: 'display', C: 'checkpoint' }, gate: { A: 'light', C: 'gate' } };   // which board a step card loads
 
   var state = { ssid: '', pass: '', suffix: {}, used: {} };
+  var showPass = false;
   var listeners = [];
 
   function load() {
@@ -62,7 +64,21 @@
 
   function changed() { save(); render(); listeners.forEach(function (fn) { fn(); }); }
 
+  // The eye: the password as dots, or as text. The label says what pressing it does.
+  function paintEyes() {
+    Object.keys(SETS).forEach(function (set) {
+      var pass = $('net-' + set + '-pass'), eye = $('net-' + set + '-eye');
+      if (!pass || !eye) return;
+      var label = t(showPass ? 'net_hidePass' : 'net_showPass');
+      pass.type = showPass ? 'text' : 'password';
+      eye.setAttribute('aria-pressed', showPass ? 'true' : 'false');
+      eye.setAttribute('aria-label', label);
+      eye.setAttribute('title', label);
+    });
+  }
+
   function render() {
+    paintEyes();
     Object.keys(SETS).forEach(function (set) {
       var msg = $('net-' + set + '-msg');
       if (msg) {
@@ -91,6 +107,8 @@
   function bind(set) {
     var ssid = $('net-' + set + '-ssid'), pass = $('net-' + set + '-pass');
     if (!ssid) return;
+    var eye = $('net-' + set + '-eye');
+    if (eye) eye.addEventListener('click', function () { showPass = !showPass; paintEyes(); });
     ssid.addEventListener('input', function () { state.ssid = ssid.value; sync(); changed(); });
     pass.addEventListener('input', function () { state.pass = pass.value; sync(); changed(); });
     SETS[set].forEach(function (kind) {

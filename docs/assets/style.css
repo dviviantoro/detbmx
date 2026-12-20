@@ -755,3 +755,13 @@ figure.paper figcaption { padding: 8px 6px 2px; font-size: 13px; line-height: 1.
 .otacard .msg.good { color: var(--ok); }
 .otacard button.btn:disabled { opacity: .45; cursor: default; }
 @media (max-width: 520px) { .set-row, .set-row.two { grid-template-columns: 1fr; } }
+
+/* the eye on the hotspot password of Load programs: shows or hides what is typed */
+.field .pw { position: relative; display: block; margin-top: 6px; }
+.field .pw input { margin-top: 0; padding-right: 52px; }
+.eye { position: absolute; right: 5px; top: 50%; transform: translateY(-50%); display: grid; place-items: center; width: 42px; height: 90%; max-height: 44px; padding: 0; background: none; border: 0; border-radius: 6px; color: var(--mute); cursor: pointer; }
+.eye:hover { color: var(--ink); }
+.eye:focus-visible { outline: 3px solid var(--plate); outline-offset: -2px; }
+.eye[aria-pressed=true] { color: var(--plate); }
+.eye .slash { display: none; }
+.eye[aria-pressed=true] .slash { display: block; }

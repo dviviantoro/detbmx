@@ -277,7 +277,7 @@ ok(at('net.js') > at('idle.js') && at('net.js') < at('i18n.js') && at('net-ui.js
 ok(at('i18n-net.js') > at('i18n.js') && at('i18n-net.js') < at('steps.js'), 'the words of this feature load after the dictionary');
 ok(at('update-ui.js') > at('net.js') && at('update-ui.js') < at('app.js'), 'the Update pages script loads after net.js and before the router');
 ok(at('bundle.js') > at('net.js') && at('bundle.js') > at('idle.js') && at('bundle.js') > at('gate-wait.js') && at('bundle.js') > at('peer.js') && at('bundle.js') < at('update-ui.js'), 'the update file builder loads after the modules it asks and before the Update pages script');
-for (const id of ['net-timer-ssid', 'net-timer-pass', 'net-timer-msg', 'net-gate-ssid', 'net-gate-pass', 'net-gate-msg', 'display-btn', 'light-btn', 'step-update', 'step-gate-update',
+for (const id of ['net-timer-ssid', 'net-timer-pass', 'net-timer-eye', 'net-timer-msg', 'net-gate-ssid', 'net-gate-pass', 'net-gate-eye', 'net-gate-msg', 'display-btn', 'light-btn', 'step-update', 'step-gate-update',
   ...Net.KINDS.flatMap(k => ['net-name-' + k, 'net-name-' + k + '-msg', 'net-name-' + k + '-box', 'ota-card-' + k, 'ota-info-' + k, 'ota-dl-' + k, 'ota-num-' + k, 'ota-open-' + k, 'ota-msg-' + k,
     'ota-plain-' + k, 'ota-made-' + k, 'ota-setmsg-' + k, 'ota-tech-' + k, 'ota-sleep-' + k, 'ota-basic-' + k, 'ota-basicbox-' + k, 'ota-newnum-' + k, 'ota-ssid-' + k, 'ota-pass-' + k, 'ota-backup-' + k,
     ...(Bundle.HAS[k].wait ? ['ota-wmin-' + k, 'ota-wmax-' + k] : []), ...(Bundle.HAS[k].range ? ['ota-cmin-' + k, 'ota-cmax-' + k, 'ota-cpct-' + k] : []), ...(Bundle.HAS[k].partner ? ['ota-peer-' + k, 'ota-unpair-' + k] : [])])]) ok(new RegExp('id="' + id + '"').test(html), 'the page has #' + id);

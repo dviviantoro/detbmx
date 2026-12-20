@@ -34,7 +34,7 @@ function page(stored = {}, session = {}, href = BASE + "index.html?x=1#y") {
   els["idle-timer"].value = "15"; els["idle-gate"].value = "15";
   els["wait-min"] = element("wait-min", "1.2"); els["wait-max"] = element("wait-max", "2.7");
   els["set-min"] = element("set-min", "30"); els["set-max"] = element("set-max", "180"); els["set-pct"] = element("set-pct", "70");
-  for (const set of ["timer", "gate"]) for (const f of ["ssid", "pass", "msg"]) els[`net-${set}-${f}`] = element(`net-${set}-${f}`);
+  for (const set of ["timer", "gate"]) for (const f of ["ssid", "pass", "msg", "eye"]) els[`net-${set}-${f}`] = element(`net-${set}-${f}`);
   for (const kind of ["display", "checkpoint", "light", "gate"]) for (const f of ["", "-msg", "-box"]) els[`net-name-${kind}${f}`] = element(`net-name-${kind}${f}`);
   const storage = { ...stored }, tab = { ...session }, hooks = {};
   const store = (s) => ({ getItem: (k) => (k in s ? s[k] : null), setItem: (k, v) => { s[k] = String(v); }, removeItem: (k) => { delete s[k]; } });
@@ -95,6 +95,30 @@ const addresses = (els) => {
   type(els, "addr-input", "7C:DF:A1:00:42:18");
   type(els, "gaddr-input", "A4:CF:12:9B:7E:01");
 };
+
+test("the eye shows and hides the hotspot password, on both pages at once", async () => {
+  const { els } = page();
+  await settle();
+  for (const set of ["timer", "gate"]) {
+    assert.equal(els[`net-${set}-pass`].type, "password", set + ": the password is dots at first");
+    assert.equal(els[`net-${set}-eye`].getAttribute("aria-pressed"), "false");
+    assert.equal(els[`net-${set}-eye`].getAttribute("aria-label"), "net_showPass", "the label says what pressing it does");
+  }
+  els["net-timer-eye"].fire("click");
+  for (const set of ["timer", "gate"]) {
+    assert.equal(els[`net-${set}-pass`].type, "text", set + ": shown");
+    assert.equal(els[`net-${set}-eye`].getAttribute("aria-pressed"), "true");
+    assert.equal(els[`net-${set}-eye`].getAttribute("aria-label"), "net_hidePass");
+    assert.equal(els[`net-${set}-eye`].getAttribute("title"), "net_hidePass");
+  }
+  assert.equal(els["net-gate-pass"].value, "detbmx123", "and it is the real password that shows");
+  type(els, "net-gate-pass", "other pass 1");              // typing does not change the state
+  assert.equal(els["net-timer-pass"].type, "text");
+  els["net-gate-eye"].fire("click");
+  assert.equal(els["net-timer-pass"].type, "password", "pressing again hides it, from either page");
+  assert.equal(els["net-gate-eye"].getAttribute("aria-label"), "net_showPass");
+  assert.equal(page().els["net-timer-pass"].type, "password", "a page that is opened again starts hidden");
+});
 
 test("the first visit: the fields start with the hotspot detbmx / detbmx123, and every board gets it", async () => {
   const { els } = page();
