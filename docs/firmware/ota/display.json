@@ -1,8 +1,8 @@
 {
   "kind": "display",
-  "version": "2026.12.20-924443b",
-  "build": 104,
+  "version": "2026.12.20-703cd38",
+  "build": 106,
   "size": 1138832,
-  "sha256": "dc44cf4f434c9b12ecc70d928ba305bc55db020e683b1645963bfdd01aaeedcd",
+  "sha256": "307a97d72768928b2dc72ef33eeb4f5b3e96215a94f358042adc91be88bd5df6",
   "file": "display.bin"
 }
