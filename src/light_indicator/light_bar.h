@@ -7,10 +7,10 @@
 
 void lightBarBegin();
 
-// Lights each ring in turn, then clears. Blocking, for boot only.
+// Lights each ring in turn, from the top down like the start light, then clears. Blocking, for boot only.
 void lightBarSelfTest();
 
-// Starts the red -> yellow -> yellow -> green sequence. Restarts it if running.
+// Starts the red -> yellow -> yellow -> green sequence, from the top ring down. Restarts it if running.
 void lightBarStart(uint32_t now);
 
 void lightBarUpdate(uint32_t now);

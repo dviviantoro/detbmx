@@ -200,10 +200,10 @@ const links = (w) => w.g.map((g) => g._lightLink());
   ok(goClips.length === 2 && near(d[0].at - goClips[0][0], 0, 5), 'the magnet releases as the go sound starts', d[0].at - goClips[0][0]);
   const goAt = d[0].at;
   w.sim.advanceTo(goAt + 20);
-  ok(w.l[0].rings.join() === 'false,false,false,true' && w.l[1].rings.join() === 'false,false,false,true', 'both lights start with the release', [w.l[0].rings, w.l[1].rings]);
-  w.sim.advanceTo(goAt + CFG.LIGHT_STEP_MS + 30); ok(w.l[0].rings.join() === 'false,false,true,true', 'light 1: then yellow, one ring up', w.l[0].rings);
-  w.sim.advanceTo(goAt + 2 * CFG.LIGHT_STEP_MS + 30); ok(w.l[0].rings.join() === 'false,true,true,true', 'light 1: yellow again');
-  w.sim.advanceTo(goAt + 3 * CFG.LIGHT_STEP_MS + 30); ok(w.l[0].rings.join() === 'true,true,true,true', 'light 1: green on top');
+  ok(w.l[0].rings.join() === 'true,false,false,false' && w.l[1].rings.join() === 'true,false,false,false', 'both lights start with the release: red on the top ring', [w.l[0].rings, w.l[1].rings]);
+  w.sim.advanceTo(goAt + CFG.LIGHT_STEP_MS + 30); ok(w.l[0].rings.join() === 'true,true,false,false', 'light 1: then yellow, one ring down', w.l[0].rings);
+  w.sim.advanceTo(goAt + 2 * CFG.LIGHT_STEP_MS + 30); ok(w.l[0].rings.join() === 'true,true,true,false', 'light 1: yellow again');
+  w.sim.advanceTo(goAt + 3 * CFG.LIGHT_STEP_MS + 30); ok(w.l[0].rings.join() === 'true,true,true,true', 'light 1: green at the bottom');
   w.sim.advanceTo(goAt + 5200); ok(w.l[0].rings.every(Boolean), 'the rings stay on for 5 s after green');
   w.sim.advanceTo(goAt + 5400); ok(w.l[0].rings.every((r) => !r), 'the rings go out 5 s after green', w.l[0].rings);
   ok(w.l[0].goCount === 1 && w.l[1].goCount === 1, 'each light ran once');
@@ -291,6 +291,17 @@ const links = (w) => w.g.map((g) => g._lightLink());
   w.sim.setLightPower(0, true); w.sim.advanceBy(4000);
   ok(links(w)[0] === G.LINK_CONNECTED, 'light back on: it answers again', links(w));
 }
+// --- the power-up test of the rings runs the same way as the start light: from the top ring down
+{
+  const w = world({ settle: 0, gate0: false, gate1: false, light1: false });
+  const rings = () => w.l[0].rings.map((v) => (v ? 1 : 0)).join('');
+  const at = (ms) => { w.sim.advanceTo(ms); return rings(); };
+  ok(at(300) === '0000', 'power-up test: nothing before the light has started');
+  const t = CFG.LIGHT_BOOT_MS, step = CFG.RING_TEST_STEP_MS;
+  ok(at(t + 10) === '1000' && at(t + step + 10) === '1100' && at(t + 2 * step + 10) === '1110' && at(t + 3 * step + 10) === '1111', 'power-up test: the rings come on one by one from the top, red first, and stay on');
+  ok(at(t + 4 * step + 200) === '0000', 'power-up test: then all off');
+}
+
 // --- the batteries shown on the light's rings
 { // the battery rings are gauges all the time, at power-up and afterwards
   const w = world({ settle: 0 });
@@ -356,15 +367,15 @@ const links = (w) => w.g.map((g) => g._lightLink());
   ok(w.l[0].lit > 0 && w.l[0].gauge.every((r) => r.leds === 0), 'during a start the gauge is dropped for the sequence', w.l[0].gauge);
 }
 
-{ // the start light climbs the lamp: red at the bottom (the last ring of the chain) first, green at the top last
+{ // the start light runs down the lamp like a traffic light: red on top (the first ring of the chain) first, green at the bottom last
   const w = world({ seed: 4, settle: 9000, gate1: false, light1: false });
   hold(w.sim, 0, 600);
   until(w.sim, () => w.l[0].lit > 0, 20000);
   const on = () => w.l[0].rings.map((v) => (v ? 1 : 0)).join('');    // chain order: top ring first
   const seen = [on()];
   for (let k = 0; k < 3; k++) { w.sim.advanceBy(CFG.LIGHT_STEP_MS); seen.push(on()); }
-  ok(seen.join(' ') === '0001 0011 0111 1111', 'the start light fills from the bottom ring up', seen);
-  ok(G.RING_COLORS.join(' ') === 'green yellow yellow red', 'from the bottom: red, yellow, yellow, green', G.RING_COLORS);
+  ok(seen.join(' ') === '1000 1100 1110 1111', 'the start light fills from the top ring down', seen);
+  ok(G.RING_COLORS.join(' ') === 'red yellow yellow green', 'from the top: red, yellow, yellow, green', G.RING_COLORS);
 }
 
 { // not paired: the gate still drops, the light stays dark

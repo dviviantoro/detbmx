@@ -4,7 +4,7 @@ Two products that work on their own and fit together on a BMX start hill:
 
 | | Gate controller | Timer set |
 |---|---|---|
-| What it does | Starts the run: a voice says "ready", a random 1.2 to 2.7 s wait, the "go" tones play, the gates drop together and the light towers run red, yellow, yellow, green from the bottom up | Times the run: ride through the first checkpoint and the clock starts, through the second and it stops, a big 7-segment display shows the time |
+| What it does | Starts the run: a voice says "ready", a random 1.2 to 2.7 s wait, the "go" tones play, the gates drop together and the light towers run red, yellow, yellow, green from the top down | Times the run: ride through the first checkpoint and the clock starts, through the second and it stops, a big 7-segment display shows the time |
 | Devices | 2 gate controllers and 2 light indicators (all ESP32-C3) | 1 display unit and 2 checkpoints (all ESP32-C3, the checkpoints with a VL53L0X) |
 | Link | RS-485 cable between the two controllers, ESP-NOW radio from each controller to its own light | ESP-NOW radio only |
 | Section | [Gate controller](#gate-controller) | [Timer set](#timer-set-7-segment-display--esp-now-checkpoints) |
@@ -194,7 +194,7 @@ Then, for every start:
 2. **Hold the master's pedal for 0.5 s.** The slave's pedal does nothing.
 3. Every controller plays the **"ready" voice** (about 5.5 s).
 4. The master waits a random **1.2 to 2.7 s** (set on the website before loading the controller, 0.5 to 8 s), then tells the others to go.
-5. **Go:** every controller starts the tones and, at the same moment (`GATE_DROP_AT_MS` = 0), releases its magnet (the gate drops) and sends "go" by radio to **its own light indicator** (rings light from the bottom up: red, yellow, yellow, green, one with each beep, 120 ms apart). The beeps give no countdown: the only warning is the "ready" voice and the random wait.
+5. **Go:** every controller starts the tones and, at the same moment (`GATE_DROP_AT_MS` = 0), releases its magnet (the gate drops) and sends "go" by radio to **its own light indicator** (rings light from the top down: red, yellow, yellow, green, one with each beep, 120 ms apart). The beeps give no countdown: the only warning is the "ready" voice and the random wait.
 6. After **4 s** the magnet is energized again, so the gate can be lifted back and sticks. The lights go off 5 s after green.
 
 | Situation | What a pedal does |
@@ -236,7 +236,7 @@ The light is the status panel of its gate set, always on: rings 1 and 2 show thr
 | 3 | **The light's own battery** |
 | 4 (bottom) | **The gate controller's battery**, dark while the controller is not heard |
 
-The status rings are dimmer than the start light, to save the battery (`PANEL_BRIGHTNESS`); a battery check is at full brightness. At power-up the rings come on from the bottom up, red, yellow, yellow, green, then all off.
+The status rings are dimmer than the start light, to save the battery (`PANEL_BRIGHTNESS`); a battery check is at full brightness. At power-up the rings come on from the top down, red, yellow, yellow, green, then all off.
 
 Every ring is dark from the "ready" voice until the start lights go out, so riders see nothing but the start light. The controller sends its state and its battery with every link check (`bmx_light,0,<decivolts>,<level>,<state>,`), about once a second and at once when the state changes.
 
@@ -278,7 +278,7 @@ The pedal and both volume buttons are pull-down: LOW at rest, HIGH when pressed.
 | GPIO4 | LED data through converter channel 1 (LV1), 2.2 kΩ pull-up from HV1 to 5 V, 330 Ω in series to ring 1 DIN |
 | GPIO0 | battery voltage through a divider (100 kΩ + 18 kΩ, 100 nF across the 18 kΩ). Optional: see [the batteries on the light indicators](#the-batteries-on-the-light-indicators) |
 | 5V | the 5 V supply that also feeds the rings. Unplug it before connecting USB-C |
-| Rings | 4 × 12 LED WS2818 in a chain from the top of the lamp (ring 1) down to ring 4, 1000 µF across the 5 V close to ring 1. They light from the bottom up: red, yellow, yellow, green |
+| Rings | 4 × 12 LED WS2818 in a chain from the top of the lamp (ring 1) down to ring 4, 1000 µF across the 5 V close to ring 1. They light from the top down, like a traffic light: red, yellow, yellow, green |
 
 GPIO4 and GPIO0 are the pins of [the bench test](#bench-test-of-the-light-indicator-light_indicator_test).
 
@@ -356,7 +356,7 @@ If the DAC board is a PCM5102A, connect its SCK pin to GND, and put an amplifier
 
 ### Bench test of the light indicator (`light_indicator_test`)
 
-Drives the four rings and reads the battery on an ESP32-C3, with no ESP-NOW. It is not the real light indicator program (`src/light_indicator`), which uses the same pins. Both light the start from the bottom ring up.
+Drives the four rings and reads the battery on an ESP32-C3, with no ESP-NOW. It is not the real light indicator program (`src/light_indicator`), which uses the same pins. Both light the start from the top ring down.
 
 ```bash
 pio run -e light_indicator_test -t upload
@@ -368,14 +368,14 @@ pio device monitor -e light_indicator_test
 | GPIO4 | LED data in (DIN of the first ring), through the level converter if you use one |
 | GPIO0 | battery divider, the same as the gate controller: battery + → 100 kΩ → this pin → 18 kΩ → GND, with 100 nF across the 18 kΩ |
 
-The chain starts at the top ring and the lamp works from the bottom, so the test counts the rings from the bottom: the last ring of the chain is ring 1. Five patterns run in turn, again and again:
+The chain starts at the top ring and the test counts the rings from the bottom: the last ring of the chain is ring 1. The start light is the exception: it goes from the top down, like the real program. Five patterns run in turn, again and again:
 
 | Pattern | What you see |
 |---|---|
 | 1 `rings` | One ring at a time, from the bottom up, then filling up from the bottom |
 | 2 `leds` | One LED at a time round every ring. LED 1 is the first LED of each ring in the chain |
 | 3 `colours` | Every ring red, then green, then blue. If red and green look swapped, set `LED_ORDER` to `NEO_RGB` |
-| 4 `start` | The start light from the bottom: red, yellow, yellow, green, 120 ms apart, held for 3 s |
+| 4 `start` | The start light from the top down: red, yellow, yellow, green, 120 ms apart, held for 3 s |
 | 5 `battery` | A live gauge of the battery on ring 2 from the bottom, where the light indicator shows its own: 1 to 12 LEDs, green good, yellow medium, red low, blinking red nearly empty, three purple LEDs with no reading |
 
 The serial monitor also prints the battery voltage, its level and the millivolts GPIO0 sees every 5 s, the same way as in the gate controller test (see there for the calibration). The millivolts let you check the divider with a multimeter: pack voltage divided by 6.556 should match them. With no reading it says every 2 s what GPIO0 sees in millivolts: a 12.6 V pack gives about 1900 mV, so a value near 350 to 450 mV means no voltage reaches the pin (battery off, a loose wire on GPIO0, or the battery minus not joined to the ESP32 ground). Type 1 to 5 in the serial monitor to repeat only that pattern, and `a` to run all of them again. If your chain starts at the bottom ring instead, set `CHAIN_STARTS_AT_TOP` to `false`.

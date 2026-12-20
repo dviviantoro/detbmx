@@ -11,7 +11,7 @@
 //   1  rings    One ring at a time, bottom to top, then filling up from the bottom.
 //   2  leds     One LED at a time round every ring, to see the order of the 12 LEDs.
 //   3  colours  Every ring red, then green, then blue, to check the colour order.
-//   4  start    The start light, from the bottom: red, yellow, yellow, green, 120 ms apart, held for 3 s.
+//   4  start    The start light, from the top down: red, yellow, yellow, green, 120 ms apart, held for 3 s.
 //   5  battery  A live gauge of the battery on ring 2 from the bottom, where the light indicator shows its own.
 //
 // All five run in turn, again and again. Type 1 to 5 in the serial monitor (115200) to repeat only that one,
@@ -69,7 +69,8 @@ constexpr uint32_t rgb(uint8_t r, uint8_t g, uint8_t b) { return ((uint32_t)r <<
 constexpr uint32_t RED = rgb(255, 0, 0), YELLOW = rgb(255, 255, 0), GREEN = rgb(0, 255, 0);
 constexpr uint32_t BLUE = rgb(0, 0, 255), WHITE = rgb(255, 255, 255);
 
-// The start light, in the order it lights: from the bottom ring up. The same colours as the light indicator.
+// The start light, in the order it lights: from the top ring down, like a traffic light. The same colours as the light
+// indicator.
 constexpr uint32_t START_COLORS[RING_COUNT] = {RED, YELLOW, YELLOW, GREEN};
 
 // Ring counted from the bottom (0 = bottom) -> its place in the chain (0 = the first ring, nearest the controller).
@@ -179,11 +180,11 @@ bool patternColours() {
 }
 
 bool patternStart() {
-    Serial.println("[START] red, yellow, yellow, green, from the bottom");
+    Serial.println("[START] red, yellow, yellow, green, from the top down");
     strip.clear();
     show();
     for (uint8_t r = 0; r < RING_COUNT; r++) {
-        fillRing(r, START_COLORS[r]);
+        fillRing(RING_COUNT - 1 - r, START_COLORS[r]);          // the top ring is ring 4 from the bottom
         show();
         if (r < RING_COUNT - 1 && !wait(STEP_MS)) return false;
     }

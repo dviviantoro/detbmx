@@ -21,7 +21,7 @@
     gh2: ["Both gates say “ready”. Then comes a random wait of 1.2 to 2.7 seconds, so nobody can guess the start.",
           "Kedua gerbang berkata “siap”. Lalu tunggu acak 1,2 sampai 2,7 detik, jadi tak seorang pun bisa menebak start-nya."],
     gh3t: ["Go", "Go"],
-    gh3: ["The magnets let go at the first “go” beep and the gates drop together. As each gate drops, its light tower runs red, yellow, yellow, green from the bottom up.", "Magnet melepas pada bip “go” pertama dan kedua gerbang jatuh bersamaan. Saat tiap gerbang jatuh, tiang lampunya menyala merah, kuning, kuning, hijau dari bawah ke atas."],
+    gh3: ["The magnets let go at the first “go” beep and the gates drop together. As each gate drops, its light tower runs red, yellow, yellow, green from the top down.", "Magnet melepas pada bip “go” pertama dan kedua gerbang jatuh bersamaan. Saat tiap gerbang jatuh, tiang lampunya menyala merah, kuning, kuning, hijau dari atas ke bawah."],
 
     // ---- gate page: try it in 3D ----
     g_kicker: ["Gate controller", "Pengendali gerbang"],
@@ -85,7 +85,7 @@
     g_tipLift: ["Click to lift the gate. The magnet will hold it.", "Klik untuk mengangkat gerbang. Magnet akan menahannya."],
     g_tipLiftNo: ["The magnet is off. A lifted gate would fall again.", "Magnet mati. Gerbang yang diangkat akan jatuh lagi."],
     g_tipRider: ["Drag me behind the gate. On the ramp: click to send me back.", "Seret aku ke belakang gerbang. Di tanjakan: klik untuk mengirimku kembali."],
-    g_tipTower: ["A light indicator: four rings that light from the bottom up: red, yellow, yellow, green. Between starts they show the role (top), whether it is ready, and the two batteries. Drag to move it.", "Indikator lampu: empat cincin yang menyala dari bawah ke atas: merah, kuning, kuning, hijau. Di antara start cincin menampilkan peran (paling atas), kesiapan, dan dua baterai. Seret untuk memindahkannya."],
+    g_tipTower: ["A light indicator: four rings that light from the top down: red, yellow, yellow, green. Between starts they show the role (top), whether it is ready, and the two batteries. Drag to move it.", "Indikator lampu: empat cincin yang menyala dari atas ke bawah: merah, kuning, kuning, hijau. Di antara start cincin menampilkan peran (paling atas), kesiapan, dan dua baterai. Seret untuk memindahkannya."],
     g_tipMagnet: ["The magnet. With power it holds the gate. Without power it lets go.", "Magnet. Dengan listrik ia menahan gerbang. Tanpa listrik ia melepasnya."],
     g_tipPost: ["A post that carries the magnet.", "Tiang yang membawa magnet."],
 
@@ -190,7 +190,7 @@
     g_ring2: ["<b>Ready to start:</b> cyan ready, purple just switched on, blinking red sound fault, blinking purple no controller heard.", "<b>Siap start:</b> cyan siap, ungu baru menyala, merah berkedip gangguan suara, ungu berkedip tidak ada pengendali yang terdengar."],
     g_ring3: ["<b>The light’s battery.</b>", "<b>Baterai lampu.</b>"],
     g_ring4: ["<b>The controller’s battery.</b>", "<b>Baterai pengendali.</b>"],
-    g_ledsBoot: ["At power-up the rings come on one by one, from the bottom up, then go off. Every ring is dark during a start.", "Saat menyala, cincin menyala satu per satu dari bawah ke atas, lalu padam. Semua cincin gelap saat start."],
+    g_ledsBoot: ["At power-up the rings come on one by one, from the top down, then go off. Every ring is dark during a start.", "Saat menyala, cincin menyala satu per satu dari atas ke bawah, lalu padam. Semua cincin gelap saat start."],
     g_volTitle: ["Volume", "Volume"],
     g_vol1: ["Two buttons, up and down. There are 10 levels, 1 to 10, and the level is kept when you switch off. Each press beeps at the new level.", "Dua tombol, naik dan turun. Ada 10 tingkat, 1 sampai 10, dan tingkatnya tersimpan saat dimatikan. Tiap tekanan berbunyi “bip” pada tingkat barunya."],
     g_vol2: ["Level 1 is the quietest. There is no mute, so riders always hear the “ready” voice.", "Tingkat 1 paling pelan. Tidak ada mode bisu, jadi pembalap selalu mendengar suara “siap”."],

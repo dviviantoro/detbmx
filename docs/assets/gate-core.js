@@ -443,7 +443,7 @@
     return v;
   };
 
-  var RING_COLORS = ['green', 'yellow', 'yellow', 'red'];   // chain order, the top ring first; the lamp fills from the bottom
+  var RING_COLORS = ['red', 'yellow', 'yellow', 'green'];   // chain order, the top ring first; the start light fills from the top down
 
   // A pseudo random number source that can be seeded, for repeatable tests.
   function mulberry32(a) {
@@ -593,9 +593,9 @@
   Light.prototype._loop = function () {
     if (!this.on) return;
     var now = this.sim.now, since = now - this.bootAt;
-    if (now < this.testUntil) {                                     // ring test: from the bottom up, rings stay on, then all off
+    if (now < this.testUntil) {                                     // ring test: from the top down, rings stay on, then all off
       var n = since < CFG.LIGHT_BOOT_MS ? 0 : Math.min(4, Math.floor((since - CFG.LIGHT_BOOT_MS) / CFG.RING_TEST_STEP_MS) + 1);
-      for (var k = 0; k < 4; k++) this.rings[k] = k >= 4 - n;
+      for (var k = 0; k < 4; k++) this.rings[k] = k < n;
       return;
     }
     if (this.testUntil && now >= this.testUntil && this.lit === 0 && !this.goPending) { for (var j = 0; j < 4; j++) this.rings[j] = false; }
@@ -624,15 +624,15 @@
       this.lastBatLog = now;
       this.sim.onLog(-1 - this.index, this.level === BAT_UNKNOWN ? '[BATTERY] no reading' : '[BATTERY] ' + this.volts_.toFixed(2) + ' V', now);
     }
-    if (this.goPending) {                                           // lightBarStart: all off, the bottom ring on
+    if (this.goPending) {                                           // lightBarStart: all off, the top ring on
       this.goPending = false;
       this.lit = 1; this.lastChange = now; this.goCount++;
-      this.rings = [false, false, false, true];
+      this.rings = [true, false, false, false];
       this.sim.onEvent({ type: 'lightGo', i: this.index });
       this.sim.onLog(-1 - this.index, '[LIGHT] go', now);
     } else if (this.lit > 0) {                                      // lightBarUpdate
       if (this.lit < 4) {
-        if (now - this.lastChange >= CFG.LIGHT_STEP_MS) { this.rings[3 - this.lit] = true; this.lit++; this.lastChange = now; }
+        if (now - this.lastChange >= CFG.LIGHT_STEP_MS) { this.rings[this.lit] = true; this.lit++; this.lastChange = now; }
       } else if (now - this.lastChange >= CFG.LIGHT_HOLD_MS) {
         this.rings = [false, false, false, false]; this.lit = 0;
       }

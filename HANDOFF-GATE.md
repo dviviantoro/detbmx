@@ -18,7 +18,7 @@ State on 2026-12-13, after the end-to-end test of two gate controllers and two l
 | Short press, another controller connected, no master | Started that gate alone | Does nothing |
 | Light between starts | Battery check, then dark unless a battery was low | Status panel, always on |
 | Battery rings | | Gauges: 1 LED = 10.2 V, 12 LEDs = 12.6 V |
-| Start light | Filled in chain order, top to bottom | Fills bottom to top: red, yellow, yellow, green |
+| Start light | Filled in chain order, top to bottom | Fills in chain order, top to bottom: red, yellow, yellow, green, like a traffic light (for a while it filled bottom to top, with green on top) |
 | Magnet and start light | On the long tone (0.86 s) | With the first beep (2026-12-14) |
 | Volume | Default 7 | Default and minimum 1, no mute, every press beeps |
 | Controller radio power | 8.5 dBm | 5 dBm |

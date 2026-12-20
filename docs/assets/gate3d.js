@@ -39,7 +39,7 @@
     var RIDER_X = [-1.15, 1.15], RIDER_Z = -0.84;
     var RING_Y = [1.78, 1.46, 1.14, 0.82];         // chain order: the first ring is the top one
     var COLORS = { off: 0x17191f, red: 0xff3b30, green: 0x2ee59d, blue: 0x3ea6ff, yellow: 0xffc414, purple: 0xb06aff, white: 0xffffff };
-    var RING_HEX = [0x2ee59d, 0xffc414, 0xffc414, 0xff3b30];   // green on top, red at the bottom: it fills from below
+    var RING_HEX = [0xff3b30, 0xffc414, 0xffc414, 0x2ee59d];   // red on top, green at the bottom: the start light fills from the top down
     var TINT_HEX = { green: 0x2ee59d, yellow: 0xffc414, red: 0xff3b30, purple: 0xb57bff, white: 0xffffff, blue: 0x3ea6ff, cyan: 0x22e3ff };   // the status panel
 
     // ---------------------------------------------------------------- renderer, camera, light

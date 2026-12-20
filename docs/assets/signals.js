@@ -53,8 +53,8 @@
     };
   }
 
-  function whole(upTo) {                                    // the start sequence: whole rings, from the bottom (red) up
-    return Core.RING_COLORS.map(function (c, r) { return r >= 4 - upTo ? { tint: c, leds: CFG.RING_LEDS } : DARK; });
+  function whole(upTo) {                                    // the start sequence: whole rings, from the top (red) down
+    return Core.RING_COLORS.map(function (c, r) { return r < upTo ? { tint: c, leds: CFG.RING_LEDS } : DARK; });
   }
   // the battery view and the controller's mark. own / ctrl: { v: volts } or null for "no reading"; asked: held both volume
   // buttons; state: what the controller says it is doing (GateState, master if left out), null when it is not heard
