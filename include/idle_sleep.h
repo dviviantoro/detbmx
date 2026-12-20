@@ -18,7 +18,7 @@ namespace idle {
 
 constexpr const char *PARTITION_NAME    = "idle";
 constexpr int          PARTITION_SUBTYPE = 0x41;       // custom data partition ("peer" is 0x40)
-constexpr long         FLASH_OFFSET     = 0x151000;
+constexpr long         FLASH_OFFSET     = 0x311000;
 constexpr size_t       RECORD_LENGTH    = 8;
 constexpr uint16_t     MAX_MINUTES      = 1440;        // a day: more than that is not an idle time, it is a mistake
 constexpr uint32_t     MS_PER_MINUTE    = 60000UL;

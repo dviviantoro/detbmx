@@ -73,7 +73,7 @@ inline bool validSettings(const CheckpointSettings &s) {
 // timer's address and the settings) at the start of the "peer" partition (offset PEER_FLASH_OFFSET, must match partitions_checkpoint.csv).
 #define PEER_PARTITION_NAME    "peer"
 #define PEER_PARTITION_SUBTYPE 0x40          // custom data partition
-#define PEER_FLASH_OFFSET      0x150000
+#define PEER_FLASH_OFFSET      0x310000
 #define PEER_MAGIC             "DBMX"
 #define PEER_VERSION           2             // 1 = the address alone; still read, with the default settings
 

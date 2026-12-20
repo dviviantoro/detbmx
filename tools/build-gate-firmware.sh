@@ -9,9 +9,12 @@
 # Needs PlatformIO (pio) and python3. Writes:
 #   docs/firmware/light-indicator.json        light indicator  (ESP32-C3)
 #   docs/firmware/gate-controller.json        gate controller  (ESP32-C3)
-# The page adds two 4 KB parts to the gate controller (0x150000: the light's address, 0x151000: the auto sleep time)
-# and one to the light indicator (0x151000: the auto sleep time; partitions_idle.csv). Nothing written here may
-# reach 0x150000 (node tools/idle-test.js and node tools/peer-test.js check it).
+# The page adds up to four 4 KB parts to the gate controller (0x310000: the light's address, 0x311000: the auto sleep
+# time, 0x312000: the random wait, 0x313000: its name and hotspot) and up to two to the light indicator (0x311000: the
+# auto sleep time; 0x313000: its name and hotspot; partitions_idle.csv). Nothing written here may reach the second
+# program slot at 0x190000 (node tools/idle-test.js and node tools/peer-test.js check it).
+# It also publishes both programs alone (docs/firmware/ota/gate.bin, light.bin and their .json) for updates over the air:
+# a board's own page fetches them from the website (lib/board_update, tools/publish_ota.py).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -25,8 +28,8 @@ done
 "$PIO" run -e gate_controller -t buildfs
 "$PIO" run -e gate_controller -t idedata > /dev/null     # flash offsets, read below
 
-# Date and commit the build was made from; shown in the installer window.
-VERSION="$(date +%Y.%m.%d)-$(git rev-parse --short HEAD 2>/dev/null || echo local)"
+# Date and commit the build was made from, written by the build itself (tools/fw_version.py); shown in the installer window.
+VERSION="$(sed -n 's/#define FW_VERSION "\(.*\)"/\1/p' lib/board_update/fw_version.h)"
 export VERSION
 
 python3 - <<'PY'
@@ -113,5 +116,8 @@ manifest("gate-controller", "DetBMX gate controller", "ESP32-C3",
 
 print("wrote docs/firmware, version", version)
 PY
+
+python3 tools/publish_ota.py gate .pio/build/gate_controller/firmware.bin
+python3 tools/publish_ota.py light .pio/build/light_indicator/firmware.bin
 
 ls -l docs/firmware docs/firmware/*/

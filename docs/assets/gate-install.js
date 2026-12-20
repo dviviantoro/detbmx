@@ -3,7 +3,7 @@
    "[BOOT] light indicator, MAC …" on USB) or is typed by hand, and is remembered in this browser until the next
    light is loaded, so that no controller is given the light of the one before. The installer is the usual one
    plus three extra files, made on the spot: the light's address (peer.js), the auto sleep time (idle-ui.js) and the
-   random wait before "go" (gate-wait-ui.js). There can be any number of gates: A, B, C for each. */
+   random wait before "go" (gate-wait-ui.js), and the controller's name and hotspot for updates (net-ui.js). There can be any number of gates: A, B, C for each. */
 (function () {
   'use strict';
   var App = window.DetBMX, Peer = App && App.Peer, Idle = App && App.Idle, GW = App && App.GateWait;
@@ -34,10 +34,10 @@
     show.setAttribute('data-empty', mac ? '' : '1');
     if (mac && document.activeElement !== input) input.value = txt;
     if (!mac && document.activeElement !== input) input.value = '';
-    var ready = !!mac && manifestReady;
+    var ready = !!mac && manifestReady && !netBad();
     ctrlBtn.disabled = !ready;
     readBtn.disabled = reading;
-    ctrlAfter.textContent = mac ? (waitBad() ? t('g_s4WaitBad') : t('g_s4Ready', { mac: Peer.formatMac(mac) })) : t('g_s4Locked');
+    ctrlAfter.textContent = mac ? (waitBad() ? t('g_s4WaitBad') : netBad() ? t(App.NetChoice.wrongKey() || 'net_badName') : t('g_s4Ready', { mac: Peer.formatMac(mac) })) : t('g_s4Locked');
     ctrlAfter.className = 'after' + (ready ? ' ok' : '');
     renderMsg();
   }
@@ -46,6 +46,10 @@
   function waitChoice() { return GW && App.GateWaitChoice ? App.GateWaitChoice.get() : undefined; }
   function waitBad() { return waitChoice() === null; }
 
+  // The board's name and hotspot (net-ui.js): null while what is typed there is wrong. Without them: no update mode.
+  function netChoice() { return App.NetChoice ? App.NetChoice.get('gate') : undefined; }
+  function netBad() { return netChoice() === null; }
+
   function revokeOld() { urls.forEach(function (u) { URL.revokeObjectURL(u); }); urls = []; }
 
   // The controller's manifest = gate-controller.json + a 4 KB file with the light's address, as blob: addresses.
@@ -53,7 +57,7 @@
     var token = ++buildToken;
     manifestReady = false;
     render();
-    if (!mac || waitBad()) return Promise.resolve();   // no address, or a wrong wait: the install stays locked
+    if (!mac || waitBad() || netBad()) return Promise.resolve();   // no address, a wrong wait or a wrong hotspot: the install stays locked
     var base = new URL('firmware/gate-controller.json', document.baseURI).href;
     var bytes = mac.slice(), sleepMin = Idle && App.IdleChoice ? App.IdleChoice.get('gate') : null;
     return fetch(base).then(function (r) { if (!r.ok) throw new Error('gate-controller.json ' + r.status); return r.json(); }).then(function (json) {
@@ -74,6 +78,13 @@
         GW.addPart(man, waitImg);
         man.version += ' · wait ' + GW.describe(wait);
         urls.push(waitImg);
+      }
+      var net = netChoice();
+      if (net && App.Net) {
+        var netImg = URL.createObjectURL(new Blob([App.Net.buildImage(net, 'gate')], { type: 'application/octet-stream' }));
+        App.Net.addPart(man, netImg);
+        man.version += ' · ' + App.Net.describe(net);
+        urls.push(netImg);
       }
       var mu = URL.createObjectURL(new Blob([JSON.stringify(man)], { type: 'application/json' }));
       urls.push(img, mu);
@@ -178,6 +189,7 @@
   try { saved = Peer.parseMac(localStorage.getItem(KEY)); } catch (e) {}
   if (App.IdleChoice) App.IdleChoice.onChange('gate', function () { buildManifest(); });   // another sleep time: new installer
   if (App.GateWaitChoice) App.GateWaitChoice.onChange(function () { buildManifest(); });   // another random wait: new installer
+  if (App.NetChoice) App.NetChoice.onChange(function () { buildManifest(); });             // another name or hotspot: new installer
   App.onLang(render);
   if (saved) { setMsg('g_aSaved', 'good', { mac: Peer.formatMac(saved) }); setMac(saved); } else render();
 

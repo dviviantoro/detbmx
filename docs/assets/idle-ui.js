@@ -10,18 +10,22 @@
   var $ = function (id) { return document.getElementById(id); };
 
   var SETS = {
-    timer: { selectId: 'idle-timer', key: 'detbmx-idle-timer', installs: [{ id: 'display-install', manifest: 'firmware/display.json' }] },
-    gate:  { selectId: 'idle-gate',  key: 'detbmx-idle-gate',  installs: [{ id: 'light-install', manifest: 'firmware/light-indicator.json' }] }
+    timer: { selectId: 'idle-timer', key: 'detbmx-idle-timer', installs: [{ id: 'display-install', button: 'display-btn', kind: 'display', manifest: 'firmware/display.json' }] },
+    gate:  { selectId: 'idle-gate',  key: 'detbmx-idle-gate',  installs: [{ id: 'light-install', button: 'light-btn', kind: 'light', manifest: 'firmware/light-indicator.json' }] }
   };
   var listeners = { timer: [], gate: [] };
 
   function get(set) { return SETS[set].minutes; }
   function onChange(set, fn) { listeners[set].push(fn); }
 
-  // One of the installers that has no file of its own: its manifest plus the idle file, as blob: addresses.
+  // One of the installers that has no file of its own: its manifest plus the idle file (and the board's name and hotspot,
+  // net-ui.js), as blob: addresses. A hotspot that is typed wrong locks the button: nothing wrong is loaded.
   function buildPlain(set, spec) {
     var el = $(spec.id);
     if (!el) return Promise.resolve();
+    var net = App.NetChoice ? App.NetChoice.get(spec.kind) : undefined, button = spec.button && $(spec.button);
+    if (button) button.disabled = net === null;
+    if (net === null) { spec.token = (spec.token || 0) + 1; return Promise.resolve(); }
     var token = spec.token = (spec.token || 0) + 1, minutes = get(set);
     var base = new URL(spec.manifest, document.baseURI).href;
     return fetch(base).then(function (r) { if (!r.ok) throw new Error(spec.manifest + ' ' + r.status); return r.json(); }).then(function (json) {
@@ -30,8 +34,15 @@
       var img = URL.createObjectURL(new Blob([Idle.buildImage(minutes)], { type: 'application/octet-stream' }));
       var man = Idle.buildManifest(json, base, img);
       man.version = (json.version || '') + ' · sleep ' + Idle.describe(minutes);
+      var extra = [];
+      if (net && App.Net) {
+        var netImg = URL.createObjectURL(new Blob([App.Net.buildImage(net, spec.kind)], { type: 'application/octet-stream' }));
+        App.Net.addPart(man, netImg);
+        man.version += ' · ' + App.Net.describe(net);
+        extra.push(netImg);
+      }
       var mu = URL.createObjectURL(new Blob([JSON.stringify(man)], { type: 'application/json' }));
-      spec.urls = [img, mu];
+      spec.urls = [img, mu].concat(extra);
       el.manifest = mu;
       el.setAttribute('manifest', mu);
     }).catch(function (e) {
@@ -57,6 +68,7 @@
       listeners[set].forEach(function (fn) { fn(chosen); });
     });
     def.installs.forEach(function (spec) { buildPlain(set, spec); });
+    if (App.NetChoice) App.NetChoice.onChange(function () { def.installs.forEach(function (spec) { buildPlain(set, spec); }); });   // another name or hotspot
   }
 
   // Both sets have a default before either dropdown is looked for, so pair.js and gate-install.js can always ask.

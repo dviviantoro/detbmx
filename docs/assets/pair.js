@@ -33,9 +33,9 @@
     show.textContent = txt;
     show.setAttribute('data-empty', mac ? '' : '1');
     if (mac && document.activeElement !== input) input.value = txt;
-    var ready = !!mac && !!settings && manifestReady;
+    var ready = !!mac && !!settings && !netBad() && manifestReady;
     cpBtn.disabled = !ready;
-    cpAfter.textContent = !mac ? t('s3Locked') : !settings ? t('setFix') : t('s3Ready', { mac: Peer.formatMac(mac) });
+    cpAfter.textContent = !mac ? t('s3Locked') : !settings ? t('setFix') : netBad() ? t(App.NetChoice.wrongKey() || 'net_badName') : t('s3Ready', { mac: Peer.formatMac(mac) });
     cpAfter.className = 'after' + (ready ? ' ok' : '');
     renderSettings();
     renderMsg();
@@ -73,14 +73,18 @@
 
   function revokeOld() { urls.forEach(function (u) { URL.revokeObjectURL(u); }); urls = []; }
 
+  // The board's name and hotspot (net-ui.js): null while what is typed there is wrong. Without them: no update mode.
+  function netChoice() { return App.NetChoice ? App.NetChoice.get('checkpoint') : undefined; }
+  function netBad() { return netChoice() === null; }
+
   // The checkpoint's manifest = checkpoint.json + a 4 KB file with address and settings, as blob: addresses.
   function buildManifest() {
     var token = ++buildToken;
     manifestReady = false;
     render();
-    if (!mac || !settings) return Promise.resolve();
+    if (!mac || !settings || netBad()) return Promise.resolve();
     var base = new URL('firmware/checkpoint.json', document.baseURI).href;
-    var bytes = mac.slice(), chosen = settings, sleepMin = Idle && App.IdleChoice ? App.IdleChoice.get('timer') : null;
+    var bytes = mac.slice(), chosen = settings, sleepMin = Idle && App.IdleChoice ? App.IdleChoice.get('timer') : null, net = netChoice();
     return fetch(base).then(function (r) { if (!r.ok) throw new Error('checkpoint.json ' + r.status); return r.json(); }).then(function (json) {
       if (token !== buildToken) return;
       revokeOld();
@@ -92,6 +96,12 @@
         Idle.addPart(man, idleImg);
         man.version += ' · sleep ' + Idle.describe(sleepMin);
         urls.push(idleImg);
+      }
+      if (net && App.Net) {
+        var netImg = URL.createObjectURL(new Blob([App.Net.buildImage(net, 'checkpoint')], { type: 'application/octet-stream' }));
+        App.Net.addPart(man, netImg);
+        man.version += ' · ' + App.Net.describe(net);
+        urls.push(netImg);
       }
       var mu = URL.createObjectURL(new Blob([JSON.stringify(man)], { type: 'application/json' }));
       urls.push(img, mu);
@@ -195,6 +205,7 @@
   var saved = null;
   try { saved = Peer.parseMac(localStorage.getItem(KEY)); } catch (e) {}
   if (App.IdleChoice) App.IdleChoice.onChange('timer', function () { buildManifest(); });   // another sleep time: new installer
+  if (App.NetChoice) App.NetChoice.onChange(function () { buildManifest(); });             // another name or hotspot: new installer
   App.onLang(render);
   if (saved) { setMsg('aSaved', 'good', { mac: Peer.formatMac(saved) }); setMac(saved); } else render();
 

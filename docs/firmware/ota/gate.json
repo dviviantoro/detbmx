@@ -1,0 +1,8 @@
+{
+  "kind": "gate",
+  "version": "2026.12.20-56e9e96",
+  "build": 97,
+  "size": 1250848,
+  "sha256": "5e64e023f5ff4e67a8f42ebd8e76b3129409aafaafc5626b7e35e37726207647",
+  "file": "gate.bin"
+}

@@ -20,6 +20,17 @@
 #include "radio.h"
 #include "idle_sleep.h"
 #include "deep_sleep.h"
+#include "board_update.h"
+
+// Update over the air (lib/board_update) needs a real radio, an access point and flash: it is checked by
+// tools/run-update-host-tests.sh and tools/board-page-test.js. Here the boards run as if no hotspot was ever
+// typed in: they never look for one (boardupdate::begin returns at once) and a program is always "kept".
+namespace boardupdate {
+void begin(const Hooks &) {}
+void confirm() {}
+const char *marker() { return "DETBMX-FW:host"; }
+bool writeArea(const char *, int, const uint8_t *, size_t) { return true; }
+}
 
 namespace display {
 #include "../../../src/display/main.cpp"

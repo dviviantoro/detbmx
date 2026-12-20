@@ -65,7 +65,7 @@ if (build.status !== 0) {
 const rows = file('partitions_gate.csv').split('\n').filter((l) => l.trim() && !l.startsWith('#')).map((l) => l.split(',').map((s) => s.trim()))
   .map((c) => ({ name: c[0], type: c[1], sub: c[2], offset: parseInt(c[3], 16), size: parseInt(c[4], 16) }));
 const area = rows.find((r) => r.name === 'wait');
-ok(area && area.type === 'data' && parseInt(area.sub, 16) === 0x42 && area.offset === GW.FLASH_OFFSET && area.size === GW.SIZE, 'partitions_gate.csv: a wait area, data, subtype 0x42, 0x152000, 4 KB');
+ok(area && area.type === 'data' && parseInt(area.sub, 16) === 0x42 && area.offset === GW.FLASH_OFFSET && area.size === GW.SIZE, 'partitions_gate.csv: a wait area, data, subtype 0x42, 0x312000, 4 KB');
 const sorted = rows.slice().sort((a, b) => a.offset - b.offset);
 ok(sorted.every((r, i) => i === 0 || sorted[i - 1].offset + sorted[i - 1].size <= r.offset), 'no two areas of the gate controller overlap');
 const app = rows.find((r) => r.name === 'app0');
@@ -82,7 +82,7 @@ const base = JSON.parse(file('docs/firmware/gate-controller.json'));
 const man = GW.addPart(JSON.parse(JSON.stringify(base)), 'blob:https://example.org/wait');
 const wp = man.builds[0].parts.filter((p) => p.offset === GW.FLASH_OFFSET);
 ok(wp.length === 1 && wp[0].path === 'blob:https://example.org/wait', 'gate controller manifest: one wait file at the wait offset');
-ok(!base.builds[0].parts.some((p) => p.offset >= 0x150000 && p.offset < 0x290000), 'the plain installer writes nothing into the areas the page fills (0x150000 to 0x290000)');
+ok(!base.builds[0].parts.some((p) => p.offset >= 0x310000 && p.offset < 0x320000), 'the plain installer writes nothing into the areas the page fills (0x310000 to 0x320000)');
 
 // ---- the page ----
 const html = file('docs/index.html');

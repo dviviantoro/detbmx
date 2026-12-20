@@ -15,7 +15,7 @@
   function save() { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {} }
 
   var groups = {}, hooks = {};
-  function tell(name, event, value) { if (hooks[name] && hooks[name][event]) hooks[name][event](value); }
+  function tell(name, event, value) { (hooks[name] || []).forEach(function (h) { if (h[event]) h[event](value); }); }
 
   function el(tag, cls, html) {
     var n = document.createElement(tag);
@@ -183,7 +183,7 @@
       return groups[name];
     },
     // { loaded: fn(letter), reset: fn() }: a program finished loading on a card, or "Start over" was pressed
-    on: function (name, handlers) { hooks[name] = handlers; },
+    on: function (name, handlers) { (hooks[name] = hooks[name] || []).push(handlers); },   // any number of listeners per group
     mark: function (name, letter, on) { if (groups[name]) groups[name].set(letter, on !== false, false); },
     loaded: function (name, letter) { if (groups[name]) groups[name].loaded(letter); },
     done: function (name, letter) { return groups[name] ? groups[name].done(letter) : false; },

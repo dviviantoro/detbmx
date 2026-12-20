@@ -11,6 +11,7 @@
 #include <debounced_button.h>
 #include <node_id.h>
 #include <peer_pairing.h>
+#include <board_update.h>
 #include "config.h"
 #include "audio.h"
 #include "radio.h"
@@ -371,6 +372,39 @@ static void changeVolume(int step) {
     if (controller.phase() == gate::RunPhase::Idle) audioBeep(volume);
 }
 
+
+// ---------------------------------------------------------------------------
+// Update mode (lib/board_update): what this controller adds to its page, and how it says what it is doing
+// ---------------------------------------------------------------------------
+
+static bool updPartnerGet(uint8_t mac[6]) {
+    if (!lightPairing.paired()) return false;
+    memcpy(mac, lightPairing.mac(), 6);
+    return true;
+}
+static bool updPartnerSet(const uint8_t mac[6], bool on) { return lightPairing.set(mac, on); }
+static bool updWaitGet(uint32_t &minMs, uint32_t &maxMs) { waitInstalled(minMs, maxMs); return true; }
+static bool updWaitSet(uint32_t minMs, uint32_t maxMs) {
+    uint8_t rec[gate::wait::RECORD_LENGTH];
+    gate::wait::makeRecord((uint16_t)minMs, (uint16_t)maxMs, rec);
+    return boardupdate::writeArea(gate::wait::PARTITION_NAME, gate::wait::PARTITION_SUBTYPE, rec, sizeof(rec));
+}
+static int  updBatteryMv() { return battery.level() == BatteryLevel::Unknown ? 0 : (int)(battery.volts() * 1000.0f + 0.5f); }
+static bool updBatteryLow() { return battery.level() == BatteryLevel::Low || battery.level() == BatteryLevel::Critical; }
+static bool updLeave() { return digitalRead(FOOT_PIN) == HIGH; }        // the pedal held: back to normal work
+static void updTick() { battery.update(millis()); }
+static void updShow(boardupdate::Phase phase, int) {
+    // The magnet stays held all through update mode. A beep says the controller is on the hotspot, and when it is done.
+    if (phase == boardupdate::Joined || phase == boardupdate::Done || phase == boardupdate::Failed) audioBeep(volume);
+}
+
+static const boardupdate::Hooks updateHooks = {
+    "light indicator", "light", updPartnerGet, updPartnerSet,
+    updWaitGet, updWaitSet,
+    nullptr, nullptr,
+    updBatteryMv, updBatteryLow, updLeave, updShow, updTick,
+};
+
 // ---------------------------------------------------------------------------
 
 // Nothing has happened for the chosen time. The gate is let go first, then everything that could keep drawing or make
@@ -420,6 +454,9 @@ void setup() {
     audioOk = audioBegin();
 
     lightPairing.begin("light indicator");
+    // With the hotspot in range, the controller stops here, paused with the magnet held, and offers its update page
+    // (lib/board_update). Otherwise this returns at once. It comes before the radio starts.
+    boardupdate::begin(updateHooks);
     initEspNow();   // the gate still works without the light if this fails
 
     Serial.printf("[BOOT] gate controller %08lx, MAC %s, volume %u/%u\n", (unsigned long)selfId,
@@ -451,6 +488,7 @@ void setup() {
 void loop() {
     uint32_t now = millis();
 
+    boardupdate::confirm();               // a program that was just installed over the air is kept once it has run a while
     rs485Poll(now);
     if (lightPairing.pollConsole()) syncLightPeer();
 

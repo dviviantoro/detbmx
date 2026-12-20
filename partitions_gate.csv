@@ -1,15 +1,21 @@
-# Gate controller flash layout: the usual 4 MB layout, with the second program slot (never used: there are no updates
-# over the air) replaced by two 4 KB areas. The website writes into them when it installs the program:
+# Gate controller flash layout: two program slots, so that the controller can be updated over the air (include
+# board_update, lib/board_update), then four 4 KB areas that the website writes when it installs the program, and
+# the voice clips. nvs and otadata stay where they always were.
 #   peer  the address of the light indicator; see lib/device_status/installed_peer.h
 #   idle  how long the controller may be quiet before it goes to sleep; see include/idle_sleep.h
 #   wait  the shortest and longest random wait before "go"; see lib/gate_protocol/gate_wait.h
-# nvs and spiffs stay where they were.
+#   net   the controller's name, the hotspot it joins to be updated and the website to update from; see
+#         lib/board_update/board_net.h
+# An update over the air writes only the slot that is not running (app0 or app1): the four areas, the pairing in nvs
+# and the voice clips are never touched. A USB install from the website writes app0, resets otadata and erases the rest.
 # Name,    Type, SubType, Offset,   Size
 nvs,       data, nvs,     0x9000,   0x5000
 otadata,   data, ota,     0xe000,   0x2000
-app0,      app,  ota_0,   0x10000,  0x140000
-peer,      data, 0x40,    0x150000, 0x1000
-idle,      data, 0x41,    0x151000, 0x1000
-wait,      data, 0x42,    0x152000, 0x1000
-spiffs,    data, spiffs,  0x290000, 0x160000
+app0,      app,  ota_0,   0x10000,  0x180000
+app1,      app,  ota_1,   0x190000, 0x180000
+peer,      data, 0x40,    0x310000, 0x1000
+idle,      data, 0x41,    0x311000, 0x1000
+wait,      data, 0x42,    0x312000, 0x1000
+net,       data, 0x43,    0x313000, 0x1000
+spiffs,    data, spiffs,  0x320000, 0xD0000
 coredump,  data, coredump,0x3F0000, 0x10000

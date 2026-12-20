@@ -12,6 +12,7 @@
 #include "radio.h"
 #include "idle_sleep.h"
 #include "deep_sleep.h"
+#include <board_update.h>
 
 // Light indicator, ESP32-C3.
 //
@@ -91,6 +92,19 @@ static void printBattery() {
     else Serial.printf("[BATTERY] %.2f V\n", batteryVolts());
 }
 
+
+// Update mode (lib/board_update): the rings say what it is doing (light_bar.h), the battery is read as in the status panel.
+static int  updBatteryMv() { return batteryLevel() == BatteryLevel::Unknown ? 0 : ownMilliVolts(); }
+static bool updBatteryLow() { return batteryLevel() == BatteryLevel::Low || batteryLevel() == BatteryLevel::Critical; }
+static void updTick() { batteryUpdate(millis()); }
+static void updShow(boardupdate::Phase phase, int percent) { lightBarUpdateMode((uint8_t)phase, percent); }
+static const boardupdate::Hooks updateHooks = {
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, nullptr,
+    nullptr, nullptr,
+    updBatteryMv, updBatteryLow, nullptr, updShow, updTick,
+};
+
 // Nothing heard from the controller for the chosen time. The data line is held low so the rings stay dark.
 [[noreturn]] static void sleepNow() {
     Serial.printf("[LIGHT] auto sleep: nothing heard from the controller for %u min. The rings go dark and this light switches off. "
@@ -122,6 +136,10 @@ void setup() {
     Serial.println("[BOOT] on its gate controller's serial monitor type: pair <this MAC>");
     printBattery();
 
+    // With the hotspot in range, the light stops here and offers its update page (lib/board_update); otherwise this
+    // returns at once. It comes before the radio starts.
+    boardupdate::begin(updateHooks);
+
     if (!initEspNow()) {
         Serial.println("[ESP-NOW] init failed, restarting");
         delay(3000);
@@ -141,6 +159,7 @@ void setup() {
 void loop() {
     uint32_t now = millis();
 
+    boardupdate::confirm();   // a program that was just installed over the air is kept once it has run a while
     if (goReceived) {
         goReceived = false;
         idleTimer.activity(now);

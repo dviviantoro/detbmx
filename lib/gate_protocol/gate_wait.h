@@ -16,7 +16,7 @@ namespace wait {
 
 constexpr const char *PARTITION_NAME    = "wait";
 constexpr int          PARTITION_SUBTYPE = 0x42;       // custom data partition ("peer" is 0x40, "idle" 0x41)
-constexpr long         FLASH_OFFSET     = 0x152000;
+constexpr long         FLASH_OFFSET     = 0x312000;
 constexpr size_t       RECORD_LENGTH    = 10;
 
 // What the page offers and the firmware accepts. The longest wait has to leave room for the "ready" voice (about 5.5 s)

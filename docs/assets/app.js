@@ -7,15 +7,15 @@
   var $ = function (id) { return document.getElementById(id); };
 
   // ======================= pages =======================
-  var TIMER_STEPS = ['build', 'install', 'place', 'race'];
-  var GATE_STEPS = ['gate-build', 'gate-install', 'gate-place', 'gate-start'];
+  var TIMER_STEPS = ['build', 'install', 'place', 'race', 'update'];
+  var GATE_STEPS = ['gate-build', 'gate-install', 'gate-place', 'gate-start', 'gate-update'];
   var PAGES = ['home', 'timer', 'gate', 'signals'].concat(TIMER_STEPS, GATE_STEPS);
   var TITLES = {
     home: '', timer: 'Timer set', gate: 'Gate controller',
     signals: 'Gate controller · Lights', 'signals-timer': 'Timer set · Screens',
-    build: 'Timer set · 1 Build', install: 'Timer set · 2 Load programs', place: 'Timer set · 3 Set up', race: 'Timer set · 4 Race',
+    build: 'Timer set · 1 Build', install: 'Timer set · 2 Load programs', place: 'Timer set · 3 Set up', race: 'Timer set · 4 Race', update: 'Timer set · Update',
     'gate-build': 'Gate controller · 1 Build', 'gate-install': 'Gate controller · 2 Load programs',
-    'gate-place': 'Gate controller · 3 Set up', 'gate-start': 'Gate controller · 4 Start'
+    'gate-place': 'Gate controller · 3 Set up', 'gate-start': 'Gate controller · 4 Start', 'gate-update': 'Gate controller · Update'
   };
 
   function route() {

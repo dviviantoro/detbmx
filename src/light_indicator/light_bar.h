@@ -24,3 +24,9 @@ void lightBarOff();
 // Draws the battery gauges and the controller's mark, at PANEL_BRIGHTNESS, or as bright as the start light when `full`
 // (a battery check). Only touches the LEDs when the picture or the brightness changes.
 void lightBarShow(const gate::View &view, bool full);
+
+// Update mode (lib/board_update): what the rings say while the board is paused for updating. `phase` is a
+// boardupdate::Phase as a number (0 searching, 1 on the hotspot, 2 receiving, 3 done, 4 failed); `percent` how much of
+// a program has arrived. Searching: the bottom ring, blue. On the hotspot: the bottom ring, cyan. Receiving: the rings
+// fill from the bottom, blue. Done: all green. Failed: all red.
+void lightBarUpdateMode(uint8_t phase, int percent);

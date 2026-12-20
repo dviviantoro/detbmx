@@ -94,7 +94,7 @@ if (build.status !== 0) {
     fs.writeFileSync(f, Buffer.from(Peer.buildImage(m)));
     const r = cp.spawnSync(exe, [f], { encoding: 'utf8' });
     ok(r.status === 0 && r.stdout.split('\n')[0] === m, 'firmware accepts the image for ' + m + ' (' + r.stdout.trim() + ')');
-    if (m === '7C:DF:A1:00:42:18') ok(/offset 0x150000/.test(r.stdout) && Peer.PEER_FLASH_OFFSET === 0x150000, 'offset agrees with protocol.h');
+    if (m === '7C:DF:A1:00:42:18') ok(/offset 0x310000/.test(r.stdout) && Peer.PEER_FLASH_OFFSET === 0x310000, 'offset agrees with protocol.h');
   }
   // a flipped bit must be rejected by the firmware's check
   const bad = Buffer.from(Peer.buildImage(mac));
@@ -125,7 +125,7 @@ const base = { name: 'DetBMX checkpoint', version: '1', builds: [{ chipFamily: '
 const man = Peer.buildManifest(base, 'https://example.org/detbmx/firmware/checkpoint.json', 'blob:https://example.org/abc');
 ok(man.builds[0].parts.length === 2, 'manifest has two parts');
 ok(man.builds[0].parts[0].path === 'https://example.org/detbmx/firmware/checkpoint.bin' && man.builds[0].parts[0].offset === 0, 'program part, absolute path');
-ok(man.builds[0].parts[1].path === 'blob:https://example.org/abc' && man.builds[0].parts[1].offset === 0x150000, 'address part at the peer offset');
+ok(man.builds[0].parts[1].path === 'blob:https://example.org/abc' && man.builds[0].parts[1].offset === 0x310000, 'address part at the peer offset');
 ok(base.builds[0].parts.length === 1, 'the base manifest is not modified');
 
 // ---- the shipped checkpoint image is laid out for it ----
@@ -139,7 +139,7 @@ if (fs.existsSync(imgFile)) {
     const name = bin.slice(o + 12, o + 28).toString().replace(/\0.*$/, '');
     if (name === 'peer') found = bin.readUInt32LE(o + 4) === Peer.PEER_FLASH_OFFSET && bin[o + 3] === 0x40 && bin[o + 2] === 1;
   }
-  ok(found, 'docs/firmware/checkpoint.bin contains the peer partition (data, 0x40, 0x150000)');
+  ok(found, 'docs/firmware/checkpoint.bin contains the peer partition (data, 0x40, 0x310000)');
 }
 
 // ---- gate controller: the light's address, written with its program ----
@@ -161,7 +161,7 @@ if (typeof Peer.buildLightImage === 'function') {
       const r = read(Peer.buildLightImage(m));
       ok(r.status === 0 && r.lines[0] === m, 'the gate controller reads the image for ' + m + ' (' + r.lines + ')');
     }
-    ok(read(li).lines[1] === 'offset 0x150000', 'offset agrees with installed_peer.h');
+    ok(read(li).lines[1] === 'offset 0x310000', 'offset agrees with installed_peer.h');
     const damaged = Buffer.from(li); damaged[6] ^= 0x20;
     ok(read(damaged).status === 1, 'the gate controller rejects a damaged image');
     ok(read(img).status === 1, 'and a checkpoint image');
@@ -170,8 +170,8 @@ if (typeof Peer.buildLightImage === 'function') {
     .filter(l => /^\w/.test(l)).map(l => l.split(',').map(c => c.trim()));
   const part = name => gateCsv.find(r => r[0] === name);
   ok(part('peer') && parseInt(part('peer')[3], 16) === Peer.PEER_FLASH_OFFSET && parseInt(part('peer')[4], 16) === Peer.PEER_SIZE,
-     'partitions_gate.csv: peer at 0x150000, 4 KB');
-  ok(part('nvs')[3] === '0x9000' && part('spiffs')[3] === '0x290000' && part('spiffs')[4] === '0x160000',
+     'partitions_gate.csv: peer at 0x310000, 4 KB');
+  ok(part('nvs')[3] === '0x9000' && part('spiffs')[3] === '0x320000' && part('spiffs')[4] === '0xD0000',
      'partitions_gate.csv: saved settings and voice clips stay where they were');
 
   const gateDir = path.join(__dirname, '..', 'docs', 'firmware');

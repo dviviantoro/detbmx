@@ -1,6 +1,6 @@
 {
   "name": "DetBMX gate controller",
-  "version": "2026.12.19-fdd661f",
+  "version": "2026.12.20-56e9e96",
   "new_install_prompt_erase": false,
   "new_install_improv_wait_time": 0,
   "builds": [
@@ -25,7 +25,7 @@
         },
         {
           "path": "gate-controller/littlefs.bin",
-          "offset": 2686976
+          "offset": 3276800
         }
       ]
     }

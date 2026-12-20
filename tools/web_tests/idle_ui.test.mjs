@@ -73,9 +73,9 @@ async function flashed(button) {
   return { version: manifest.version, parts };
 }
 
-// The minutes in the idle file of a manifest: the part at 0x151000, which must be a record the firmware reads.
+// The minutes in the idle file of a manifest: the part at 0x311000, which must be a record the firmware reads.
 function minutesOf(installed) {
-  const idle = installed.parts.filter((p) => p.offset === 0x151000);
+  const idle = installed.parts.filter((p) => p.offset === 0x311000);
   assert.equal(idle.length, 1, "exactly one idle file");
   const b = idle[0].bytes;
   assert.equal(b.length, 4096);
@@ -138,7 +138,7 @@ test("the checkpoint installer carries the timer's address, its settings and the
   els["addr-input"].fire("input");
   await settle();
   const cp = await flashed(els["cp-install"]);
-  assert.deepEqual(cp.parts.map((p) => p.offset), [0, 0x150000, 0x151000], "program, address and settings, sleep time");
+  assert.deepEqual(cp.parts.map((p) => p.offset), [0, 0x310000, 0x311000], "program, address and settings, sleep time");
   assert.equal(cp.parts[1].bytes.subarray(0, 4).toString(), "DBMX");
   assert.equal(minutesOf(cp), 30);
   assert.match(cp.version, /timer 7C:DF:A1:00:42:18.*sleep 30 min$/);
@@ -155,10 +155,10 @@ test("the gate controller installer carries the light's address and the sleep ti
   await settle();
   const ctrl = await flashed(els["ctrl-install"]);
   const offsets = ctrl.parts.map((p) => p.offset);
-  assert.ok(offsets.includes(0x150000) && offsets.includes(0x151000), "address and sleep time files");
-  assert.equal(ctrl.parts.find((p) => p.offset === 0x150000).bytes.subarray(0, 4).toString(), "DBMG");
+  assert.ok(offsets.includes(0x310000) && offsets.includes(0x311000), "address and sleep time files");
+  assert.equal(ctrl.parts.find((p) => p.offset === 0x310000).bytes.subarray(0, 4).toString(), "DBMG");
   assert.equal(minutesOf(ctrl), 60);
-  assert.ok(offsets.includes(0x290000), "the voice clips are still there");
+  assert.ok(offsets.includes(0x320000), "the voice clips are still there");
   els["idle-gate"].value = "15";
   els["idle-gate"].fire("change");
   await settle();
@@ -179,9 +179,9 @@ test("the two sets keep their own choice: the gate's dropdown does not change th
 
 // ---------------------------------------------------------------- the random wait before "go"
 
-// The shortest and longest wait in the wait file of a manifest: the part at 0x152000, a record the firmware reads.
+// The shortest and longest wait in the wait file of a manifest: the part at 0x312000, a record the firmware reads.
 function waitOf(installed) {
-  const part = installed.parts.filter((p) => p.offset === 0x152000);
+  const part = installed.parts.filter((p) => p.offset === 0x312000);
   assert.equal(part.length, 1, "exactly one wait file");
   const b = part[0].bytes;
   assert.equal(b.length, 4096);
@@ -202,8 +202,8 @@ test("the gate controller installer carries the 1.2 to 2.7 second wait unless so
   const ctrl = await flashed(els["ctrl-install"]);
   assert.deepEqual(waitOf(ctrl), [1200, 2700]);
   assert.match(ctrl.version, /wait 1\.2–2\.7 s$/);
-  assert.ok(ctrl.parts.some((p) => p.offset === 0x150000) && ctrl.parts.some((p) => p.offset === 0x151000), "the address and the sleep time are still there");
-  assert.ok(ctrl.parts.some((p) => p.offset === 0x290000), "and the voice clips");
+  assert.ok(ctrl.parts.some((p) => p.offset === 0x310000) && ctrl.parts.some((p) => p.offset === 0x311000), "the address and the sleep time are still there");
+  assert.ok(ctrl.parts.some((p) => p.offset === 0x320000), "and the voice clips");
 });
 
 test("typing another wait gives a new controller installer, and is remembered", async () => {
@@ -276,6 +276,6 @@ test("the wait does not touch the timer set or the light", async () => {
   await settle();
   for (const id of ["display-install", "light-install"]) {
     const installed = await flashed(els[id]);
-    assert.ok(!installed.parts.some((p) => p.offset === 0x152000), id + " has no wait file");
+    assert.ok(!installed.parts.some((p) => p.offset === 0x312000), id + " has no wait file");
   }
 });

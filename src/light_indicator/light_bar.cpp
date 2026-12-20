@@ -109,3 +109,25 @@ void lightBarShow(const gate::View &view, bool full) {
     shownFull = full;
     shownValid = true;
 }
+
+void lightBarUpdateMode(uint8_t phase, int percent) {
+    strip.setBrightness(LED_BRIGHTNESS);
+    strip.clear();
+    uint32_t color = strip.Color(0, 0, 255);
+    uint8_t rings = 1;
+    switch (phase) {
+        case 1: color = strip.Color(0, 255, 255); break;
+        case 2: rings = (uint8_t)(1 + (percent * (RING_COUNT - 1)) / 100); break;
+        case 3: color = strip.Color(0, 255, 0); rings = RING_COUNT; break;
+        case 4: color = strip.Color(255, 0, 0); rings = RING_COUNT; break;
+        default: break;
+    }
+    if (rings > RING_COUNT) rings = RING_COUNT;
+    for (uint8_t r = 0; r < rings; r++) {                       // from the bottom ring up
+        const uint8_t index = RING_COUNT - 1 - r;
+        strip.fill(color, index * LEDS_PER_RING, LEDS_PER_RING);
+    }
+    strip.show();
+    shownValid = false;                                          // the status rings draw again after this
+    lit = 0;
+}

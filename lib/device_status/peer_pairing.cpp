@@ -66,6 +66,13 @@ void PeerPairing::handleLine(char *line) {
     }
 }
 
+bool PeerPairing::set(const uint8_t mac[6], bool paired) {
+    const uint8_t none[6] = {};
+    const bool saved = store(paired ? mac : none, paired);
+    show();
+    return saved;
+}
+
 bool PeerPairing::pollConsole() {
     changed_ = false;
     while (Serial.available() > 0) {
