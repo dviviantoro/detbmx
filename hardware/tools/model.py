@@ -26,6 +26,7 @@ class Board:
         self.silk = []                      # (text, x, y, size, side)
         self.planes = {}                    # net -> copper layer name for pours
         self.netclass = {}                  # net -> track width (mm)
+        self.netmin = {}                    # net -> narrowest track the router may fall back to (mm); default 0.2
         self.extra = {}
         self.fixed = {}                     # ref -> (x, y, rot[, side])
         self.plane_regions = {}             # net -> rect of its inner plane

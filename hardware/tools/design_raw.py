@@ -43,6 +43,9 @@ def gate_controller():
     b.notes = ['Pins follow src/gate_controller/config.h', 'ESP32-C3-MINI-1, MAX98357A, MAX3485, AP63205 buck', 'Build two identical boards']
     b.extra['plane_last'] = True          # this board routes better with the ground stubs added after the signals
     common_power(b, '3A', '2 A')
+    # The 5 V rail feeds the amplifier (about 0.7 A at the loudest into 4 ohm, far less in use) and the 3.3 V regulator of the
+    # ESP32 (about 0.35 A in Wi-Fi bursts): about 1 A at the very worst. 0.4 mm carries 1.2 A at +10 C (IPC-2221, 1 oz).
+    b.netmin['+5V'] = 0.4
     blk_mcu(b, {1: 'PEDAL', 4: 'MAG_CTRL', 3: 'VOL_UP', 2: 'VOL_DOWN', 20: 'RS485_RO', 21: 'RS485_TX', 0: 'BAT_SENSE',
                 5: 'I2S_BCLK', 6: 'I2S_DIN', 7: 'I2S_LRC'},
             note='GPIO2 (volume down) is a boot pin: it has a 10 k pull-down, as on the bench-tested board.\nGPIO20 and GPIO21 carry the RS-485 link.')
@@ -69,6 +72,7 @@ def gate_controller():
     b.add('D', 'Device:D_Schottky', 'SS34', FP['smc'], {'1': '+BATT', '2': 'MAG_N'}, gm)
     b.add('J', 'Connector:Screw_Terminal_01x02', 'MAGNET 12V', FP['tb2'], {'1': '+BATT', '2': 'MAG_N'}, gm)
     b.netclass['MAG_N'] = WIDE
+    b.netmin['MAG_N'] = 0.8
     # ---- RS-485
     gr = b.group('RS-485 LINK (MAX3485, 3.3 V)', 'Q inverts TX: the driver is on only while a 0 is sent, 1s are held by the 680R bias.\nClose the TERM jumper on both controllers. This circuit is new: try it on a breadboard first.')
     b.add('U', 'Interface_UART:MAX3485', 'MAX3485', FP['soic8'],

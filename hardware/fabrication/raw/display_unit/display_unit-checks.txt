@@ -1,0 +1,23 @@
+JLCPCB limits (tools/jlc.py): 0 errors, 2 warnings
+  warning: J3.S1: ring around the hole is 0.20 mm (the factory recommends 0.25)
+  warning: holes J3. and J3.S1 of one part are 0.35 mm apart (edge to edge), the factory minimum is 0.45: the connector's own footprint; confirm in the factory's check when uploading
+
+Gerber and drill files read back (tools/gerbercheck.py):
+  ok    layers present: F_Cu, B_Cu, F_Mask, B_Mask, F_Silkscreen, B_Silkscreen, Edge_Cuts, In1_Cu, In2_Cu
+  ok    all files are in millimetres
+  ok    outline 164.1 x 92.1 mm, the order sheet says 164.1 x 92.1
+  ok    F_Cu: 1405 objects (685 tracks, 0 copper areas)
+  ok    F_Cu: narrowest track 0.200 mm (JLCPCB limit 0.1, design 0.2)
+  ok    B_Cu: 1039 objects (581 tracks, 0 copper areas)
+  ok    B_Cu: narrowest track 0.200 mm (JLCPCB limit 0.1, design 0.2)
+  ok    In1_Cu: 307 objects (0 tracks, 1 copper areas)
+  ok    In2_Cu: 307 objects (0 tracks, 1 copper areas)
+  ok    F_Silkscreen: thinnest stroke 0.150 mm (JLCPCB minimum 0.15)
+  ok    B_Silkscreen: thinnest stroke 0.150 mm (JLCPCB minimum 0.15)
+  ok    a plated drill file
+  ok    plated drill hits 302 round + 4 slots = 306; the board has 306 (vias + plated pads)
+  ok    smallest plated hole 0.30 mm (JLCPCB limit 0.15, design 0.3)
+  ok    every plated hole lies inside the outline
+  ok    non-plated drill hits 6; the board has 6
+  ok    smallest non-plated hole 0.65 mm (JLCPCB minimum 0.5)
+  RESULT: all checks passed

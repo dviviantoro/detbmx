@@ -1,0 +1,68 @@
+{
+ "board": "light_indicator",
+ "variant": "raw",
+ "layers": 2,
+ "size_mm": [
+  84.1,
+  58.1
+ ],
+ "thickness_mm": 1.6,
+ "copper": "1 oz outer",
+ "stackup": null,
+ "finish": "ENIG",
+ "pitch_mm": 0.5,
+ "finish_why": "fine pitch parts (0.50 mm between pads): a flat finish helps",
+ "min_track_mm": 0.2,
+ "min_via": [
+  0.3,
+  0.6
+ ],
+ "min_drill_mm": 0.3,
+ "holes": {
+  "via": 199,
+  "pth": 11,
+  "npth": 6
+ },
+ "files": [
+  "light_indicator-B_Cu.gbr",
+  "light_indicator-B_Mask.gbr",
+  "light_indicator-B_Silkscreen.gbr",
+  "light_indicator-Edge_Cuts.gbr",
+  "light_indicator-F_Cu.gbr",
+  "light_indicator-F_Mask.gbr",
+  "light_indicator-F_Silkscreen.gbr",
+  "light_indicator-NPTH.drl",
+  "light_indicator-PTH.drl"
+ ],
+ "zip": "light_indicator-jlcpcb.zip",
+ "zip_bytes": 115174,
+ "check": {
+  "errors": 0,
+  "warnings": [
+   "J3.S1: ring around the hole is 0.20 mm (the factory recommends 0.25)",
+   "holes J3. and J3.S1 of one part are 0.35 mm apart (edge to edge), the factory minimum is 0.45: the connector's own footprint; confirm in the factory's check when uploading",
+   "1 hole pairs are closer than the design margin for hole_pad"
+  ]
+ },
+ "jlcpcb_limits_checked": [
+  "board_min",
+  "clearance",
+  "edge",
+  "hole_pad",
+  "hole_via",
+  "mask_web",
+  "npth_drill",
+  "pth_drill",
+  "pth_ring",
+  "silk_line",
+  "silk_text_h",
+  "silk_text_t",
+  "slot_npth",
+  "slot_pth",
+  "smd_pad",
+  "track",
+  "via_dia",
+  "via_hole",
+  "via_ring"
+ ]
+}

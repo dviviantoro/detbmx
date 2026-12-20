@@ -1,0 +1,67 @@
+{
+ "board": "gate_controller",
+ "variant": "raw",
+ "layers": 2,
+ "size_mm": [
+  112.1,
+  84.1
+ ],
+ "thickness_mm": 1.6,
+ "copper": "1 oz outer",
+ "stackup": null,
+ "finish": "ENIG",
+ "pitch_mm": 0.5,
+ "finish_why": "fine pitch parts (0.50 mm between pads): a flat finish helps",
+ "min_track_mm": 0.2,
+ "min_via": [
+  0.3,
+  0.6
+ ],
+ "min_drill_mm": 0.3,
+ "holes": {
+  "via": 357,
+  "pth": 23,
+  "npth": 6
+ },
+ "files": [
+  "gate_controller-B_Cu.gbr",
+  "gate_controller-B_Mask.gbr",
+  "gate_controller-B_Silkscreen.gbr",
+  "gate_controller-Edge_Cuts.gbr",
+  "gate_controller-F_Cu.gbr",
+  "gate_controller-F_Mask.gbr",
+  "gate_controller-F_Silkscreen.gbr",
+  "gate_controller-NPTH.drl",
+  "gate_controller-PTH.drl"
+ ],
+ "zip": "gate_controller-jlcpcb.zip",
+ "zip_bytes": 163604,
+ "check": {
+  "errors": 0,
+  "warnings": [
+   "J3.S1: ring around the hole is 0.20 mm (the factory recommends 0.25)",
+   "holes J3. and J3.S1 of one part are 0.35 mm apart (edge to edge), the factory minimum is 0.45: the connector's own footprint; confirm in the factory's check when uploading"
+  ]
+ },
+ "jlcpcb_limits_checked": [
+  "board_min",
+  "clearance",
+  "edge",
+  "hole_pad",
+  "hole_via",
+  "mask_web",
+  "npth_drill",
+  "pth_drill",
+  "pth_ring",
+  "silk_line",
+  "silk_text_h",
+  "silk_text_t",
+  "slot_npth",
+  "slot_pth",
+  "smd_pad",
+  "track",
+  "via_dia",
+  "via_hole",
+  "via_ring"
+ ]
+}

@@ -21,6 +21,7 @@ def blk_buck_module(b, note='Set the module to 5.0 V (trimmer) before fitting it
     b.CP('100u 10V', '+5V', 'GND', g)
     b.C('100n', '+5V', 'GND', g)
     b.netclass['+5V'] = WIDE
+    b.netmin['+5V'] = 0.8               # the module's whole load runs through this rail (light rings, amplifier, display)
     b.flags += ['+5V']
 
 def blk_mcu_module(b, gpio, note=''):
@@ -101,6 +102,8 @@ def gate_controller():
     b.R('10k', 'MAG_CTRL', 'GND', gm)
     b.add('D', 'Device:D_Schottky', 'SS34', FP['smc'], {'1': '+BATT', '2': 'MAG_N'}, gm)
     b.add('J', 'Connector:Screw_Terminal_01x02', 'MAGNET 12V', FP['tb2'], {'1': '+BATT', '2': 'MAG_N'}, gm)
+    b.netclass['MAG_N'] = WIDE          # the magnet's whole current returns through here
+    b.netmin['MAG_N'] = 0.8
     gr = b.group('RS-485 LINK (TTL-RS485 MODULE)', 'The module switches direction by itself (3.3 V version). Close TERM on both ends of the cable.')
     b.add('M', 'detbmx:RS485_Module', 'TTL-RS485 module', FPM['rs'], {'1': '+3V3', '2': 'RS485_RO', '3': 'RS485_TX', '4': 'GND', '5': 'BUS_A', '6': 'BUS_B'}, gr)
     b.add('JP', 'Jumper:Jumper_2_Open', 'TERM', FPM['pinhdr2'], {'1': 'BUS_A', '2': 'TERM_MID'}, gr)

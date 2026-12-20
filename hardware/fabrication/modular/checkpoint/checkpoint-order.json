@@ -1,0 +1,64 @@
+{
+ "board": "checkpoint",
+ "variant": "modular",
+ "layers": 2,
+ "size_mm": [
+  92.1,
+  62.1
+ ],
+ "thickness_mm": 1.6,
+ "copper": "1 oz outer",
+ "stackup": null,
+ "finish": "HASL, lead-free",
+ "pitch_mm": 1.27,
+ "finish_why": "no pad pitch under 0.65 mm",
+ "min_track_mm": 0.25,
+ "min_via": [
+  0.3,
+  0.6
+ ],
+ "min_drill_mm": 0.3,
+ "holes": {
+  "via": 126,
+  "pth": 30,
+  "npth": 4
+ },
+ "files": [
+  "checkpoint-B_Cu.gbr",
+  "checkpoint-B_Mask.gbr",
+  "checkpoint-B_Silkscreen.gbr",
+  "checkpoint-Edge_Cuts.gbr",
+  "checkpoint-F_Cu.gbr",
+  "checkpoint-F_Mask.gbr",
+  "checkpoint-F_Silkscreen.gbr",
+  "checkpoint-NPTH.drl",
+  "checkpoint-PTH.drl"
+ ],
+ "zip": "checkpoint-jlcpcb.zip",
+ "zip_bytes": 56909,
+ "check": {
+  "errors": 0,
+  "warnings": []
+ },
+ "jlcpcb_limits_checked": [
+  "board_min",
+  "clearance",
+  "edge",
+  "hole_pad",
+  "hole_via",
+  "mask_web",
+  "npth_drill",
+  "pth_drill",
+  "pth_ring",
+  "silk_line",
+  "silk_text_h",
+  "silk_text_t",
+  "slot_npth",
+  "slot_pth",
+  "smd_pad",
+  "track",
+  "via_dia",
+  "via_hole",
+  "via_ring"
+ ]
+}

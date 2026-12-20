@@ -1,0 +1,22 @@
+Value,Designators,Quantity,Footprint,Mounting
+100u 25V,C1,1,CP_Elec_6.3x7.7,SMD
+100n,C2 C4 C6 C7 C8 C9 C10 C11,8,C_0603_1608Metric,SMD
+100u 10V,C3,1,CP_Elec_6.3x7.7,SMD
+10u,C5,1,C_0805_2012Metric,SMD
+SMAJ15A,D1,1,D_SMA,SMD
+SS14,D2,1,D_SMA,SMD
+1.5A hold PTC,F1,1,Fuse_1812_4532Metric,SMD
+BATTERY 3S,J1,1,"TerminalBlock_Phoenix_MKDS-1,5-2-5.08_1x02_P5.08mm_Horizontal",through-hole
+POWER SWITCH,J2,1,"TerminalBlock_Phoenix_MKDS-1,5-2-5.08_1x02_P5.08mm_Horizontal",through-hole
+7-seg digit 12 V,J3 J4 J5 J6,4,Module_7seg_digit_1x10,through-hole
+LM2596 5 V module,PS1,1,Module_Buck_LM2596,through-hole
+AO4407A,Q1,1,SOIC-8_3.9x4.9mm_P1.27mm,SMD
+100k,R1,1,R_0603_1608Metric,SMD
+100k 1%,R2,1,R_0603_1608Metric,SMD
+18k 1%,R3,1,R_0603_1608Metric,SMD
+10k,R4,1,R_0603_1608Metric,SMD
+1k,R5,1,R_0603_1608Metric,SMD
+MODE,SW1,1,SW_SPST_TL3342,SMD
+ESP32-C3 Super Mini,U1,1,Module_ESP32-C3_SuperMini,through-hole
+74HC595,U2 U4 U6 U8,4,DIP-16_W7.62mm_Socket,through-hole
+ULN2803A,U3 U5 U7 U9,4,DIP-18_W7.62mm_Socket,through-hole

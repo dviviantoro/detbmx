@@ -44,6 +44,8 @@ def blk_buck(b, load='2 A'):
     b.CP('100u 10V', '+5V', 'GND', g)
     for n in ('BUCK_SW', '+5V'):
         b.netclass[n] = WIDE
+    b.netmin['BUCK_SW'] = 0.6           # the inductor current (up to 3 A peak) flows here
+    b.netmin['+5V'] = 0.5
     b.flags += ['+5V']
 
 def blk_usb_ldo(b):
@@ -65,6 +67,7 @@ def blk_usb_ldo(b):
     b.netclass['VIN_LDO'] = 0.5
     b.netclass['VBUS'] = 0.5
     b.netclass['+3V3'] = 0.5
+    b.netmin['+3V3'] = 0.35
     b.flags += ['+3V3']
 
 def blk_mcu(b, gpio, boot_pullup=True, note=''):

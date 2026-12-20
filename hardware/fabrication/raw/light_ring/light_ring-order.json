@@ -1,0 +1,63 @@
+{
+ "board": "light_ring",
+ "variant": "raw",
+ "layers": 2,
+ "size_mm": [
+  60.1,
+  60.1
+ ],
+ "thickness_mm": 1.6,
+ "copper": "1 oz outer",
+ "stackup": null,
+ "finish": "HASL, lead-free",
+ "pitch_mm": null,
+ "finish_why": "no pad pitch under 0.65 mm",
+ "min_track_mm": 0.25,
+ "min_via": [
+  0.3,
+  0.6
+ ],
+ "min_drill_mm": 0.3,
+ "holes": {
+  "via": 88,
+  "pth": 6
+ },
+ "files": [
+  "light_ring-B_Cu.gbr",
+  "light_ring-B_Mask.gbr",
+  "light_ring-B_Silkscreen.gbr",
+  "light_ring-Edge_Cuts.gbr",
+  "light_ring-F_Cu.gbr",
+  "light_ring-F_Mask.gbr",
+  "light_ring-F_Silkscreen.gbr",
+  "light_ring-NPTH.drl",
+  "light_ring-PTH.drl"
+ ],
+ "zip": "light_ring-jlcpcb.zip",
+ "zip_bytes": 57815,
+ "check": {
+  "errors": 0,
+  "warnings": []
+ },
+ "jlcpcb_limits_checked": [
+  "board_min",
+  "clearance",
+  "edge",
+  "hole_pad",
+  "hole_via",
+  "mask_web",
+  "npth_drill",
+  "pth_drill",
+  "pth_ring",
+  "silk_line",
+  "silk_text_h",
+  "silk_text_t",
+  "slot_npth",
+  "slot_pth",
+  "smd_pad",
+  "track",
+  "via_dia",
+  "via_hole",
+  "via_ring"
+ ]
+}

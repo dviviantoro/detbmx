@@ -1,0 +1,69 @@
+{
+ "board": "display_unit",
+ "variant": "raw",
+ "layers": 4,
+ "size_mm": [
+  164.1,
+  92.1
+ ],
+ "thickness_mm": 1.6,
+ "copper": "1 oz outer, 0.5 oz inner",
+ "stackup": "JLC04161H-7628",
+ "finish": "ENIG",
+ "pitch_mm": 0.5,
+ "finish_why": "fine pitch parts (0.50 mm between pads): a flat finish helps",
+ "min_track_mm": 0.2,
+ "min_via": [
+  0.3,
+  0.6
+ ],
+ "min_drill_mm": 0.3,
+ "holes": {
+  "via": 298,
+  "npth": 6,
+  "pth": 8
+ },
+ "files": [
+  "display_unit-B_Cu.gbr",
+  "display_unit-B_Mask.gbr",
+  "display_unit-B_Silkscreen.gbr",
+  "display_unit-Edge_Cuts.gbr",
+  "display_unit-F_Cu.gbr",
+  "display_unit-F_Mask.gbr",
+  "display_unit-F_Silkscreen.gbr",
+  "display_unit-In1_Cu.gbr",
+  "display_unit-In2_Cu.gbr",
+  "display_unit-NPTH.drl",
+  "display_unit-PTH.drl"
+ ],
+ "zip": "display_unit-jlcpcb.zip",
+ "zip_bytes": 170729,
+ "check": {
+  "errors": 0,
+  "warnings": [
+   "J3.S1: ring around the hole is 0.20 mm (the factory recommends 0.25)",
+   "holes J3. and J3.S1 of one part are 0.35 mm apart (edge to edge), the factory minimum is 0.45: the connector's own footprint; confirm in the factory's check when uploading"
+  ]
+ },
+ "jlcpcb_limits_checked": [
+  "board_min",
+  "clearance",
+  "edge",
+  "hole_pad",
+  "hole_via",
+  "mask_web",
+  "npth_drill",
+  "pth_drill",
+  "pth_ring",
+  "silk_line",
+  "silk_text_h",
+  "silk_text_t",
+  "slot_npth",
+  "slot_pth",
+  "smd_pad",
+  "track",
+  "via_dia",
+  "via_hole",
+  "via_ring"
+ ]
+}

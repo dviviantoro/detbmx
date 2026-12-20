@@ -1,0 +1,64 @@
+{
+ "board": "light_indicator",
+ "variant": "modular",
+ "layers": 2,
+ "size_mm": [
+  96.1,
+  66.1
+ ],
+ "thickness_mm": 1.6,
+ "copper": "1 oz outer",
+ "stackup": null,
+ "finish": "HASL, lead-free",
+ "pitch_mm": 1.27,
+ "finish_why": "no pad pitch under 0.65 mm",
+ "min_track_mm": 0.2,
+ "min_via": [
+  0.3,
+  0.6
+ ],
+ "min_drill_mm": 0.3,
+ "holes": {
+  "via": 143,
+  "pth": 39,
+  "npth": 4
+ },
+ "files": [
+  "light_indicator-B_Cu.gbr",
+  "light_indicator-B_Mask.gbr",
+  "light_indicator-B_Silkscreen.gbr",
+  "light_indicator-Edge_Cuts.gbr",
+  "light_indicator-F_Cu.gbr",
+  "light_indicator-F_Mask.gbr",
+  "light_indicator-F_Silkscreen.gbr",
+  "light_indicator-NPTH.drl",
+  "light_indicator-PTH.drl"
+ ],
+ "zip": "light_indicator-jlcpcb.zip",
+ "zip_bytes": 70154,
+ "check": {
+  "errors": 0,
+  "warnings": []
+ },
+ "jlcpcb_limits_checked": [
+  "board_min",
+  "clearance",
+  "edge",
+  "hole_pad",
+  "hole_via",
+  "mask_web",
+  "npth_drill",
+  "pth_drill",
+  "pth_ring",
+  "silk_line",
+  "silk_text_h",
+  "silk_text_t",
+  "slot_npth",
+  "slot_pth",
+  "smd_pad",
+  "track",
+  "via_dia",
+  "via_hole",
+  "via_ring"
+ ]
+}

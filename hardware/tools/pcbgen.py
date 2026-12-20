@@ -1,5 +1,6 @@
 """Builds a .kicad_pcb from a Board model with the pcbnew API: footprints, placement, routing, pours."""
 import os, json, math, time, shutil
+import jlc
 import pcbnew
 from pcbnew import FromMM, ToMM, VECTOR2I
 import hwlib, place, router
@@ -229,10 +230,13 @@ PLANE_LAYERS = {'F.Cu': pcbnew.F_Cu, 'B.Cu': pcbnew.B_Cu, 'In1.Cu': pcbnew.In1_C
 DEFAULT_W = 0.25
 
 def widths_for(b, net):
+    """Widths to try, widest first. A net with a floor in b.netmin never gets a narrower track than that: if it does not
+    fit, the router reports the net as unrouted and the board is re-placed, instead of ending up with a thin power rail."""
     w = b.netclass.get(net, DEFAULT_W)
+    floor = b.netmin.get(net, 0.2)
     out = [w]
-    for f in (0.5, 0.3, 0.25, 0.2):
-        if f < out[-1] - 1e-6:
+    for f in (0.8, 0.6, 0.5, 0.4, 0.35, 0.3, 0.25, 0.2):
+        if f < out[-1] - 1e-6 and f >= floor - 1e-6:
             out.append(f)
     return out
 
@@ -335,6 +339,7 @@ def finish(b, board, netinfo, outdir, log=print):
         if side != 'top':
             t.SetMirrored(True)
         board.Add(t)
+    jlc.fit_silk(board)
     path = f'{outdir}/{b.name}.kicad_pcb'
     tb = board.GetTitleBlock()
     tb.SetTitle(b.title); tb.SetRevision('A'); tb.SetCompany('DetBMX'); tb.SetDate(time.strftime('%Y-%m-%d'))
@@ -586,15 +591,10 @@ def write_project_rules(b, outdir):
     """Project file with the board rules, so KiCad's DRC and the editor use them."""
     p = f'{outdir}/{b.name}.kicad_pro'
     pro = json.load(open(p)) if os.path.exists(p) else {'meta': {'filename': f'{b.name}.kicad_pro', 'version': 1}}
-    pro['board'] = {'design_settings': {'rules': {
-        'min_clearance': 0.15, 'min_track_width': 0.2, 'min_via_diameter': 0.5, 'min_through_hole_diameter': 0.3,
-        'min_via_annular_width': 0.1, 'min_copper_edge_clearance': 0.3, 'min_hole_clearance': 0.25, 'min_hole_to_hole': 0.25,
-        'min_silk_clearance': 0.0, 'min_text_height': 0.8, 'min_text_thickness': 0.12, 'min_connection': 0.0,
-        'min_microvia_diameter': 0.2, 'min_microvia_drill': 0.1, 'min_resolved_spokes': 1, 'min_groove_width': 0.0,
-        'solder_mask_clearance': 0.0, 'solder_mask_min_width': 0.0, 'solder_mask_to_copper_clearance': 0.0},
+    pro['board'] = {'design_settings': {'rules': jlc.project_rules(),
         'defaults': {'board_outline_line_width': 0.1, 'copper_line_width': 0.2, 'copper_text_size_h': 1.5, 'copper_text_size_v': 1.5,
-                     'copper_text_thickness': 0.3, 'silk_line_width': 0.12, 'silk_text_size_h': 0.8, 'silk_text_size_v': 0.8,
-                     'silk_text_thickness': 0.12, 'other_line_width': 0.1},
+                     'copper_text_thickness': 0.3, 'silk_line_width': 0.15, 'silk_text_size_h': 1.0, 'silk_text_size_v': 1.0,
+                     'silk_text_thickness': 0.15, 'other_line_width': 0.1},
         'rule_severities': {'silk_overlap': 'ignore', 'silk_over_copper': 'ignore', 'silk_edge_clearance': 'ignore',
                             'starved_thermal': 'warning', 'lib_footprint_issues': 'ignore', 'lib_footprint_mismatch': 'ignore'}}}
     pro['net_settings'] = {'classes': [{'name': 'Default', 'clearance': 0.15, 'track_width': 0.25, 'via_diameter': 0.6, 'via_drill': 0.3,
