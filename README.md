@@ -160,6 +160,20 @@ The board's own page shows only what matters while updating: which board it is (
 - Try the board's page with no board: `node tools/mock-board.js gate 8080` serves the real page against a model of the board (it reads update files the same way).
 - **Not tested on hardware yet:** the Wi-Fi, mDNS, web server and flash code is compiled for all four boards and its rules are tested on the computer, but it has not run on a real ESP32-C3. How long an upload takes, whether phones resolve `.local` names, whether the hotspot of every phone is found and how the board's flash writes of the settings behave after a real update are still to be tried.
 
+### Going back to the version without Wi-Fi updates
+
+Update over Wi-Fi was added in one merge, and the state just before it is kept as the tag `pre-ota` (the website with the old installer images and the old flash layout). Two ways back:
+
+- **The website and the repository.** Undo the merge with one commit, which puts every file back exactly as it was at `pre-ota` (this was rehearsed: the result is identical to the tag):
+  ```
+  git checkout master && git pull
+  git log --merges --oneline -3          # find "Merge branch 'ota-local-update'"
+  git revert -m 1 <that merge>
+  git push origin master                 # the website follows within a minute or two
+  ```
+  To only *look* at the old version, or to serve it from your computer: `git worktree add ../detbmx-pre-ota pre-ota`, then `python3 -m http.server` inside its `docs/` and open `http://localhost:8000` in Chrome.
+- **A board that already has the new layout.** Open the old website (or the local copy of `pre-ota` above), go to *Load programs* and load the board again over USB. The old installers write the old partition table and the boot selector as well as the program (the gate controller's installer writes `partitions.bin` and `boot_app0.bin`; the display and the checkpoint are one image from address 0), so the board is back on the old layout whatever it was running, including after an update over Wi-Fi. The website writes the settings again as part of that load (sleep time, range, wait, partner address); a board's name and hotspot do not exist in the old version.
+
 ---
 
 ## Gate controller
