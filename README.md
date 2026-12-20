@@ -33,9 +33,11 @@ Two products that work on their own and fit together on a BMX start hill:
 | `lib/gate_protocol/`, `lib/device_status/`, `lib/wav_file/` | Gate code shared by the controller, the light indicator and the host tests: messages, the run controller with master and slave, battery levels, the battery gauges, LEDs, the address of the light |
 | `include/` | Timer set protocol, clock sync and battery code; the radio settings both sets share; auto sleep (`idle_sleep.h`, `deep_sleep.h`) |
 | `lib/board_update/` | Update over Wi-Fi, for all four programs: the board's name and hotspot record, the update file (program with settings), the page the board serves, the upload check ([Update without a cable](#update-without-a-cable)) |
+| `hardware/` | Two complete sets of KiCad circuit boards (modular and raw components) for every device, PDFs, Gerber and drill files to upload to JLCPCB ([`fabrication/`](hardware/fabrication/)), and [3D-printable cases](hardware/enclosure/README.md) for each. Nothing has been built or printed yet, and the files have not been uploaded to JLCPCB: see [hardware/README.md](hardware/README.md) |
 | `data/` | Voice clips of the gate controller (flashed to its LittleFS) |
-| `docs/` | The website: `index.html`, `assets/` (simulators, installer, translations), `firmware/` (ready-made images), `audio/`, `img/` |
+| `docs/` | The website: `index.html`, `assets/` (simulators, installer, translations), `firmware/` (ready-made images), `hardware/` (the Hardware page: board pictures, PDFs and the 3D cases, made by `tools/build-hardware-site.py`), `audio/`, `img/` |
 | `tools/` | Build scripts and the checks below |
+
 
 ## Tests and tools
 
@@ -62,6 +64,11 @@ node tools/sim-test.js                     # the in-browser display simulator
 node tools/peer-test.js                    # what the website writes into a checkpoint and a gate controller, against the headers and partition tables
 node tools/gate-wait-test.js               # the website's random wait fields: the image it writes against the firmware's reader (gate_wait.h), the flash layout, the manifest
 node --test tools/web_tests/console_core.test.mjs   # the logic of the website's console panels, and that their hints match what the programs print
+
+# Hardware page of the website (boards and 3D cases)
+node tools/hardware-test.js                # docs/hardware/: every picture, PDF and STL exists and is what hardware.json and case.json say, both languages' words, and the page in a real headless Chrome with software WebGL (the 3D view is counted in pixels; skips the browser part when there is none)
+python3 tools/build-hardware-site.py       # copy the boards' pictures and PDFs and the cases from hardware/ into docs/hardware/ (needs Pillow, pdftoppm; commit docs/hardware/ afterwards)
+# the cases themselves: hardware/enclosure/ (CadQuery), see hardware/enclosure/README.md
 
 # Firmware images for the website (commit docs/firmware/ afterwards)
 ./tools/build-gate-firmware.sh             # light indicator and gate controller (also the programs for update over the air, docs/firmware/ota/)

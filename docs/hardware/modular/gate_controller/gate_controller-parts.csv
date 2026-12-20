@@ -1,0 +1,32 @@
+Value,Designators,Quantity,Footprint,Mounting
+100u 25V,C1,1,CP_Elec_6.3x7.7,SMD
+100n,C2 C4 C6 C7 C8 C9,6,C_0603_1608Metric,SMD
+100u 10V,C3,1,CP_Elec_6.3x7.7,SMD
+10u,C5,1,C_0805_2012Metric,SMD
+220u 10V,C10,1,CP_Elec_6.3x7.7,SMD
+SMAJ15A,D1,1,D_SMA,SMD
+SS14,D2,1,D_SMA,SMD
+SS34,D3,1,D_SMC,SMD
+SM712,D4,1,SOT-23,SMD
+3A hold PTC,F1,1,Fuse_1812_4532Metric,SMD
+BATTERY 3S,J1,1,"TerminalBlock_Phoenix_MKDS-1,5-2-5.08_1x02_P5.08mm_Horizontal",through-hole
+POWER SWITCH,J2,1,"TerminalBlock_Phoenix_MKDS-1,5-2-5.08_1x02_P5.08mm_Horizontal",through-hole
+PEDAL,J3,1,JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical,through-hole
+VOLUME UP,J4,1,JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical,through-hole
+VOLUME DOWN,J5,1,JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical,through-hole
+SPEAKER,J6,1,JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical,through-hole
+MAGNET 12V,J7,1,"TerminalBlock_Phoenix_MKDS-1,5-2-5.08_1x02_P5.08mm_Horizontal",through-hole
+A / B / GND,J8,1,"TerminalBlock_Phoenix_MKDS-1,5-3-5.08_1x03_P5.08mm_Horizontal",through-hole
+TERM,JP1,1,PinHeader_1x02_P2.54mm_Vertical,through-hole
+MAX98357A breakout,M1,1,Module_MAX98357A,through-hole
+MOSFET switch module,M2,1,Module_MOSFET_switch,through-hole
+TTL-RS485 module,M3,1,Module_RS485_TTL,through-hole
+LM2596 5 V module,PS1,1,Module_Buck_LM2596,through-hole
+AO4407A,Q1,1,SOIC-8_3.9x4.9mm_P1.27mm,SMD
+100k,R1,1,R_0603_1608Metric,SMD
+100k 1%,R2,1,R_0603_1608Metric,SMD
+18k 1%,R3,1,R_0603_1608Metric,SMD
+10k,R4 R6 R8 R10,4,R_0603_1608Metric,SMD
+1k,R5 R7 R9,3,R_0603_1608Metric,SMD
+120R,R11,1,R_0603_1608Metric,SMD
+ESP32-C3 Super Mini,U1,1,Module_ESP32-C3_SuperMini,through-hole

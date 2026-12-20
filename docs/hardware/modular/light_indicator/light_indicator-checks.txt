@@ -1,0 +1,18 @@
+JLCPCB limits (tools/jlc.py): 0 errors, 0 warnings
+
+Gerber and drill files read back (tools/gerbercheck.py):
+  ok    layers present: F_Cu, B_Cu, F_Mask, B_Mask, F_Silkscreen, B_Silkscreen, Edge_Cuts
+  ok    all files are in millimetres
+  ok    outline 96.1 x 66.1 mm, the order sheet says 96.1 x 66.1
+  ok    F_Cu: 303 objects (84 tracks, 1 copper areas)
+  ok    F_Cu: narrowest track 0.200 mm (JLCPCB limit 0.1, design 0.2)
+  ok    B_Cu: 230 objects (47 tracks, 1 copper areas)
+  ok    B_Cu: narrowest track 0.250 mm (JLCPCB limit 0.1, design 0.2)
+  ok    F_Silkscreen: thinnest stroke 0.150 mm (JLCPCB minimum 0.15)
+  ok    a plated drill file
+  ok    plated drill hits 182 round + 0 slots = 182; the board has 182 (vias + plated pads)
+  ok    smallest plated hole 0.30 mm (JLCPCB limit 0.15, design 0.3)
+  ok    every plated hole lies inside the outline
+  ok    non-plated drill hits 4; the board has 4
+  ok    smallest non-plated hole 3.20 mm (JLCPCB minimum 0.5)
+  RESULT: all checks passed

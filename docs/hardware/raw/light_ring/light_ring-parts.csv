@@ -1,0 +1,5 @@
+Value,Designators,Quantity,Footprint,Mounting
+100n,C1 C2 C3 C4 C5 C6 C7 C8 C9 C10 C11 C12,12,C_0603_1608Metric,SMD
+WS2812B,D1 D2 D3 D4 D5 D6 D7 D8 D9 D10 D11 D12,12,LED_WS2812B_PLCC4_5.0x5.0mm_P3.2mm,SMD
+IN,J1,1,JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical,through-hole
+OUT,J2,1,JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical,through-hole

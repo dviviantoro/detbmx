@@ -1,0 +1,382 @@
+{
+ "variants": {
+  "modular": {
+   "boards": [
+    {
+     "id": "gate_controller",
+     "name": "Gate controller",
+     "qty": 2,
+     "size": "130 x 92",
+     "layers": 2,
+     "parts": 41,
+     "nets": 28,
+     "drc": "clean",
+     "netlist": "matches",
+     "files": {
+      "iso": "modular/gate_controller/iso.webp",
+      "top": "modular/gate_controller/top.webp",
+      "bottom": "modular/gate_controller/bottom.webp",
+      "pcb": "modular/gate_controller/pcb.webp",
+      "copper": "modular/gate_controller/copper.webp",
+      "schematic": "modular/gate_controller/schematic.webp",
+      "schematic_pdf": "modular/gate_controller/schematic.pdf",
+      "layers_pdf": "modular/gate_controller/layers.pdf",
+      "fab_zip": "modular/gate_controller/gate_controller-jlcpcb.zip",
+      "fab_parts": "modular/gate_controller/gate_controller-parts.csv",
+      "fab_checks": "modular/gate_controller/gate_controller-checks.txt"
+     },
+     "fab": {
+      "finish": "hasl",
+      "pitch": 1.27,
+      "layers": 2,
+      "thickness": 1.6,
+      "zip_kb": 115,
+      "warnings": 0,
+      "holes": {
+       "via": 285,
+       "pth": 58,
+       "npth": 4
+      }
+     }
+    },
+    {
+     "id": "light_indicator",
+     "name": "Light indicator controller",
+     "qty": 2,
+     "size": "96 x 66",
+     "layers": 2,
+     "parts": 21,
+     "nets": 13,
+     "drc": "clean",
+     "netlist": "matches",
+     "files": {
+      "iso": "modular/light_indicator/iso.webp",
+      "top": "modular/light_indicator/top.webp",
+      "bottom": "modular/light_indicator/bottom.webp",
+      "pcb": "modular/light_indicator/pcb.webp",
+      "copper": "modular/light_indicator/copper.webp",
+      "schematic": "modular/light_indicator/schematic.webp",
+      "schematic_pdf": "modular/light_indicator/schematic.pdf",
+      "layers_pdf": "modular/light_indicator/layers.pdf",
+      "fab_zip": "modular/light_indicator/light_indicator-jlcpcb.zip",
+      "fab_parts": "modular/light_indicator/light_indicator-parts.csv",
+      "fab_checks": "modular/light_indicator/light_indicator-checks.txt"
+     },
+     "fab": {
+      "finish": "hasl",
+      "pitch": 1.27,
+      "layers": 2,
+      "thickness": 1.6,
+      "zip_kb": 68,
+      "warnings": 0,
+      "holes": {
+       "via": 143,
+       "pth": 39,
+       "npth": 4
+      }
+     }
+    },
+    {
+     "id": "display_unit",
+     "name": "Timer display",
+     "qty": 1,
+     "size": "188 x 114",
+     "layers": 2,
+     "parts": 37,
+     "nets": 82,
+     "drc": "clean",
+     "netlist": "matches",
+     "files": {
+      "iso": "modular/display_unit/iso.webp",
+      "top": "modular/display_unit/top.webp",
+      "bottom": "modular/display_unit/bottom.webp",
+      "pcb": "modular/display_unit/pcb.webp",
+      "copper": "modular/display_unit/copper.webp",
+      "schematic": "modular/display_unit/schematic.webp",
+      "schematic_pdf": "modular/display_unit/schematic.pdf",
+      "layers_pdf": "modular/display_unit/layers.pdf",
+      "fab_zip": "modular/display_unit/display_unit-jlcpcb.zip",
+      "fab_parts": "modular/display_unit/display_unit-parts.csv",
+      "fab_checks": "modular/display_unit/display_unit-checks.txt"
+     },
+     "fab": {
+      "finish": "hasl",
+      "pitch": 1.27,
+      "layers": 2,
+      "thickness": 1.6,
+      "zip_kb": 204,
+      "warnings": 0,
+      "holes": {
+       "via": 544,
+       "pth": 200,
+       "npth": 4
+      }
+     }
+    },
+    {
+     "id": "checkpoint",
+     "name": "Timer checkpoint",
+     "qty": 2,
+     "size": "92 x 62",
+     "layers": 2,
+     "parts": 19,
+     "nets": 13,
+     "drc": "clean",
+     "netlist": "matches",
+     "files": {
+      "iso": "modular/checkpoint/iso.webp",
+      "top": "modular/checkpoint/top.webp",
+      "bottom": "modular/checkpoint/bottom.webp",
+      "pcb": "modular/checkpoint/pcb.webp",
+      "copper": "modular/checkpoint/copper.webp",
+      "schematic": "modular/checkpoint/schematic.webp",
+      "schematic_pdf": "modular/checkpoint/schematic.pdf",
+      "layers_pdf": "modular/checkpoint/layers.pdf",
+      "fab_zip": "modular/checkpoint/checkpoint-jlcpcb.zip",
+      "fab_parts": "modular/checkpoint/checkpoint-parts.csv",
+      "fab_checks": "modular/checkpoint/checkpoint-checks.txt"
+     },
+     "fab": {
+      "finish": "hasl",
+      "pitch": 1.27,
+      "layers": 2,
+      "thickness": 1.6,
+      "zip_kb": 55,
+      "warnings": 0,
+      "holes": {
+       "via": 126,
+       "pth": 30,
+       "npth": 4
+      }
+     }
+    }
+   ],
+   "docs": [
+    {
+     "kind": "complete",
+     "file": "pdf/detbmx-modular-complete.pdf",
+     "kb": 5368
+    },
+    {
+     "kind": "schematics",
+     "file": "pdf/detbmx-modular-schematics.pdf",
+     "kb": 1226
+    }
+   ]
+  },
+  "raw": {
+   "boards": [
+    {
+     "id": "gate_controller",
+     "name": "Gate controller",
+     "qty": 2,
+     "size": "112 x 84",
+     "layers": 2,
+     "parts": 72,
+     "nets": 41,
+     "drc": "clean",
+     "netlist": "matches",
+     "files": {
+      "iso": "raw/gate_controller/iso.webp",
+      "top": "raw/gate_controller/top.webp",
+      "bottom": "raw/gate_controller/bottom.webp",
+      "pcb": "raw/gate_controller/pcb.webp",
+      "copper": "raw/gate_controller/copper.webp",
+      "schematic": "raw/gate_controller/schematic.webp",
+      "schematic_pdf": "raw/gate_controller/schematic.pdf",
+      "layers_pdf": "raw/gate_controller/layers.pdf",
+      "fab_zip": "raw/gate_controller/gate_controller-jlcpcb.zip",
+      "fab_parts": "raw/gate_controller/gate_controller-parts.csv",
+      "fab_checks": "raw/gate_controller/gate_controller-checks.txt"
+     },
+     "fab": {
+      "finish": "enig",
+      "pitch": 0.5,
+      "layers": 2,
+      "thickness": 1.6,
+      "zip_kb": 159,
+      "warnings": 2,
+      "holes": {
+       "via": 357,
+       "pth": 23,
+       "npth": 6
+      }
+     }
+    },
+    {
+     "id": "light_indicator",
+     "name": "Light indicator controller",
+     "qty": 2,
+     "size": "84 x 58",
+     "layers": 2,
+     "parts": 43,
+     "nets": 24,
+     "drc": "clean",
+     "netlist": "matches",
+     "files": {
+      "iso": "raw/light_indicator/iso.webp",
+      "top": "raw/light_indicator/top.webp",
+      "bottom": "raw/light_indicator/bottom.webp",
+      "pcb": "raw/light_indicator/pcb.webp",
+      "copper": "raw/light_indicator/copper.webp",
+      "schematic": "raw/light_indicator/schematic.webp",
+      "schematic_pdf": "raw/light_indicator/schematic.pdf",
+      "layers_pdf": "raw/light_indicator/layers.pdf",
+      "fab_zip": "raw/light_indicator/light_indicator-jlcpcb.zip",
+      "fab_parts": "raw/light_indicator/light_indicator-parts.csv",
+      "fab_checks": "raw/light_indicator/light_indicator-checks.txt"
+     },
+     "fab": {
+      "finish": "enig",
+      "pitch": 0.5,
+      "layers": 2,
+      "thickness": 1.6,
+      "zip_kb": 112,
+      "warnings": 3,
+      "holes": {
+       "via": 199,
+       "pth": 11,
+       "npth": 6
+      }
+     }
+    },
+    {
+     "id": "light_ring",
+     "name": "LED ring (12 x WS2812B)",
+     "qty": 8,
+     "size": "60 round",
+     "layers": 2,
+     "parts": 26,
+     "nets": 15,
+     "drc": "clean",
+     "netlist": "matches",
+     "files": {
+      "iso": "raw/light_ring/iso.webp",
+      "top": "raw/light_ring/top.webp",
+      "bottom": "raw/light_ring/bottom.webp",
+      "pcb": "raw/light_ring/pcb.webp",
+      "copper": "raw/light_ring/copper.webp",
+      "schematic": "raw/light_ring/schematic.webp",
+      "schematic_pdf": "raw/light_ring/schematic.pdf",
+      "layers_pdf": "raw/light_ring/layers.pdf",
+      "fab_zip": "raw/light_ring/light_ring-jlcpcb.zip",
+      "fab_parts": "raw/light_ring/light_ring-parts.csv",
+      "fab_checks": "raw/light_ring/light_ring-checks.txt"
+     },
+     "fab": {
+      "finish": "hasl",
+      "pitch": null,
+      "layers": 2,
+      "thickness": 1.6,
+      "zip_kb": 56,
+      "warnings": 0,
+      "holes": {
+       "via": 88,
+       "pth": 6
+      }
+     }
+    },
+    {
+     "id": "display_unit",
+     "name": "Timer display",
+     "qty": 1,
+     "size": "164 x 92",
+     "layers": 4,
+     "parts": 177,
+     "nets": 184,
+     "drc": "clean",
+     "netlist": "matches",
+     "files": {
+      "iso": "raw/display_unit/iso.webp",
+      "top": "raw/display_unit/top.webp",
+      "bottom": "raw/display_unit/bottom.webp",
+      "pcb": "raw/display_unit/pcb.webp",
+      "copper": "raw/display_unit/copper.webp",
+      "schematic": "raw/display_unit/schematic.webp",
+      "schematic_pdf": "raw/display_unit/schematic.pdf",
+      "layers_pdf": "raw/display_unit/layers.pdf",
+      "fab_zip": "raw/display_unit/display_unit-jlcpcb.zip",
+      "fab_parts": "raw/display_unit/display_unit-parts.csv",
+      "fab_checks": "raw/display_unit/display_unit-checks.txt"
+     },
+     "fab": {
+      "finish": "enig",
+      "pitch": 0.5,
+      "layers": 4,
+      "thickness": 1.6,
+      "zip_kb": 166,
+      "warnings": 2,
+      "holes": {
+       "via": 298,
+       "npth": 6,
+       "pth": 8
+      }
+     }
+    },
+    {
+     "id": "checkpoint",
+     "name": "Timer checkpoint",
+     "qty": 2,
+     "size": "72 x 52",
+     "layers": 2,
+     "parts": 41,
+     "nets": 21,
+     "drc": "clean",
+     "netlist": "matches",
+     "files": {
+      "iso": "raw/checkpoint/iso.webp",
+      "top": "raw/checkpoint/top.webp",
+      "bottom": "raw/checkpoint/bottom.webp",
+      "pcb": "raw/checkpoint/pcb.webp",
+      "copper": "raw/checkpoint/copper.webp",
+      "schematic": "raw/checkpoint/schematic.webp",
+      "schematic_pdf": "raw/checkpoint/schematic.pdf",
+      "layers_pdf": "raw/checkpoint/layers.pdf",
+      "fab_zip": "raw/checkpoint/checkpoint-jlcpcb.zip",
+      "fab_parts": "raw/checkpoint/checkpoint-parts.csv",
+      "fab_checks": "raw/checkpoint/checkpoint-checks.txt"
+     },
+     "fab": {
+      "finish": "enig",
+      "pitch": 0.5,
+      "layers": 2,
+      "thickness": 1.6,
+      "zip_kb": 100,
+      "warnings": 2,
+      "holes": {
+       "via": 182,
+       "pth": 8,
+       "npth": 6
+      }
+     }
+    }
+   ],
+   "docs": [
+    {
+     "kind": "complete",
+     "file": "pdf/detbmx-raw-complete.pdf",
+     "kb": 8560
+    },
+    {
+     "kind": "schematics",
+     "file": "pdf/detbmx-raw-schematics.pdf",
+     "kb": 2707
+    }
+   ]
+  }
+ },
+ "cases": {
+  "modular": [
+   "gate_controller",
+   "light_indicator",
+   "display_unit",
+   "checkpoint"
+  ],
+  "raw": [
+   "gate_controller",
+   "light_indicator",
+   "display_unit",
+   "checkpoint"
+  ]
+ }
+}

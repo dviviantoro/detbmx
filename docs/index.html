@@ -50,6 +50,7 @@
       <a href="#home" data-route="home" data-t="navHome"></a>
       <a href="#gate" data-route="gate gate-build gate-install gate-place gate-start gate-update signals" data-t="navGate"></a>
       <a href="#timer" data-route="timer build install place race update signals-timer" data-t="navTimer"></a>
+      <a href="#hardware" data-route="hardware hardware-cases" data-t="navHardware"></a>
     </nav>
     <div class="lang" role="group" data-t-aria="langLabel">
       <button type="button" data-lang="id">ID</button>
@@ -215,6 +216,23 @@
             </div>
           </div>
         </article>
+      </div>
+    </section>
+
+    <section class="wrap block hw-teaser" aria-labelledby="hw-home-h">
+      <header class="sec-head">
+        <p class="kicker"><span class="bar-sm"></span><span data-t="hw_homeKicker"></span></p>
+        <h2 id="hw-home-h" data-t="hw_homeTitle"></h2>
+      </header>
+      <div class="hw-teaser-grid">
+        <div>
+          <p class="lead" data-t="hw_homeText"></p>
+          <div class="cta">
+            <a class="btn primary" href="#hardware" data-t="hw_homeCta1"></a>
+            <a class="btn ghost" href="#hardware-cases" data-t="hw_homeCta2"></a>
+          </div>
+        </div>
+        <a class="hw-teaser-art" href="#hardware" aria-hidden="true" tabindex="-1"><img src="hardware/modular/gate_controller/iso.webp" alt="" loading="lazy" decoding="async"></a>
       </div>
     </section>
 
@@ -1770,6 +1788,85 @@
       </table>
     </details>
   </div>
+
+  <!-- ===================== HARDWARE ===================== -->
+  <div id="step-hardware" class="page" hidden>
+    <div class="wrap">
+      <header class="pagehead">
+        <span class="plate">PCB</span>
+        <div><p class="kicker"><span class="bar-sm"></span><span data-t="hw_kicker"></span></p><h2 data-t="hw_title"></h2><p class="lead" data-t="hw_intro"></p></div>
+      </header>
+
+      <div class="tip hw-status"><p><b data-t="hw_statusTitle"></b> <span data-t="hw_status"></span></p></div>
+
+      <div class="hw-switch" role="group" data-t-aria="hw_variantLabel">
+        <button type="button" data-hw-variant="modular" aria-pressed="true"><b data-t="hw_modular"></b><span data-t="hw_modularSub"></span></button>
+        <button type="button" data-hw-variant="raw" aria-pressed="false"><b data-t="hw_raw"></b><span data-t="hw_rawSub"></span></button>
+      </div>
+
+      <section class="hw-sec" aria-labelledby="hw-boards-h">
+        <h3 id="hw-boards-h" data-t="hw_boardsTitle"></h3>
+        <p class="small" data-t="hw_boardsText"></p>
+        <div class="hw-boards" id="hw-boards"></div>
+        <h4 class="hw-h4" data-t="hw_docsTitle"></h4>
+        <p class="small" data-t="hw_docsText"></p>
+        <div class="hw-docs" id="hw-docs"></div>
+        <p class="small" data-t="hw_kicad"></p>
+      </section>
+
+      <section class="hw-sec" id="hw-order-sec" aria-labelledby="hw-order-h">
+        <h3 id="hw-order-h" data-t="hw_orderTitle"></h3>
+        <p data-t="hw_orderText"></p>
+        <div class="hw-table-wrap" id="hw-order"></div>
+        <p class="small" id="hw-finnote"></p>
+        <h4 class="hw-h4" data-t="hw_oStepsTitle"></h4>
+        <ol class="hw-assume hw-order-steps">
+          <li data-t="hw_o1"></li>
+          <li data-t="hw_o2"></li>
+          <li data-t="hw_o3"></li>
+          <li data-t="hw_o4"></li>
+          <li data-t="hw_o5"></li>
+          <li data-t="hw_o6"></li>
+        </ol>
+        <p class="small" data-t="hw_oChecked"></p>
+      </section>
+
+      <section class="hw-sec" id="hw-cases-sec" aria-labelledby="hw-cases-h">
+        <h3 id="hw-cases-h" data-t="hw_casesTitle"></h3>
+        <p data-t="hw_casesText"></p>
+        <div class="hw-devices" id="hw-devices" role="group" data-t-aria="hw_devicesLabel"></div>
+        <div class="hw-case">
+          <div class="sim-stage hw-stage" id="hw-stage">
+            <canvas id="hw-canvas" tabindex="0" role="img" data-t-aria="hw_stageAlt"></canvas>
+            <div class="sim-views" id="hw-views" role="group" data-t-aria="hw_viewsCase">
+              <button type="button" data-view="closed" aria-pressed="true" data-t="hw_cv_closed"></button>
+              <button type="button" data-view="open" aria-pressed="false" data-t="hw_cv_open"></button>
+              <button type="button" data-view="exploded" aria-pressed="false" data-t="hw_cv_exploded"></button>
+            </div>
+            <p class="sim-hint"><span data-t="hw_hint"></span> · <span data-t="hw_legend"></span></p>
+            <div class="sim-loading" id="hw-loading"><span class="spin"></span><span data-t="loading3d"></span></div>
+            <div class="sim-fallback" id="hw-fallback" hidden>
+              <p><b data-t="noGlTitle"></b></p>
+              <p data-t="noGl"></p>
+            </div>
+            <div class="sim-fallback" id="hw-caseerr" hidden><p></p></div>
+          </div>
+          <aside class="hw-side" id="hw-side" aria-live="polite"></aside>
+        </div>
+      </section>
+
+      <section class="hw-sec" aria-labelledby="hw-assume-h">
+        <h3 id="hw-assume-h" data-t="hw_assumeTitle"></h3>
+        <ul class="hw-assume">
+          <li data-t="hw_a1"></li>
+          <li data-t="hw_a2"></li>
+          <li data-t="hw_a3"></li>
+          <li data-t="hw_a4"></li>
+          <li data-t="hw_a5"></li>
+        </ul>
+      </section>
+    </div>
+  </div>
 </main>
 
 <footer class="foot">
@@ -1792,6 +1889,7 @@
 <script src="assets/i18n-gate-build.js"></script>
 <script src="assets/i18n-signals.js"></script>
 <script src="assets/i18n-net.js"></script>
+<script src="assets/i18n-hw.js"></script>
 <script src="assets/led.js"></script>
 <script src="assets/sim3d.js"></script>
 <script src="assets/gate3d.js"></script>
@@ -1808,6 +1906,7 @@
 <script src="assets/signals.js"></script>
 <script src="assets/bundle.js"></script>
 <script src="assets/update-ui.js"></script>
+<script src="assets/hw-ui.js"></script>
 <script src="assets/app.js"></script>
 <script type="module" src="vendor/esp-web-tools/install-button.js"></script>
 </body>
