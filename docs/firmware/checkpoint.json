@@ -1,6 +1,6 @@
 {
   "name": "DetBMX checkpoint",
-  "version": "2026.12.20-56e9e96",
+  "version": "2026.12.20-9b60635",
   "builds": [
     { "chipFamily": "ESP32-C3", "parts": [ { "path": "checkpoint.bin", "offset": 0 } ] }
   ]
