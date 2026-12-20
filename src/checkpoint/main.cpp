@@ -11,6 +11,7 @@
 #include "radio.h"
 #include "idle_sleep.h"
 #include "deep_sleep.h"
+#include <board_update.h>
 
 // Checkpoint: ESP32-C3 + VL53L0X. Flash the same firmware to BOTH checkpoints.
 //
@@ -73,6 +74,7 @@
 // Battery: 3S lithium-ion pack (12.6 V full) through a divider to an ADC1 pin (see include/battery.h)
 #define BATTERY_ADC_PIN        0      // ESP32-C3 ADC1 pin (GPIO 0-4)
 #define BATTERY_DIVIDER_RATIO  6.5556f // (R1 + R2) / R2 = (100k + 18k) / 18k
+#define BATTERY_PRESENT_MV     5000   // below this there is no battery to measure (USB power, or no divider)
 
 VL53L0X sensor;
 const uint8_t BROADCAST[6] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
@@ -414,12 +416,57 @@ bool startSensor() {
   idleDeepSleep(nullptr, 0);
 }
 
+
+// ---------- Update mode (lib/board_update): what this checkpoint adds to its page ----------
+// A checkpoint has no light and no button: update mode is only seen on the serial port, and on the hotspot's list of
+// devices. It is left by "Finish" on the page, after 10 minutes without a request, or by switching it off.
+bool updPartnerGet(uint8_t mac[6]) {
+  if (!validTarget(savedMac)) return false;
+  memcpy(mac, savedMac, 6);
+  return true;
+}
+bool updPartnerSet(const uint8_t mac[6], bool on) {
+  uint8_t next[6] = {0};
+  if (on) memcpy(next, mac, 6);
+  if (!savePeerRecord(next, settings)) return false;
+  memcpy(savedMac, next, 6);
+  return true;
+}
+bool updRangeGet(unsigned &minCm, unsigned &maxCm, unsigned &pct) {
+  minCm = settings.boardMinMm / 10;
+  maxCm = settings.boardMaxMm / 10;
+  pct = settings.triggerPct;
+  return true;
+}
+bool updRangeSet(unsigned minCm, unsigned maxCm, unsigned pct) {
+  const CheckpointSettings s = {(uint8_t)pct, (uint16_t)(minCm * 10), (uint16_t)(maxCm * 10)};
+  if (!validSettings(s) || !savePeerRecord(savedMac, s)) return false;
+  settings = s;
+  return true;
+}
+int updBatteryMv() {
+  updateBattery();
+  return batteryMv >= BATTERY_PRESENT_MV ? (int)batteryMv : 0;
+}
+bool updBatteryLow() { return idle::onBattery(batteryMv) && batteryPct < 10; }
+const boardupdate::Hooks updateHooks = {
+  "display", "display", updPartnerGet, updPartnerSet,
+  nullptr, nullptr,
+  updRangeGet, updRangeSet,
+  updBatteryMv, updBatteryLow, nullptr, nullptr, nullptr,
+};
+
 void setup() {
   Serial.begin(115200);
 #if ARDUINO_USB_CDC_ON_BOOT
   Serial.setTxTimeoutMs(0);   // logging never delays a trigger when no PC is reading
 #endif
   Wire.begin(SDA_PIN, SCL_PIN);
+
+  // With the hotspot in range, the checkpoint stops here and offers its update page (lib/board_update); otherwise this
+  // returns at once. It comes before the radio starts.
+  loadPeerRecord();
+  boardupdate::begin(updateHooks);
 
   WiFi.mode(WIFI_STA);
   esp_wifi_set_max_tx_power(RADIO_TX_POWER);   // full power never arrives (radio.h)
@@ -459,6 +506,7 @@ void setup() {
 }
 
 void loop() {
+  boardupdate::confirm();   // a program that was just installed over the air is kept once it has run a while
   handleSerial();
   if (millis() - lastStatusMs >= STATUS_INTERVAL_MS) {
     lastStatusMs = millis();

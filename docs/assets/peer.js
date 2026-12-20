@@ -11,7 +11,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  var PEER_FLASH_OFFSET = 0x150000;   // include/protocol.h, partitions_checkpoint.csv
+  var PEER_FLASH_OFFSET = 0x310000;   // include/protocol.h, partitions_checkpoint.csv
   var PEER_SIZE = 0x1000;
   var PEER_VERSION = 2;
   // Settings as the page shows them: distance to the board in cm, trigger share in percent (protocol.h: the same in mm)

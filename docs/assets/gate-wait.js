@@ -1,7 +1,7 @@
 /*
  * The random wait before "go": what the website writes into a gate controller, together with its program, so that the
  * controller knows the shortest and the longest wait. A small flash area called "wait" (lib/gate_protocol/gate_wait.h is
- * the firmware side; partitions_gate.csv puts the area at 0x152000). This file checks the two times, builds the 4 KB
+ * the firmware side; partitions_gate.csv puts the area at 0x312000). This file checks the two times, builds the 4 KB
  * image for that area and puts it into an installer manifest.
  * No DOM in here, so Node can test it (tools/gate-wait-test.js also compiles gate_wait.h to prove both sides agree).
  */
@@ -11,7 +11,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  var FLASH_OFFSET = 0x152000;     // gate_wait.h, partitions_gate.csv
+  var FLASH_OFFSET = 0x312000;     // gate_wait.h, partitions_gate.csv
   var SIZE = 0x1000;
   var VERSION = 1;
   var MIN_ALLOWED_MS = 500;        // gate_wait.h: what the firmware accepts

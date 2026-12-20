@@ -8,6 +8,7 @@
 #include "clock_sync.h"
 #include "idle_sleep.h"
 #include "deep_sleep.h"
+#include <board_update.h>
 
 // Race timer display: ESP32-C3 + large 4-digit 7-segment (74HC595 driver board), laid out M M : S S
 //
@@ -611,6 +612,36 @@ void handleSerial() {
   idleDeepSleep(held, sizeof(held) / sizeof(held[0]));
 }
 
+
+// ---------- Update mode (lib/board_update): the digits say what it is doing ----------
+// "Srch" looking for the hotspot, "UPd" on it, "U" and the percent while a program arrives, "donE", "Err".
+static int  updBatteryMv() { return ownMv >= NO_BATTERY_MV ? (int)ownMv : 0; }
+static bool updBatteryLow() { return ownMv >= NO_BATTERY_MV && ownPct < LOW_BATTERY_PCT; }
+static bool updLeave() { return digitalRead(BUTTON_PIN) == HIGH; }          // the button held: back to normal work
+static void updTick() {
+  static uint32_t at = 0;
+  if (millis() - at >= 2000) { at = millis(); updateOwnBattery(); }
+}
+static void updShow(boardupdate::Phase phase, int pct) {
+  static const uint8_t SEG_U = 0x3E, SEG_S = 0x6D, SEG_C = 0x58, SEG_H = 0x74, SEG_D = 0x5E, SEG_N = 0x54;
+  uint8_t f[NUM_DIGITS] = {0, 0, 0, 0};
+  switch (phase) {
+    case boardupdate::Searching: f[0] = SEG_S; f[1] = SEG_R; f[2] = SEG_C; f[3] = SEG_H; break;
+    case boardupdate::Joined:    f[0] = SEG_U; f[1] = SEG_P; f[2] = SEG_D; break;
+    case boardupdate::Receiving: f[0] = SEG_U; f[1] = pct >= 100 ? FONT[1] : 0; f[2] = pct >= 10 ? FONT[(pct / 10) % 10] : 0; f[3] = FONT[pct % 10]; break;
+    case boardupdate::Done:      f[0] = SEG_D; f[1] = SEG_O; f[2] = SEG_N; f[3] = SEG_E; break;
+    case boardupdate::Failed:    f[0] = SEG_E; f[1] = SEG_R; f[2] = SEG_R; break;
+  }
+  memcpy(frame, f, NUM_DIGITS);
+  refresh();
+}
+static const boardupdate::Hooks updateHooks = {
+  nullptr, nullptr, nullptr, nullptr,
+  nullptr, nullptr,
+  nullptr, nullptr,
+  updBatteryMv, updBatteryLow, updLeave, updShow, updTick,
+};
+
 void setup() {
 #if ARDUINO_USB_CDC_ON_BOOT
   Serial.setTxBufferSize(1024);   // a whole report at once
@@ -631,6 +662,10 @@ void setup() {
   memset(frame, 0xFF, NUM_DIGITS);
   refresh();
   delay(1500);
+
+  // With the hotspot in range, the display stops here and offers its update page (lib/board_update); otherwise this
+  // returns at once. It comes before the radio starts.
+  boardupdate::begin(updateHooks);
 
   WiFi.setSleep(false);   // it must hear every crossing: the core would let the radio sleep. Before mode()
   WiFi.mode(WIFI_STA);
@@ -656,6 +691,7 @@ void setup() {
 
 void loop() {
   uint32_t now = millis();
+  boardupdate::confirm();   // a program that was just installed over the air is kept once it has run a while
   handleButton(now);
   handleSerial();
 

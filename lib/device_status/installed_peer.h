@@ -11,7 +11,7 @@
 
 #define INSTALLED_PEER_PARTITION "peer"
 constexpr int    INSTALLED_PEER_SUBTYPE = 0x40;       // custom data partition
-constexpr long   INSTALLED_PEER_OFFSET  = 0x150000;
+constexpr long   INSTALLED_PEER_OFFSET  = 0x310000;
 constexpr size_t INSTALLED_PEER_LENGTH  = 12;
 
 // False = no address there: erased flash, something else, or a damaged record.

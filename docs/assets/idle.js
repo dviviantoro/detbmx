@@ -11,7 +11,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  var IDLE_FLASH_OFFSET = 0x151000;   // include/idle_sleep.h, partitions_*.csv
+  var IDLE_FLASH_OFFSET = 0x311000;   // include/idle_sleep.h, partitions_*.csv
   var IDLE_SIZE = 0x1000;
   var IDLE_VERSION = 1;
   var CHOICES = [15, 30, 60];         // what the page offers, in minutes

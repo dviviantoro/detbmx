@@ -1,8 +1,12 @@
-# Flash layout of the display and the light indicator: one program, plus a 4 KB "idle" area that holds how long the
-# board may be quiet before it goes to sleep (include/idle_sleep.h). The website writes it when it installs the program.
-# The same program area and offsets as partitions_checkpoint.csv. These two programs keep nothing else in flash.
+# Flash layout of the display and the light indicator: two program slots (so they can be updated over the air, see
+# lib/board_update), a 4 KB "idle" area that holds how long the board may be quiet before it goes to sleep
+# (include/idle_sleep.h) and a 4 KB "net" area with its name, the hotspot it joins to be updated and the website to
+# update from (lib/board_update/board_net.h). The website writes both while it installs the program.
+# The same offsets as partitions_checkpoint.csv. These two programs keep nothing else in flash.
 # Name,    Type, SubType, Offset,   Size
 nvs,       data, nvs,     0x9000,   0x5000
 otadata,   data, ota,     0xe000,   0x2000
-app0,      app,  ota_0,   0x10000,  0x140000
-idle,      data, 0x41,    0x151000, 0x1000
+app0,      app,  ota_0,   0x10000,  0x180000
+app1,      app,  ota_1,   0x190000, 0x180000
+idle,      data, 0x41,    0x311000, 0x1000
+net,       data, 0x43,    0x313000, 0x1000

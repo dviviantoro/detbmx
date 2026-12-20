@@ -6,6 +6,6 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 out="$(mktemp -d)/timer_host_tests"
 c++ -std=c++17 -Wall -fsanitize=address,undefined \
-    -Itools/host_tests/timer/stubs -Iinclude \
+    -Itools/host_tests/timer/stubs -Iinclude -Ilib/board_update \
     tools/host_tests/timer/timer_host_tests.cpp -o "$out"
 "$out"

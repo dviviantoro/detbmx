@@ -73,7 +73,7 @@ const tables = { 'partitions_checkpoint.csv': 'checkpoint', 'partitions_gate.csv
 for (const name of Object.keys(tables)) {
   const rows = table(name), area = rows.find(r => r.name === 'idle');
   ok(area && area.type === 'data' && parseInt(area.sub, 16) === (layout ? parseInt(layout[1], 16) : 0x41), name + ' (' + tables[name] + '): an idle area, data, subtype 0x41');
-  ok(area && area.offset === Idle.IDLE_FLASH_OFFSET && area.size === Idle.IDLE_SIZE, name + ': at 0x151000, 4 KB');
+  ok(area && area.offset === Idle.IDLE_FLASH_OFFSET && area.size === Idle.IDLE_SIZE, name + ': at 0x311000, 4 KB');
   const others = rows.filter(r => r !== area);
   ok(others.every(r => r.offset + r.size <= area.offset || r.offset >= area.offset + area.size), name + ': nothing else overlaps it');
   const app = rows.find(r => r.name === 'app0');
@@ -82,10 +82,10 @@ for (const name of Object.keys(tables)) {
   ok(rowsSorted.every((r, i) => i === 0 || rowsSorted[i - 1].offset + rowsSorted[i - 1].size <= r.offset), name + ': no two areas overlap');
   ok(rows.every(r => r.offset + r.size <= 0x400000), name + ': everything fits in 4 MB');
 }
-ok(table('partitions_checkpoint.csv').some(r => r.name === 'peer' && r.offset === 0x150000), 'the checkpoint keeps its peer area where it was');
-ok(table('partitions_gate.csv').some(r => r.name === 'peer' && r.offset === 0x150000) &&
-   table('partitions_gate.csv').some(r => r.name === 'spiffs' && r.offset === 0x290000 && r.size === 0x160000) &&
-   table('partitions_gate.csv').some(r => r.name === 'nvs' && r.offset === 0x9000), 'the gate controller keeps its peer area, voice clips and saved settings where they were');
+ok(table('partitions_checkpoint.csv').some(r => r.name === 'peer' && r.offset === 0x310000), 'the checkpoint has its peer area after the two program slots');
+ok(table('partitions_gate.csv').some(r => r.name === 'peer' && r.offset === 0x310000) &&
+   table('partitions_gate.csv').some(r => r.name === 'spiffs' && r.offset === 0x320000 && r.size === 0xD0000) &&
+   table('partitions_gate.csv').some(r => r.name === 'nvs' && r.offset === 0x9000), 'the gate controller has its peer area and voice clips after the two program slots, and its saved settings where they were');
 
 const ini = file('platformio.ini');
 const envPartitions = env => {
@@ -103,23 +103,23 @@ const plain = { name: 'DetBMX display unit', version: '1', builds: [{ chipFamily
 const man = Idle.buildManifest(plain, 'https://example.org/detbmx/firmware/display.json', 'blob:https://example.org/abc');
 ok(man.builds[0].parts.length === 2, 'display / light manifest: the program and the idle file');
 ok(man.builds[0].parts[0].path === 'https://example.org/detbmx/firmware/display.bin' && man.builds[0].parts[0].offset === 0, 'program part, absolute path');
-ok(man.builds[0].parts[1].path === 'blob:https://example.org/abc' && man.builds[0].parts[1].offset === 0x151000, 'idle part at the idle offset');
+ok(man.builds[0].parts[1].path === 'blob:https://example.org/abc' && man.builds[0].parts[1].offset === 0x311000, 'idle part at the idle offset');
 ok(plain.builds[0].parts.length === 1 && plain.builds[0].parts[0].path === 'display.bin', 'the plain manifest is not modified');
 
 const cpBase = { name: 'DetBMX checkpoint', version: '1', builds: [{ chipFamily: 'ESP32-C3', parts: [{ path: 'checkpoint.bin', offset: 0 }] }] };
 const cpMan = Peer.buildManifest(cpBase, 'https://example.org/detbmx/firmware/checkpoint.json', 'blob:https://example.org/peer');
 Idle.addPart(cpMan, 'blob:https://example.org/idle');
 const offsets = cpMan.builds[0].parts.map(p => p.offset);
-ok(JSON.stringify(offsets) === '[0,1376256,1380352]', 'checkpoint manifest: program, then the peer file at 0x150000, then the idle file at 0x151000 (' + offsets + ')');
+ok(JSON.stringify(offsets) === '[0,3211264,3215360]', 'checkpoint manifest: program, then the peer file at 0x310000, then the idle file at 0x311000 (' + offsets + ')');
 const gateBase = JSON.parse(file('docs/firmware/gate-controller.json'));
 const gateMan = Peer.buildManifest(gateBase, 'https://example.org/detbmx/firmware/gate-controller.json', 'blob:https://example.org/peer');
 Idle.addPart(gateMan, 'blob:https://example.org/idle');
 const gp = gateMan.builds[0].parts;
-ok(gp.some(p => p.offset === 0x150000) && gp.some(p => p.offset === 0x151000), 'gate controller manifest: peer and idle files');
-ok(gp.filter(p => p.offset !== 0x150000 && p.offset !== 0x151000).every(p => {
+ok(gp.some(p => p.offset === 0x310000) && gp.some(p => p.offset === 0x311000), 'gate controller manifest: peer and idle files');
+ok(gp.filter(p => p.offset !== 0x310000 && p.offset !== 0x311000).every(p => {
   const f = path.join(root, 'docs', 'firmware', p.path.replace(/^https:\/\/example\.org\/detbmx\/firmware\//, ''));
   const end = p.offset + fs.statSync(f).size;
-  return end <= 0x150000 || p.offset >= 0x152000;
+  return end <= 0x190000 || p.offset >= 0x312000;
 }), 'no gate controller file overlaps the two small areas');
 
 // ---- the page: dropdowns, scripts, words ----
@@ -164,7 +164,7 @@ for (const [name, kind] of shipped) {
       if (bin.slice(o + 12, o + 28).toString().replace(/\0.*$/, '') === 'idle') found = bin.readUInt32LE(o + 4) === Idle.IDLE_FLASH_OFFSET;
     }
   } else found = hasIdleArea(bin);
-  if (kind !== 'table') ok(bin.length <= 0x150000, 'docs/firmware/' + name + ' ends before the two small areas (' + bin.length + ' of ' + 0x150000 + ' bytes)');
+  if (kind !== 'table') ok(bin.length <= 0x190000, 'docs/firmware/' + name + ' ends before the second program slot (' + bin.length + ' of ' + 0x190000 + ' bytes)');
   if (found) ok(true, 'docs/firmware/' + name + ' has the idle area');
   else stale.push(name);
 }

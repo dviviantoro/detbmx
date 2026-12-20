@@ -48,8 +48,8 @@
     </a>
     <nav class="main" data-t-aria="menuLabel">
       <a href="#home" data-route="home" data-t="navHome"></a>
-      <a href="#gate" data-route="gate gate-build gate-install gate-place gate-start signals" data-t="navGate"></a>
-      <a href="#timer" data-route="timer build install place race signals-timer" data-t="navTimer"></a>
+      <a href="#gate" data-route="gate gate-build gate-install gate-place gate-start gate-update signals" data-t="navGate"></a>
+      <a href="#timer" data-route="timer build install place race update signals-timer" data-t="navTimer"></a>
     </nav>
     <div class="lang" role="group" data-t-aria="langLabel">
       <button type="button" data-lang="id">ID</button>
@@ -64,6 +64,7 @@
         <li><a href="#gate-install" data-route="gate-install"><span class="n">2</span><span data-t="m2"></span></a></li>
         <li><a href="#gate-place" data-route="gate-place"><span class="n">3</span><span data-t="m3"></span></a></li>
         <li><a href="#gate-start" data-route="gate-start"><span class="n">4</span><span data-t="g_m4"></span></a></li>
+        <li><a href="#gate-update" data-route="gate-update"><span class="n">↻</span><span data-t="navUpdate"></span></a></li>
         <li><a href="#signals" data-route="signals"><span class="n">?</span><span data-t="navSignals"></span></a></li>
       </ol>
     </div>
@@ -76,6 +77,7 @@
         <li><a href="#install" data-route="install"><span class="n">2</span><span data-t="m2"></span></a></li>
         <li><a href="#place" data-route="place"><span class="n">3</span><span data-t="m3"></span></a></li>
         <li><a href="#race" data-route="race"><span class="n">4</span><span data-t="m4"></span></a></li>
+        <li><a href="#update" data-route="update"><span class="n">↻</span><span data-t="navUpdate"></span></a></li>
         <li><a href="#signals-timer" data-route="signals-timer"><span class="n">?</span><span data-t="navScreens"></span></a></li>
       </ol>
     </div>
@@ -424,6 +426,8 @@
         <div><p class="kicker"><span class="bar-sm"></span><span data-t="m2"></span></p><h2 data-t="installTitle"></h2><p class="lead" data-t="installIntro"></p></div>
       </header>
 
+      <div class="tip ota-pointer"><p><span data-t="ota_usbOnly"></span> <a href="#update" data-t="ota_goUpdate"></a></p></div>
+
       <fieldset class="settings idle" id="idle-timer-box">
         <legend data-t="idleTitle"></legend>
         <label class="field"><span data-t="idleLabel"></span>
@@ -436,6 +440,17 @@
         <p class="small" data-t="idleHelp"></p>
       </fieldset>
 
+      <fieldset class="settings idle" id="net-timer-box">
+        <legend data-t="net_title"></legend>
+        <p class="small" data-t="net_help"></p>
+        <div class="set-row">
+          <label class="field"><span data-t="net_ssid"></span><input type="text" id="net-timer-ssid" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+          <label class="field"><span data-t="net_pass"></span><input type="password" id="net-timer-pass" maxlength="63" autocomplete="new-password" spellcheck="false"></label>
+        </div>
+        <p class="msg" id="net-timer-msg" aria-live="polite"></p>
+        <p class="small" data-t="net_passNote"></p>
+      </fieldset>
+
       <ol class="flow">
         <li class="stage" id="stage-timer">
           <div class="s-head"><span class="plate">A</span><svg class="icon"><use href="#i-led"/></svg></div>
@@ -446,8 +461,11 @@
             <li data-t="ins3"></li>
             <li data-t="ins4"></li>
           </ol>
+          <label class="field name" id="net-name-display-box"><span><span data-t="net_nameLabel"></span> <code class="prefix">detbmx-display-</code></span>
+            <input type="text" id="net-name-display" maxlength="8" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="001"></label>
+          <p class="msg" id="net-name-display-msg" aria-live="polite"></p>
           <esp-web-install-button id="display-install" manifest="firmware/display.json">
-            <button slot="activate" type="button" class="btn primary wide" data-t="installDisplay"></button>
+            <button slot="activate" type="button" class="btn primary wide" id="display-btn" data-t="installDisplay"></button>
             <span slot="unsupported" class="msg bad" data-t="unsupported"></span>
             <span slot="not-allowed" class="msg bad" data-t="needHttps"></span>
           </esp-web-install-button>
@@ -489,6 +507,9 @@
             <p class="small" data-t="setHelp"></p>
             <button type="button" class="linkbtn" id="set-default" data-t="setDefault"></button>
           </fieldset>
+          <label class="field name" id="net-name-checkpoint-box"><span><span data-t="net_nameLabel"></span> <code class="prefix">detbmx-checkpoint-</code></span>
+            <input type="text" id="net-name-checkpoint" maxlength="8" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="001"></label>
+          <p class="msg" id="net-name-checkpoint-msg" aria-live="polite"></p>
           <esp-web-install-button id="cp-install" manifest="firmware/checkpoint.json">
             <button slot="activate" type="button" class="btn primary wide" id="cp-btn" data-t="installCp" disabled></button>
             <span slot="unsupported" class="msg bad" data-t="unsupported"></span>
@@ -539,6 +560,127 @@
       </details>
 
       <div class="pager"><a class="btn ghost" href="#build" data-t="back"></a><a class="btn primary" href="#place" data-t="next"></a></div>
+    </div>
+  </div>
+
+  <!-- ===================== UPDATE (timer set) ===================== -->
+  <div id="step-update" class="page" hidden>
+    <div class="wrap">
+      <header class="pagehead">
+        <span class="plate">↻</span>
+        <div><p class="kicker"><span class="bar-sm"></span><span data-t="navUpdate"></span></p><h2 data-t="ota_title"></h2><p class="lead" data-t="ota_intro"></p></div>
+      </header>
+
+      <div class="tip ota-pointer"><p><span data-t="ota_newBoard"></span> <a href="#install" data-t="ota_goUsb"></a></p></div>
+
+      <ol class="net-how">
+        <li data-t="ota_step1"></li>
+        <li data-t="ota_step2"></li>
+        <li data-t="ota_step3"></li>
+        <li data-t="ota_step4"></li>
+        <li data-t="ota_step5"></li>
+        <li data-t="ota_step6"></li>
+      </ol>
+
+      <div class="otacards">
+        <div class="otacard" id="ota-card-display">
+          <h3 data-t="ota_k_display"></h3>
+          <p class="small" id="ota-info-display"></p>
+
+          <fieldset class="otaset">
+            <legend data-t="ota_techTitle"></legend>
+            <label class="tick"><input type="checkbox" id="ota-tech-display" checked><span data-t="ota_techOn"></span></label>
+            <label class="field"><span data-t="idleLabel"></span>
+              <select id="ota-sleep-display">
+                <option value="15" data-t="idle15"></option>
+                <option value="30" data-t="idle30"></option>
+                <option value="60" data-t="idle60"></option>
+              </select>
+            </label>
+          </fieldset>
+
+          <button type="button" class="btn ghost small" id="ota-basic-display" data-t="ota_basicOpen"></button>
+          <fieldset class="otaset otadanger" id="ota-basicbox-display" hidden>
+            <legend data-t="ota_basicTitle"></legend>
+            <div class="otaalert" role="alert"><strong data-t="ota_alertTitle"></strong> <span data-t="ota_alertBody"></span></div>
+            <label class="field name"><span><span data-t="ota_numLabel"></span> <code class="prefix">detbmx-display-</code></span>
+              <input type="text" id="ota-num-display" maxlength="8" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="001"></label>
+            <label class="field name"><span><span data-t="ota_newNum"></span> <code class="prefix">detbmx-display-</code></span>
+              <input type="text" id="ota-newnum-display" maxlength="8" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+            <div class="set-row two">
+              <label class="field"><span data-t="ota_newSsid"></span><input type="text" id="ota-ssid-display" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+              <label class="field"><span data-t="ota_newPass"></span><input type="password" id="ota-pass-display" maxlength="63" autocomplete="new-password" spellcheck="false"></label>
+            </div>
+            <label class="tick"><input type="checkbox" id="ota-backup-display" checked><span data-t="ota_backup"></span></label>
+          </fieldset>
+
+          <p class="msg" id="ota-setmsg-display" aria-live="polite"></p>
+          <button type="button" class="btn primary small" id="ota-dl-display" data-t="ota_download"></button>
+          <p class="msg" id="ota-made-display" aria-live="polite"></p>
+          <a class="small plain" id="ota-plain-display" href="firmware/ota/display.bin" download data-t="ota_plain"></a>
+          <p class="small" data-t="ota_sig_display"></p>
+          <a class="btn ghost small" id="ota-open-display" href="#" target="_blank" rel="noopener" data-t="ota_open"></a>
+          <p class="msg" id="ota-msg-display" aria-live="polite"></p>
+        </div>
+        <div class="otacard" id="ota-card-checkpoint">
+          <h3 data-t="ota_k_checkpoint"></h3>
+          <p class="small" id="ota-info-checkpoint"></p>
+
+          <fieldset class="otaset">
+            <legend data-t="ota_techTitle"></legend>
+            <label class="tick"><input type="checkbox" id="ota-tech-checkpoint" checked><span data-t="ota_techOn"></span></label>
+            <label class="field"><span data-t="idleLabel"></span>
+              <select id="ota-sleep-checkpoint">
+                <option value="15" data-t="idle15"></option>
+                <option value="30" data-t="idle30"></option>
+                <option value="60" data-t="idle60"></option>
+              </select>
+            </label>
+            <div class="set-row">
+              <label class="field"><span data-t="setMin"></span><input type="number" id="ota-cmin-checkpoint" inputmode="numeric" min="10" max="250" step="1"></label>
+              <label class="field"><span data-t="setMax"></span><input type="number" id="ota-cmax-checkpoint" inputmode="numeric" min="10" max="250" step="1"></label>
+              <label class="field"><span data-t="setPct"></span><input type="number" id="ota-cpct-checkpoint" inputmode="numeric" min="10" max="95" step="1"></label>
+            </div>
+          </fieldset>
+
+          <button type="button" class="btn ghost small" id="ota-basic-checkpoint" data-t="ota_basicOpen"></button>
+          <fieldset class="otaset otadanger" id="ota-basicbox-checkpoint" hidden>
+            <legend data-t="ota_basicTitle"></legend>
+            <div class="otaalert" role="alert"><strong data-t="ota_alertTitle"></strong> <span data-t="ota_alertBody"></span></div>
+            <label class="field name"><span><span data-t="ota_numLabel"></span> <code class="prefix">detbmx-checkpoint-</code></span>
+              <input type="text" id="ota-num-checkpoint" maxlength="8" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="001"></label>
+            <label class="field name"><span><span data-t="ota_newNum"></span> <code class="prefix">detbmx-checkpoint-</code></span>
+              <input type="text" id="ota-newnum-checkpoint" maxlength="8" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+            <div class="set-row two">
+              <label class="field"><span data-t="ota_newSsid"></span><input type="text" id="ota-ssid-checkpoint" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+              <label class="field"><span data-t="ota_newPass"></span><input type="password" id="ota-pass-checkpoint" maxlength="63" autocomplete="new-password" spellcheck="false"></label>
+            </div>
+            <label class="tick"><input type="checkbox" id="ota-backup-checkpoint" checked><span data-t="ota_backup"></span></label>
+            <label class="field"><span data-t="ota_peer"></span><input type="text" id="ota-peer-checkpoint" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="A4:CF:12:9B:7E:02"></label>
+            <label class="tick"><input type="checkbox" id="ota-unpair-checkpoint"><span data-t="ota_unpair"></span></label>
+          </fieldset>
+
+          <p class="msg" id="ota-setmsg-checkpoint" aria-live="polite"></p>
+          <button type="button" class="btn primary small" id="ota-dl-checkpoint" data-t="ota_download"></button>
+          <p class="msg" id="ota-made-checkpoint" aria-live="polite"></p>
+          <a class="small plain" id="ota-plain-checkpoint" href="firmware/ota/checkpoint.bin" download data-t="ota_plain"></a>
+          <p class="small" data-t="ota_sig_checkpoint"></p>
+          <a class="btn ghost small" id="ota-open-checkpoint" href="#" target="_blank" rel="noopener" data-t="ota_open"></a>
+          <p class="msg" id="ota-msg-checkpoint" aria-live="polite"></p>
+        </div>
+      </div>
+
+      <h4 data-t="ota_goodTitle"></h4>
+      <ul class="net-good">
+        <li data-t="ota_good1"></li>
+        <li data-t="ota_good2"></li>
+        <li data-t="ota_good3"></li>
+        <li data-t="ota_good4"></li>
+        <li data-t="ota_good5"></li>
+        <li data-t="ota_good6"></li>
+      </ul>
+
+      <div class="pager"><a class="btn ghost" href="#install" data-t="ota_goUsb"></a><a class="btn primary" href="#timer" data-t="ota_back"></a></div>
     </div>
   </div>
 
@@ -986,6 +1128,8 @@
         <div><p class="kicker"><span class="bar-sm"></span><span data-t="m2"></span></p><h2 data-t="g_installTitle"></h2><p class="lead" data-t="g_installIntro"></p></div>
       </header>
 
+      <div class="tip ota-pointer"><p><span data-t="ota_usbOnly"></span> <a href="#gate-update" data-t="ota_goUpdate"></a></p></div>
+
       <fieldset class="settings idle" id="idle-gate-box">
         <legend data-t="idleTitle"></legend>
         <label class="field"><span data-t="idleLabel"></span>
@@ -1009,6 +1153,17 @@
         <button type="button" class="linkbtn" id="wait-default" data-t="gw_default"></button>
       </fieldset>
 
+      <fieldset class="settings idle" id="net-gate-box">
+        <legend data-t="net_title"></legend>
+        <p class="small" data-t="net_help"></p>
+        <div class="set-row">
+          <label class="field"><span data-t="net_ssid"></span><input type="text" id="net-gate-ssid" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+          <label class="field"><span data-t="net_pass"></span><input type="password" id="net-gate-pass" maxlength="63" autocomplete="new-password" spellcheck="false"></label>
+        </div>
+        <p class="msg" id="net-gate-msg" aria-live="polite"></p>
+        <p class="small" data-t="net_passNote"></p>
+      </fieldset>
+
       <ol class="flow">
         <li class="stage" id="gstage-light">
           <div class="s-head"><span class="plate">A</span><svg class="icon"><use href="#i-light"/></svg></div>
@@ -1019,8 +1174,11 @@
             <li data-t="g_s1b"></li>
             <li data-t="g_s1c"></li>
           </ol>
+          <label class="field name" id="net-name-light-box"><span><span data-t="net_nameLabel"></span> <code class="prefix">detbmx-light-</code></span>
+            <input type="text" id="net-name-light" maxlength="8" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="001"></label>
+          <p class="msg" id="net-name-light-msg" aria-live="polite"></p>
           <esp-web-install-button id="light-install" manifest="firmware/light-indicator.json">
-            <button slot="activate" type="button" class="btn primary wide" data-t="g_installLight"></button>
+            <button slot="activate" type="button" class="btn primary wide" id="light-btn" data-t="g_installLight"></button>
             <span slot="unsupported" class="msg bad" data-t="unsupported"></span>
             <span slot="not-allowed" class="msg bad" data-t="needHttps"></span>
           </esp-web-install-button>
@@ -1050,6 +1208,9 @@
             <li data-t="g_s4a"></li>
             <li data-t="g_s4b"></li>
           </ol>
+          <label class="field name" id="net-name-gate-box"><span><span data-t="net_nameLabel"></span> <code class="prefix">detbmx-gate-</code></span>
+            <input type="text" id="net-name-gate" maxlength="8" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="001"></label>
+          <p class="msg" id="net-name-gate-msg" aria-live="polite"></p>
           <esp-web-install-button id="ctrl-install" manifest="firmware/gate-controller.json">
             <button slot="activate" type="button" class="btn primary wide" id="ctrl-btn" data-t="g_installCtrl" disabled></button>
             <span slot="unsupported" class="msg bad" data-t="unsupported"></span>
@@ -1088,6 +1249,126 @@
       </details>
 
       <div class="pager"><a class="btn ghost" href="#gate-build" data-t="back"></a><a class="btn primary" href="#gate-place" data-t="next"></a></div>
+    </div>
+  </div>
+
+  <!-- ===================== UPDATE (gate set) ===================== -->
+  <div id="step-gate-update" class="page" hidden>
+    <div class="wrap">
+      <header class="pagehead">
+        <span class="plate">↻</span>
+        <div><p class="kicker"><span class="bar-sm"></span><span data-t="navUpdate"></span></p><h2 data-t="ota_title"></h2><p class="lead" data-t="ota_intro"></p></div>
+      </header>
+
+      <div class="tip ota-pointer"><p><span data-t="ota_newBoard"></span> <a href="#gate-install" data-t="ota_goUsb"></a></p></div>
+
+      <ol class="net-how">
+        <li data-t="ota_step1"></li>
+        <li data-t="ota_step2"></li>
+        <li data-t="ota_step3"></li>
+        <li data-t="ota_step4"></li>
+        <li data-t="ota_step5"></li>
+        <li data-t="ota_step6"></li>
+      </ol>
+
+      <div class="otacards">
+        <div class="otacard" id="ota-card-light">
+          <h3 data-t="ota_k_light"></h3>
+          <p class="small" id="ota-info-light"></p>
+
+          <fieldset class="otaset">
+            <legend data-t="ota_techTitle"></legend>
+            <label class="tick"><input type="checkbox" id="ota-tech-light" checked><span data-t="ota_techOn"></span></label>
+            <label class="field"><span data-t="idleLabel"></span>
+              <select id="ota-sleep-light">
+                <option value="15" data-t="idle15"></option>
+                <option value="30" data-t="idle30"></option>
+                <option value="60" data-t="idle60"></option>
+              </select>
+            </label>
+          </fieldset>
+
+          <button type="button" class="btn ghost small" id="ota-basic-light" data-t="ota_basicOpen"></button>
+          <fieldset class="otaset otadanger" id="ota-basicbox-light" hidden>
+            <legend data-t="ota_basicTitle"></legend>
+            <div class="otaalert" role="alert"><strong data-t="ota_alertTitle"></strong> <span data-t="ota_alertBody"></span></div>
+            <label class="field name"><span><span data-t="ota_numLabel"></span> <code class="prefix">detbmx-light-</code></span>
+              <input type="text" id="ota-num-light" maxlength="8" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="001"></label>
+            <label class="field name"><span><span data-t="ota_newNum"></span> <code class="prefix">detbmx-light-</code></span>
+              <input type="text" id="ota-newnum-light" maxlength="8" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+            <div class="set-row two">
+              <label class="field"><span data-t="ota_newSsid"></span><input type="text" id="ota-ssid-light" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+              <label class="field"><span data-t="ota_newPass"></span><input type="password" id="ota-pass-light" maxlength="63" autocomplete="new-password" spellcheck="false"></label>
+            </div>
+            <label class="tick"><input type="checkbox" id="ota-backup-light" checked><span data-t="ota_backup"></span></label>
+          </fieldset>
+
+          <p class="msg" id="ota-setmsg-light" aria-live="polite"></p>
+          <button type="button" class="btn primary small" id="ota-dl-light" data-t="ota_download"></button>
+          <p class="msg" id="ota-made-light" aria-live="polite"></p>
+          <a class="small plain" id="ota-plain-light" href="firmware/ota/light.bin" download data-t="ota_plain"></a>
+          <p class="small" data-t="ota_sig_light"></p>
+          <a class="btn ghost small" id="ota-open-light" href="#" target="_blank" rel="noopener" data-t="ota_open"></a>
+          <p class="msg" id="ota-msg-light" aria-live="polite"></p>
+        </div>
+        <div class="otacard" id="ota-card-gate">
+          <h3 data-t="ota_k_gate"></h3>
+          <p class="small" id="ota-info-gate"></p>
+
+          <fieldset class="otaset">
+            <legend data-t="ota_techTitle"></legend>
+            <label class="tick"><input type="checkbox" id="ota-tech-gate" checked><span data-t="ota_techOn"></span></label>
+            <label class="field"><span data-t="idleLabel"></span>
+              <select id="ota-sleep-gate">
+                <option value="15" data-t="idle15"></option>
+                <option value="30" data-t="idle30"></option>
+                <option value="60" data-t="idle60"></option>
+              </select>
+            </label>
+            <div class="set-row two">
+              <label class="field"><span data-t="gw_min"></span><input type="number" id="ota-wmin-gate" inputmode="decimal" min="0.5" max="8" step="0.1"></label>
+              <label class="field"><span data-t="gw_max"></span><input type="number" id="ota-wmax-gate" inputmode="decimal" min="0.5" max="8" step="0.1"></label>
+            </div>
+          </fieldset>
+
+          <button type="button" class="btn ghost small" id="ota-basic-gate" data-t="ota_basicOpen"></button>
+          <fieldset class="otaset otadanger" id="ota-basicbox-gate" hidden>
+            <legend data-t="ota_basicTitle"></legend>
+            <div class="otaalert" role="alert"><strong data-t="ota_alertTitle"></strong> <span data-t="ota_alertBody"></span></div>
+            <label class="field name"><span><span data-t="ota_numLabel"></span> <code class="prefix">detbmx-gate-</code></span>
+              <input type="text" id="ota-num-gate" maxlength="8" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="001"></label>
+            <label class="field name"><span><span data-t="ota_newNum"></span> <code class="prefix">detbmx-gate-</code></span>
+              <input type="text" id="ota-newnum-gate" maxlength="8" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+            <div class="set-row two">
+              <label class="field"><span data-t="ota_newSsid"></span><input type="text" id="ota-ssid-gate" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+              <label class="field"><span data-t="ota_newPass"></span><input type="password" id="ota-pass-gate" maxlength="63" autocomplete="new-password" spellcheck="false"></label>
+            </div>
+            <label class="tick"><input type="checkbox" id="ota-backup-gate" checked><span data-t="ota_backup"></span></label>
+            <label class="field"><span data-t="ota_peer"></span><input type="text" id="ota-peer-gate" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="A4:CF:12:9B:7E:02"></label>
+            <label class="tick"><input type="checkbox" id="ota-unpair-gate"><span data-t="ota_unpair"></span></label>
+          </fieldset>
+
+          <p class="msg" id="ota-setmsg-gate" aria-live="polite"></p>
+          <button type="button" class="btn primary small" id="ota-dl-gate" data-t="ota_download"></button>
+          <p class="msg" id="ota-made-gate" aria-live="polite"></p>
+          <a class="small plain" id="ota-plain-gate" href="firmware/ota/gate.bin" download data-t="ota_plain"></a>
+          <p class="small" data-t="ota_sig_gate"></p>
+          <a class="btn ghost small" id="ota-open-gate" href="#" target="_blank" rel="noopener" data-t="ota_open"></a>
+          <p class="msg" id="ota-msg-gate" aria-live="polite"></p>
+        </div>
+      </div>
+
+      <h4 data-t="ota_goodTitle"></h4>
+      <ul class="net-good">
+        <li data-t="ota_good1"></li>
+        <li data-t="ota_good2"></li>
+        <li data-t="ota_good3"></li>
+        <li data-t="ota_good4"></li>
+        <li data-t="ota_good5"></li>
+        <li data-t="ota_good6"></li>
+      </ul>
+
+      <div class="pager"><a class="btn ghost" href="#gate-install" data-t="ota_goUsb"></a><a class="btn primary" href="#gate" data-t="ota_back"></a></div>
     </div>
   </div>
 
@@ -1503,18 +1784,21 @@
 <script src="assets/gate-core.js"></script>
 <script src="assets/peer.js"></script>
 <script src="assets/idle.js"></script>
+<script src="assets/net.js"></script>
 <script src="assets/gate-wait.js"></script>
 <script src="assets/console-core.js"></script>
 <script src="assets/i18n.js"></script>
 <script src="assets/i18n-gate.js"></script>
 <script src="assets/i18n-gate-build.js"></script>
 <script src="assets/i18n-signals.js"></script>
+<script src="assets/i18n-net.js"></script>
 <script src="assets/led.js"></script>
 <script src="assets/sim3d.js"></script>
 <script src="assets/gate3d.js"></script>
 <script src="assets/sim-ui.js"></script>
 <script src="assets/gate-ui.js"></script>
 <script src="assets/steps.js"></script>
+<script src="assets/net-ui.js"></script>
 <script src="assets/idle-ui.js"></script>
 <script src="assets/gate-wait-ui.js"></script>
 <script src="assets/pair.js"></script>
@@ -1522,6 +1806,8 @@
 <script src="assets/gate-install.js"></script>
 <script src="assets/gate-wiring.js"></script>
 <script src="assets/signals.js"></script>
+<script src="assets/bundle.js"></script>
+<script src="assets/update-ui.js"></script>
 <script src="assets/app.js"></script>
 <script type="module" src="vendor/esp-web-tools/install-button.js"></script>
 </body>

@@ -32,6 +32,7 @@ Two products that work on their own and fit together on a BMX start hill:
 | `src/checkpoint_test/` | Bench test of one checkpoint on an ESP32-C3: the VL53L0X distance and the battery, no ESP-NOW |
 | `lib/gate_protocol/`, `lib/device_status/`, `lib/wav_file/` | Gate code shared by the controller, the light indicator and the host tests: messages, the run controller with master and slave, battery levels, the battery gauges, LEDs, the address of the light |
 | `include/` | Timer set protocol, clock sync and battery code; the radio settings both sets share; auto sleep (`idle_sleep.h`, `deep_sleep.h`) |
+| `lib/board_update/` | Update over Wi-Fi, for all four programs: the board's name and hotspot record, the update file (program with settings), the page the board serves, the upload check ([Update without a cable](#update-without-a-cable)) |
 | `data/` | Voice clips of the gate controller (flashed to its LittleFS) |
 | `docs/` | The website: `index.html`, `assets/` (simulators, installer, translations), `firmware/` (ready-made images), `audio/`, `img/` |
 | `tools/` | Build scripts and the checks below |
@@ -45,6 +46,10 @@ Run from the repository root.
 node tools/radio-test.js                   # every program that uses ESP-NOW lowers the transmit power (include/radio.h); the listening ones stay awake
 ./tools/run-idle-host-tests.sh             # auto sleep's record and quiet-time clock (include/idle_sleep.h), shared by all four programs (needs a C++17 compiler)
 node tools/idle-test.js                    # the auto sleep dropdown of the website: the image it writes against the firmware's reader, the flash layout of all four boards, the installer manifests
+./tools/run-update-host-tests.sh           # update over the air: the board's name and hotspot record, the SHA-256, how an uploaded program is judged, and how the update file's header is read in pieces of any size (lib/board_update/board_net.h, board_bundle.h; needs a C++17 compiler)
+node tools/net-test.js                     # update over the air as the website and the firmware share it: the "net" image and the update file against the firmware's own readers, the flash layout (two program slots) of all four boards, the published programs and how each kind of board judges them
+node tools/board-page-test.js              # the page a board serves while updating, driven in a real headless Chrome against a model of the board (tools/mock-board.js); skips itself when there is no Chrome (CHROME=/path, SHOTS=dir saves screenshots)
+node --test tools/web_tests/*.mjs          # the website's install buttons (sleep time, random wait, the board's name and hotspot) and the Update pages (the settings, the update file they make), with the real page scripts
 
 # Gate controller set
 node tools/gate-test.js                    # the in-browser gate simulator against the real C++ headers (scenarios, a whole two-gate world, thousands of starts): 127 checks
@@ -59,8 +64,8 @@ node tools/gate-wait-test.js               # the website's random wait fields: t
 node --test tools/web_tests/console_core.test.mjs   # the logic of the website's console panels, and that their hints match what the programs print
 
 # Firmware images for the website (commit docs/firmware/ afterwards)
-./tools/build-gate-firmware.sh             # light indicator and gate controller
-./tools/build-firmware.sh                  # display unit and checkpoint
+./tools/build-gate-firmware.sh             # light indicator and gate controller (also the programs for update over the air, docs/firmware/ota/)
+./tools/build-firmware.sh                  # display unit and checkpoint (the same)
 ```
 
 After changing any firmware, rebuild its images. Otherwise the installer on the website keeps flashing the old program.
@@ -98,9 +103,62 @@ What does **not** count, because it goes on by itself: the checkpoints' heartbea
 - **Never during a start,** and not while a pedal or button is held.
 - **No choice, no sleep:** a program put on the board another way (`pio run -t upload`) has no record, so it uses `IDLE_SLEEP_MIN_DEFAULT` (0 = never). The browser installer always writes one.
 - **Every board keeps its own clock.** In normal use every board sees the same crossings, so they sleep together. A rider who passes only one checkpoint keeps only that checkpoint and the display awake; the other sleeps on time.
-- **How it is stored:** a 4 KB custom data partition `idle` at `0x151000` on all four boards ([partitions_checkpoint.csv](partitions_checkpoint.csv), [partitions_gate.csv](partitions_gate.csv), and [partitions_idle.csv](partitions_idle.csv) for the display and the light). The record is `DBMI`, version 1, the minutes (low byte first) and a check byte ([include/idle_sleep.h](include/idle_sleep.h)); the page builds the same bytes in [docs/assets/idle.js](docs/assets/idle.js). It has its own sector because a checkpoint rewrites its whole `peer` sector when you change a setting.
+- **How it is stored:** a 4 KB custom data partition `idle` at `0x311000` on all four boards ([partitions_checkpoint.csv](partitions_checkpoint.csv), [partitions_gate.csv](partitions_gate.csv), and [partitions_idle.csv](partitions_idle.csv) for the display and the light). The record is `DBMI`, version 1, the minutes (low byte first) and a check byte ([include/idle_sleep.h](include/idle_sleep.h)); the page builds the same bytes in [docs/assets/idle.js](docs/assets/idle.js). It has its own sector because a checkpoint rewrites its whole `peer` sector when you change a setting.
 - **The pins that matter are held** through the sleep (`gpio_hold_en`): the magnet's switch low, the display's data, clock and latch lines low, the light's ring data line low, the RS-485 transmit line high and the audio lines low. A floating pin could switch the magnet, light segments or make noise. After a reset, not a power-off, the programs let go of them again.
 - **Not measured:** the current of a sleeping board. The chip itself needs about 5 µA, but what is left on the board (the buck module, the 3.3 V regulator and its power LED, the 0.1 mA battery divider, the amplifier, the sensor and above all the 48 LEDs of the light, which draw some current even when dark) was never measured. If the sleeping current is too high, a switch that cuts the battery from the whole board does more than software can.
+
+---
+
+## Update without a cable
+
+There are two separate ways to put a program on a board, with two separate pages on the website:
+
+| | **First load: USB** | **Update: Wi-Fi** |
+|---|---|---|
+| For | a board that has never had a program | a board that already has one from the first load |
+| Page | *Load programs* (step 2 of each set) | *Update* (the last entry of each set's step bar: `#update`, `#gate-update`) |
+| Needs | a USB cable, Chrome or Edge on a computer | your phone's hotspot, any laptop or phone with a browser |
+| What it writes | **everything**: the program and all the board's settings, name and hotspot | the program and the **technical** settings; the **basic** ones only if you ask |
+
+**Technical settings** are the ones you tune between races: the sleep time (all four boards), the random wait before "go" (gate controller) and the board range and trigger share (checkpoint). **Basic settings** are the ones that say what the board *is*: its name, the hotspot it joins and the address of its partner (the light of a gate controller, the display of a checkpoint). An update changes the first, and leaves the second alone unless you open them on the Update page (a pop-up warns you first) and fill them in.
+
+**First load, over USB** (the *Load programs* pages). Besides the program, the page writes the board's settings. In its box *Wi-Fi updates later (optional)* it also takes:
+
+- the **hotspot name and password** of your phone, the one you will switch on later to update the boards;
+- a **number for each board**, in the box under it: the board is named `detbmx-<kind>-<number>`, for example `detbmx-gate-001`, `detbmx-light-001`, `detbmx-display-001`, `detbmx-checkpoint-002`. The page suggests the next free number and warns about one it has already loaded in this browser (two boards with one name get in each other's way).
+
+The fields start with the default hotspot **`detbmx`** with the password **`detbmx123`**: set your phone's hotspot to that and every board loaded here finds it, or type your own. Empty the hotspot name and the board is loaded as before, without update mode. The password is written into the board's memory, **not encrypted**, and the default one is public (it is on the page): anyone who starts a hotspot with that name and password while a board is switched on near it can update that board, so type your own if others may be around, and use one you use nowhere else. The page remembers the hotspot name, but keeps a password you typed only until the tab is closed. The board is told **no website**: its update is always a file you chose.
+
+**Update, over Wi-Fi** (the *Update* pages):
+
+1. In the **card of the board**, check its technical settings. They start as the ones of the USB page (and can be unticked: *Put these in the file*, then the file is the program alone). Under them are the **basic settings**, hidden at first because they change who the board is. *Change the basic settings…* first shows a warning in a pop-up and opens the form only if you say yes. There you can fill in its number now (so the card can build the board's address) and a new number for the name, a new hotspot with its password (the old one can stay as a backup, which is on by default), the partner's address, or *Forget the partner*; the form carries a red warning too. Fill in only what should change: an empty field keeps what the board has. Under the form the page says what the file will change. Nothing in that box is remembered by the page.
+2. Press **Download the update file**. The page builds it in the browser from the program it publishes and the settings you chose, and checks the program against its published checksum first. It is one file per board, can be made in advance at home (at the track the laptop only needs the hotspot), and is named `detbmx-<kind>-<version>-update.bin`. A plain program with no settings is also offered, as a small link under the button.
+3. Switch the phone's hotspot on (2.4 GHz; on an iPhone: *Maximise Compatibility*), then the board. It listens for the hotspot for about two seconds (a little longer when it finds one and joins it). The display shows `SrcH`, then `UPd`; the light shows one blue ring, then a cyan one; the gate controller beeps once it has joined; the checkpoint has no indicator (serial port only).
+4. On a laptop or another phone on the **same hotspot** open `http://detbmx-gate-001.local` (the card builds the link from the board's number, 001 at first; if the board has another, type it as *Its number now* in the basic settings, which are what that number belongs to). If a device does not find `.local` names, use the IP address that the hotspot's list of connected devices shows for the board.
+5. On the board's page press *Choose the update file…* and pick the file from step 2. The board reads its header and checks it all **before it writes anything**: that it is for this kind of board, that every setting is one this board has and allows, the program's size, chip, kind and SHA-256. A file for another kind of board (a light's on a gate controller), one that is cut short or damaged, one that does not fit, and one with a setting the board does not have are all refused, and nothing changes. Only when the whole program is in the spare slot are the settings written; then the page lists what was saved (and what was not, if a write failed), gives the new address if the name changed, and the board restarts by itself. *Finish and restart the board* leaves without updating, as do 10 minutes without a request, a hotspot that is gone for a minute and, on the gate controller and the display, the pedal or the button held for 0.7 s.
+
+The board's own page shows only what matters while updating: which board it is (kind, name and address, its own address for pairing, program version, battery, the hotspot it is on) and the buttons to choose the file and to finish. It has no settings of its own: every change, a quick one at the track too, is an update file: the program again, with the new settings.
+
+**Good to know**
+
+- **The basic settings are never touched by chance.** The partner's address, the name and the hotspot live in areas that an update never writes by itself: only an update file that contains them (you filled them in) changes them. A plain program file, or an update file with the technical settings only, leaves all of them as they are. Only a USB install erases the board, and then the website writes everything again.
+- **Changing the hotspot cannot lock the board out of Wi-Fi by a typo,** as long as the old hotspot is kept as a backup (the box is ticked by default): the board tries the new hotspot, then the old one. A new name becomes the address from the next restart on, and a new hotspot is where the board looks from the next start on, so switch that hotspot on before the board.
+- **A bad program cannot lock a board.** There are two program slots. An update writes the one that is not running, and the board only keeps it after it has run for 6 seconds; if it dies before, the next power-on goes back to the old program. (A program that starts but is itself wrong is not caught: it needs a USB install.)
+- **No hotspot, no delay to speak of.** Without your hotspot in range the board gives up after about two seconds and starts normally. A board with no hotspot written never even looks. The gate controller (pedal) and the display (button) skip update mode for one start when that is held at power-on; the light and the checkpoint have nothing to hold, so switch the hotspot off to use them without update mode. A wrong hotspot password costs the 12 seconds of one join attempt at every start.
+- **A gate controller keeps the magnet held** while it is in update mode, so a gate does not fall; the boards do nothing else until they leave.
+- **Versions.** A program is named `YEAR.MONTH.DAY-<commit>` (a `+` means it was built with uncommitted changes) and has a build number, the number of commits. `tools/fw_version.py` writes it at every build. The Update page shows both.
+- **No encryption.** The board's page is plain `http` on the hotspot (a small board cannot hold a certificate, and an `https` page such as the website cannot send to an `http` address, which is why the file is sent from the board's own page). Anyone who is on your hotspot can open the page and update the board: use a hotspot password you do not share. An update file that changes the hotspot holds the new password in plain text: keep it to yourself and delete it after use.
+- **First time on this layout.** The flash layout changed to make room for two program slots (the small areas `peer`, `idle`, `wait` and `net` moved to `0x310000`..`0x313000`, the voice clips to `0x320000`). A board loaded before must be installed once over USB from the website; after that it updates over Wi-Fi.
+
+**For developers**
+
+- The firmware is in [lib/board_update/](lib/board_update): `board_net.h` (the record, SHA-256 and the program check, no Arduino code so the host tests can compile it), `board_bundle.h` (the update file's header: reader and the limits of every setting), `board_update.cpp` (the Wi-Fi, mDNS and web server, and how a file is received), `update_page.h` (the board's page, English and Indonesian). Each program gives it a few functions (`boardupdate::Hooks`): what its partner is, how to read and save its settings, what to show.
+- The website: [docs/assets/net-ui.js](docs/assets/net-ui.js) (hotspot and names on the USB pages), [docs/assets/update-ui.js](docs/assets/update-ui.js) (the Update pages), [docs/assets/bundle.js](docs/assets/bundle.js) (builds the update file's header), the words in [docs/assets/i18n-net.js](docs/assets/i18n-net.js).
+- **The update file** (everything little-endian; described at the top of `board_bundle.h`): `"DBMU"`, version 1, kind of board (1 gate controller, 2 light, 3 display, 4 checkpoint), the settings' length (2) and the program's length (4), the program's SHA-256 (32), the settings as items *tag, length, data*, a CRC-16/CCITT-FALSE of all of that (2), then the program exactly as `docs/firmware/ota/<kind>.bin`. Items: `01` sleep time (minutes: 15, 30 or 60), `02` random wait (shortest and longest, ms, 500 to 8000), `03` range (from and to in cm, trigger %), `10` name and hotspot (number, hotspot, password, flags), `11` partner address (zero = forget). A program image starts with `0xE9` and an update file with `D`, so the board knows which it got from the first byte. Each item at most once; a board that has no such setting refuses the file.
+- `tools/build-*.sh` publish every program alone as `docs/firmware/ota/<kind>.bin` and `<kind>.json` (`kind`, `version`, `build`, `size`, `sha256`, `file`; [tools/publish_ota.py](tools/publish_ota.py)). The Update page reads the manifests to show the version and to build the file; the file is made in the browser, so the website stays plain static files.
+- The image of the `net` area is `DBMN`, version 1, six length-prefixed texts (name, hotspot, password, old hotspot, its password, website) and a CRC-16/CCITT-FALSE; [docs/assets/net.js](docs/assets/net.js) builds it, `node tools/net-test.js` compiles the firmware's readers (`board_net.h` for the record, `board_bundle.h` for the update file) and checks that both sides agree, byte for byte, for every kind of board and every setting, also with every byte of a header damaged. The website text is always empty: nothing writes or uses it any more (the board's page used to fetch from it), and the field is kept so that the record stays as it is.
+- Try the board's page with no board: `node tools/mock-board.js gate 8080` serves the real page against a model of the board (it reads update files the same way).
+- **Not tested on hardware yet:** the Wi-Fi, mDNS, web server and flash code is compiled for all four boards and its rules are tested on the computer, but it has not run on a real ESP32-C3. How long an upload takes, whether phones resolve `.local` names, whether the hotspot of every phone is found and how the board's flash writes of the settings behave after a real update are still to be tried.
 
 ---
 
@@ -219,7 +277,7 @@ The data line of the converter's fast channel is marginal for WS2818 LEDs. The 2
 |---|---|---|
 | A | Light indicator | ESP32-C3 over its own USB-C, press Install (one merged image at offset 0) |
 | B | Its address | The page reads the line `[BOOT] light indicator, MAC …` that the light repeats every 2 s, or you type the address. Kept in the browser until the next light is loaded |
-| C | Gate controller | Installs the program, the voice clips and the light's address (bootloader at 0x0, partitions at 0x8000, boot_app0 at 0xE000, firmware at 0x10000, address at 0x150000, LittleFS at 0x290000) |
+| C | Gate controller | Installs the program, the voice clips and the light's address (bootloader at 0x0, partitions at 0x8000, boot_app0 at 0xE000, firmware at 0x10000, address at 0x310000, LittleFS at 0x320000) |
 
 Do A, B and C once for every gate: the programs are identical, only the address differs. Press **Start over** above the cards before the next gate. Under the cards is a console for the light and one for the controller. **Flash a controller and its light from the same version**: a light with an older program ignores the whole link check of a newer controller and loses its battery reading. **Never connect USB-C while the board's 5 V pin is fed from the stepdown**, and keep the magnet unplugged until the last step.
 
@@ -311,7 +369,7 @@ The serial monitor also prints the battery voltage, its level and the millivolts
 
 Each controller keeps the address of **its own** light indicator in its memory (NVS), so it survives power-off. Without one the controller still starts and drops its gate, but its light never starts, and three LEDs on the light's second ring keep blinking purple.
 
-The website's part C writes the address next to the program, into a 4 KB partition `peer` at `0x150000` ([partitions_gate.csv](partitions_gate.csv), the place of the second program slot, which is not used). At its next start the controller takes it over into NVS and empties the partition. The format is in [lib/device_status/installed_peer.h](lib/device_status/installed_peer.h). The installer erases the whole board first, so the address has to come with every install. The same page writes the *auto sleep* time into a second 4 KB partition, `idle` at `0x151000` (see [Auto sleep](#auto-sleep)), and the *random wait* into a third, `wait` at `0x152000`: the two fields "Shortest wait" and "Longest wait" in part C of the gate install page, 0.5 to 8 seconds in steps of 0.1, 1.2 and 2.7 at first and remembered in the browser. The record is `DBMW`, a version, the two times in ms and a check byte ([lib/gate_protocol/gate_wait.h](lib/gate_protocol/gate_wait.h)). A controller without a record (a PlatformIO upload) uses `GATE_WAIT_MIN_MS` and `GATE_WAIT_MAX_MS` of its `config.h`, and says which one it used in `[BOOT] random wait ...`. Wrong times (outside the range, shortest above longest) lock the install button. Only the master's numbers count, because the master picks the wait for both gates.
+The website's part C writes the address next to the program, into a 4 KB partition `peer` at `0x310000` ([partitions_gate.csv](partitions_gate.csv), after the two program slots). At its next start the controller takes it over into NVS and empties the partition. The format is in [lib/device_status/installed_peer.h](lib/device_status/installed_peer.h). The installer erases the whole board first, so the address has to come with every install. The same page writes the *auto sleep* time into a second 4 KB partition, `idle` at `0x311000` (see [Auto sleep](#auto-sleep)), and the *random wait* into a third, `wait` at `0x312000`: the two fields "Shortest wait" and "Longest wait" in part C of the gate install page, 0.5 to 8 seconds in steps of 0.1, 1.2 and 2.7 at first and remembered in the browser. The record is `DBMW`, a version, the two times in ms and a check byte ([lib/gate_protocol/gate_wait.h](lib/gate_protocol/gate_wait.h)). A controller without a record (a PlatformIO upload) uses `GATE_WAIT_MIN_MS` and `GATE_WAIT_MAX_MS` of its `config.h`, and says which one it used in `[BOOT] random wait ...`. Wrong times (outside the range, shortest above longest) lock the install button. Only the master's numbers count, because the master picks the wait for both gates.
 
 After a PlatformIO upload, or to change the light without installing again, type in the controller's console or serial monitor (115200 baud):
 
@@ -724,7 +782,7 @@ The checkpoints must know the radio address (MAC) of the timer, and that address
 2. The installer page reads that line over Web Serial (or you type the address from the label/serial monitor). 
 3. The page adds a 4 KB *address image* to the checkpoint install, so each checkpoint is flashed with the program **and** the timer's address in one go. Both checkpoints get the same address; do not label them.
 
-How it is stored: the checkpoint has its own partition table ([partitions_checkpoint.csv](partitions_checkpoint.csv)) with a 4 KB custom data partition `peer` at `0x150000`. The record is defined in [include/protocol.h](include/protocol.h) (`PeerConfig`: magic `DBMX`, version 2, 6 address bytes, trigger percent, board range in mm, a check byte; a version 1 record with the address alone is still read, with the default settings). The page builds the same record in [docs/assets/peer.js](docs/assets/peer.js); `node tools/peer-test.js` compiles the real header and checks that both agree.
+How it is stored: the checkpoint has its own partition table ([partitions_checkpoint.csv](partitions_checkpoint.csv)) with a 4 KB custom data partition `peer` at `0x310000`. The record is defined in [include/protocol.h](include/protocol.h) (`PeerConfig`: magic `DBMX`, version 2, 6 address bytes, trigger percent, board range in mm, a check byte; a version 1 record with the address alone is still read, with the default settings). The page builds the same record in [docs/assets/peer.js](docs/assets/peer.js); `node tools/peer-test.js` compiles the real header and checks that both agree.
 
 Other ways to register, in the order the checkpoint looks for them:
 
@@ -737,7 +795,7 @@ Other ways to register, in the order the checkpoint looks for them:
 
 If a registered checkpoint prints `timer does not answer`, the timer is off, out of range, or the address is wrong (re-register it).
 
-The same page also writes the **auto sleep** time into every board, the display too, in a second partition `idle` at `0x151000`: see [Auto sleep](#auto-sleep). The display and the light indicator have their own partition table for it ([partitions_idle.csv](partitions_idle.csv)).
+The same page also writes the **auto sleep** time into every board, the display too, in a second partition `idle` at `0x311000`: see [Auto sleep](#auto-sleep). The display and the light indicator have their own partition table for it ([partitions_idle.csv](partitions_idle.csv)).
 
 ---
 

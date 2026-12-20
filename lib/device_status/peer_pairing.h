@@ -22,6 +22,10 @@ public:
     // Reads typed commands without blocking. Returns true when the address changed.
     bool pollConsole();
 
+    // The same as the commands, for the update page (lib/board_update): save `mac` (paired = true) or forget the address
+    // (paired = false, `mac` is not read). False = the flash did not take it.
+    bool set(const uint8_t mac[6], bool paired);
+
 private:
     void show() const;
     void takeInstalled();
