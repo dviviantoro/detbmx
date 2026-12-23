@@ -20,7 +20,8 @@
 // The items. Technical settings (the website sends them with every update unless told not to):
 //   0x01 sleep time    2   minutes: 15, 30 or 60
 //   0x02 random wait   4   shortest and longest, ms, 500 to 8000, shortest not above longest   (gate controller)
-//   0x03 range         3   board from and to in cm (10 to 250, first smaller) and trigger share in % (10 to 95)   (checkpoint)
+//   0x03 range         3   board from and to in cm (10 to 250, first smaller) and trigger share in % (10 to 95, or 0 =
+//                          automatic: the checkpoint works out its own margin)   (checkpoint)
 // Basic settings (only when the person asked for them; left alone otherwise):
 //   0x10 name, hotspot    the new number of the name (1 length byte + text, empty = keep), the hotspot name (empty = keep),
 //                         its password (empty = an open network), one byte of flags: bit 0 = keep the old hotspot as a backup
@@ -52,7 +53,7 @@ inline uint8_t kindCode(const char *kind) {
 
 inline bool validSleep(long minutes) { return minutes == 15 || minutes == 30 || minutes == 60; }
 inline bool validWait(long minMs, long maxMs) { return minMs >= 500 && maxMs <= 8000 && minMs <= maxMs; }
-inline bool validRange(long minCm, long maxCm, long pct) { return minCm >= 10 && maxCm <= 250 && minCm < maxCm && pct >= 10 && pct <= 95; }
+inline bool validRange(long minCm, long maxCm, long pct) { return minCm >= 10 && maxCm <= 250 && minCm < maxCm && (pct == 0 || (pct >= 10 && pct <= 95)); }
 inline bool validPartnerMac(const uint8_t mac[6]) {
     bool zero = true;
     for (int i = 0; i < 6; i++) if (mac[i]) zero = false;

@@ -15,6 +15,7 @@
   if (!show || !cpInstall) return;
   cpAfter.removeAttribute('data-t');        // this line is written here, in the right language
   var fields = { minCm: $('set-min'), maxCm: $('set-max'), pct: $('set-pct') };
+  var autoBox = $('set-auto');     // ticked = the checkpoint works out its trigger distance itself (percent 0); the share box is then not used
   var setMsgEl = $('set-msg'), settings = null, settingsWrong = null;
 
   function step(letter, on) { if (App.Steps) App.Steps.mark('timer', letter, on); }
@@ -45,11 +46,19 @@
   var WRONG = { number: 'setBadNumber', range: 'setBadRange', order: 'setBadOrder', pct: 'setBadPct' };
 
   function readSettings() {
-    var typed = { minCm: fields.minCm.value, maxCm: fields.maxCm.value, pct: fields.pct.value };
+    fields.pct.disabled = autoBox.checked;
+    var typed = { minCm: fields.minCm.value, maxCm: fields.maxCm.value, pct: autoBox.checked ? String(Peer.AUTO) : fields.pct.value };
     settingsWrong = Peer.checkSettings(typed);
     settings = settingsWrong ? null : { minCm: Number(typed.minCm), maxCm: Number(typed.maxCm), pct: Number(typed.pct) };
   }
-  function fillSettings(s) { Object.keys(fields).forEach(function (k) { fields[k].value = s[k]; }); }
+  // The share box keeps the last share when "automatic" is ticked, so unticking brings it back.
+  function fillSettings(s) {
+    fields.minCm.value = s.minCm;
+    fields.maxCm.value = s.maxCm;
+    autoBox.checked = s.pct === Peer.AUTO;
+    if (s.pct !== Peer.AUTO) fields.pct.value = s.pct;
+    else if (!fields.pct.value) fields.pct.value = 70;
+  }
 
   // Under the boxes: what the numbers mean, or why they are refused.
   function renderSettings() {
@@ -59,7 +68,9 @@
       return;
     }
     var board = Math.round((settings.minCm + settings.maxCm) / 2);
-    setMsgEl.textContent = t('setExample', { board: board, limit: Math.round(board * settings.pct / 100) });
+    setMsgEl.textContent = settings.pct === Peer.AUTO
+      ? t('setExampleAuto', { board: board, limit: Math.round(board - Math.min(10, board / 2)) })     // the smallest margin: 10 cm (triggerlimit.h)
+      : t('setExample', { board: board, limit: Math.round(board * settings.pct / 100) });
     setMsgEl.className = 'msg';
   }
 
@@ -69,6 +80,7 @@
     buildManifest();
   }
   Object.keys(fields).forEach(function (k) { fields[k].addEventListener('input', settingsChanged); });
+  autoBox.addEventListener('change', settingsChanged);
   $('set-default').addEventListener('click', function () { fillSettings(Peer.DEFAULTS); settingsChanged(); });
 
   function revokeOld() { urls.forEach(function (u) { URL.revokeObjectURL(u); }); urls = []; }
@@ -90,7 +102,7 @@
       revokeOld();
       var img = URL.createObjectURL(new Blob([Peer.buildImage(bytes, chosen)], { type: 'application/octet-stream' }));
       var man = Peer.buildManifest(json, base, img);
-      man.version = (json.version || '') + ' · timer ' + Peer.formatMac(bytes) + ' · ' + chosen.minCm + '-' + chosen.maxCm + ' cm, ' + chosen.pct + ' %';
+      man.version = (json.version || '') + ' · timer ' + Peer.formatMac(bytes) + ' · ' + chosen.minCm + '-' + chosen.maxCm + ' cm, ' + (chosen.pct === Peer.AUTO ? 'auto' : chosen.pct + ' %');
       if (sleepMin) {
         var idleImg = URL.createObjectURL(new Blob([Idle.buildImage(sleepMin)], { type: 'application/octet-stream' }));
         Idle.addPart(man, idleImg);

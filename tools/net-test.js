@@ -92,7 +92,7 @@ ok(Bundle.fileName('gate', '2026.12.19-168ec18+') === 'detbmx-gate-2026.12.19-16
 // what the page may offer is checked before anything is built
 ok(throws(() => Bundle.sleepItem(20)) && throws(() => Bundle.sleepItem('x')) && !throws(() => Bundle.sleepItem('30')), 'the file only takes the sleep times the page offers');
 ok(throws(() => Bundle.waitItem(400, 2700)) && throws(() => Bundle.waitItem(1200, 8001)) && throws(() => Bundle.waitItem(3000, 2000)) && !throws(() => Bundle.waitItem(500, 8000)), 'and the waits the page offers');
-ok(throws(() => Bundle.rangeItem(30, 30, 70)) && throws(() => Bundle.rangeItem(9, 100, 70)) && throws(() => Bundle.rangeItem(30, 251, 70)) && throws(() => Bundle.rangeItem(30, 180, 96)) && !throws(() => Bundle.rangeItem(10, 250, 10)), 'and the ranges');
+ok(throws(() => Bundle.rangeItem(30, 30, 70)) && throws(() => Bundle.rangeItem(9, 100, 70)) && throws(() => Bundle.rangeItem(30, 251, 70)) && throws(() => Bundle.rangeItem(30, 180, 96)) && throws(() => Bundle.rangeItem(30, 180, 9)) && !throws(() => Bundle.rangeItem(10, 250, 10)) && !throws(() => Bundle.rangeItem(30, 180, 0)), 'and the ranges (a trigger of 10 to 95 %, or 0 = automatic)');
 ok(throws(() => Bundle.partnerItem('nope')) && throws(() => Bundle.partnerItem('01:02:03:04:05:06')) && throws(() => Bundle.partnerItem('00:00:00:00:00:00')) && !throws(() => Bundle.partnerItem('A4:CF:12:9B:7E:02')) && !throws(() => Bundle.partnerItem(null)), 'and the partner addresses (null forgets it)');
 ok(throws(() => Bundle.netItem({})) && throws(() => Bundle.netItem({ suffix: 'A B' })) && throws(() => Bundle.netItem({ ssid: 'x'.repeat(33) })) && throws(() => Bundle.netItem({ ssid: 'Spot', pass: 'short' })) && throws(() => Bundle.netItem({ pass: 'password123' })) && !throws(() => Bundle.netItem({ suffix: '002' })) && !throws(() => Bundle.netItem({ ssid: 'Spot', pass: '' })), 'and a name or hotspot that is allowed');
 ok(Buffer.from(Bundle.netItem({ suffix: ' A2 ' })).equals(Buffer.from(Bundle.netItem({ suffix: 'a2' }))), 'a number is written as the board wants it (lower case)');
@@ -120,6 +120,7 @@ if (haveCxx) {
     display: [{ items: [Bundle.sleepItem(15), Bundle.netItem({ ssid: 'X' })], want: ['sleep 15', 'net |X||0'] }],
     checkpoint: [
       { items: [Bundle.rangeItem(30, 180, 70)], want: ['range 30 180 70'] },
+      { items: [Bundle.rangeItem(30, 180, 0)], want: ['range 30 180 0'] },
       { items: [Bundle.sleepItem(60), Bundle.rangeItem(10, 250, 95), Bundle.partnerItem('7C:DF:A1:00:42:18')], want: ['sleep 60', 'range 10 250 95', 'partner 7C:DF:A1:00:42:18'] },
     ],
   };
@@ -280,7 +281,7 @@ ok(at('bundle.js') > at('net.js') && at('bundle.js') > at('idle.js') && at('bund
 for (const id of ['net-timer-ssid', 'net-timer-pass', 'net-timer-eye', 'net-timer-msg', 'net-gate-ssid', 'net-gate-pass', 'net-gate-eye', 'net-gate-msg', 'display-btn', 'light-btn', 'step-update', 'step-gate-update',
   ...Net.KINDS.flatMap(k => ['net-name-' + k, 'net-name-' + k + '-msg', 'net-name-' + k + '-box', 'ota-card-' + k, 'ota-info-' + k, 'ota-dl-' + k, 'ota-num-' + k, 'ota-open-' + k, 'ota-msg-' + k,
     'ota-plain-' + k, 'ota-made-' + k, 'ota-setmsg-' + k, 'ota-tech-' + k, 'ota-sleep-' + k, 'ota-basic-' + k, 'ota-basicbox-' + k, 'ota-newnum-' + k, 'ota-ssid-' + k, 'ota-pass-' + k, 'ota-backup-' + k,
-    ...(Bundle.HAS[k].wait ? ['ota-wmin-' + k, 'ota-wmax-' + k] : []), ...(Bundle.HAS[k].range ? ['ota-cmin-' + k, 'ota-cmax-' + k, 'ota-cpct-' + k] : []), ...(Bundle.HAS[k].partner ? ['ota-peer-' + k, 'ota-unpair-' + k] : [])])]) ok(new RegExp('id="' + id + '"').test(html), 'the page has #' + id);
+    ...(Bundle.HAS[k].wait ? ['ota-wmin-' + k, 'ota-wmax-' + k] : []), ...(Bundle.HAS[k].range ? ['ota-cmin-' + k, 'ota-cmax-' + k, 'ota-cpct-' + k, 'ota-cauto-' + k] : []), ...(Bundle.HAS[k].partner ? ['ota-peer-' + k, 'ota-unpair-' + k] : [])])]) ok(new RegExp('id="' + id + '"').test(html), 'the page has #' + id);
 ok(!/id="net-\w+-site"/.test(html), 'the USB pages do not ask for a website: a board is updated with a file');
 for (const k of Net.KINDS) {
   ok((Bundle.HAS[k].wait ? 1 : 0) === (html.includes('id="ota-wmin-' + k + '"') ? 1 : 0) && (Bundle.HAS[k].range ? 1 : 0) === (html.includes('id="ota-cmin-' + k + '"') ? 1 : 0) && (Bundle.HAS[k].partner ? 1 : 0) === (html.includes('id="ota-peer-' + k + '"') ? 1 : 0), 'the ' + k + ' card has fields for the settings that kind has, and only those');

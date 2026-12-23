@@ -45,8 +45,10 @@ struct __attribute__((packed)) CheckpointPacket {
 
 // ---- Settings of a checkpoint ----
 // Chosen on the guide page (or typed over USB) and kept in the "peer" area next to the timer's address.
-#define TRIGGER_PCT_DEFAULT  70     // a crossing = something closer than this share of the normal distance
-#define TRIGGER_PCT_MIN      10
+#define TRIGGER_PCT_AUTO     0      // no fixed share: the checkpoint measures how much its readings jump and keeps a margin
+                                    // below the normal distance that is wider than that (see triggerlimit.h)
+#define TRIGGER_PCT_DEFAULT  TRIGGER_PCT_AUTO
+#define TRIGGER_PCT_MIN      10     // a fixed share: a crossing = something closer than this share of the normal distance
 #define TRIGGER_PCT_MAX      95
 #define BOARD_MIN_MM_DEFAULT 300    // the board behind the beam may stand this far away ...
 #define BOARD_MAX_MM_DEFAULT 1800   // ... up to this far
@@ -64,7 +66,7 @@ inline CheckpointSettings defaultSettings() {
 }
 
 inline bool validSettings(const CheckpointSettings &s) {
-  return s.triggerPct >= TRIGGER_PCT_MIN && s.triggerPct <= TRIGGER_PCT_MAX &&
+  return (s.triggerPct == TRIGGER_PCT_AUTO || (s.triggerPct >= TRIGGER_PCT_MIN && s.triggerPct <= TRIGGER_PCT_MAX)) &&
          s.boardMinMm >= BOARD_LIMIT_MIN_MM && s.boardMaxMm <= BOARD_LIMIT_MAX_MM && s.boardMinMm < s.boardMaxMm;
 }
 

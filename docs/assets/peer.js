@@ -14,8 +14,10 @@
   var PEER_FLASH_OFFSET = 0x310000;   // include/protocol.h, partitions_checkpoint.csv
   var PEER_SIZE = 0x1000;
   var PEER_VERSION = 2;
-  // Settings as the page shows them: distance to the board in cm, trigger share in percent (protocol.h: the same in mm)
-  var DEFAULTS = { minCm: 30, maxCm: 180, pct: 70 };
+  // Settings as the page shows them: distance to the board in cm, trigger share in percent (protocol.h: the same in mm).
+  // A share of 0 is "automatic": no fixed share, the checkpoint works out its own margin (include/triggerlimit.h).
+  var AUTO = 0;
+  var DEFAULTS = { minCm: 30, maxCm: 180, pct: AUTO };
   var LIMITS = { minCm: 10, maxCm: 250, pctMin: 10, pctMax: 95 };
 
   // "7c:df-a1 00:42:18" -> [0x7C,0xDF,0xA1,0x00,0x42,0x18], or null if it is not exactly 12 hex digits
@@ -40,13 +42,13 @@
   }
 
   // null = fine, else why not: 'number' (not a whole number), 'range' (distance the sensor cannot do),
-  // 'order' (smaller distance not first), 'pct'
+  // 'order' (smaller distance not first), 'pct' (not automatic and not 10 to 95)
   function checkSettings(s) {
     var min = whole(s.minCm), max = whole(s.maxCm), pct = whole(s.pct);
     if (min === null || max === null || pct === null) return 'number';
     if (min < LIMITS.minCm || max > LIMITS.maxCm) return 'range';
     if (min >= max) return 'order';
-    if (pct < LIMITS.pctMin || pct > LIMITS.pctMax) return 'pct';
+    if (pct !== AUTO && (pct < LIMITS.pctMin || pct > LIMITS.pctMax)) return 'pct';
     return null;
   }
 
@@ -59,7 +61,7 @@
   // The same settings typed into a running checkpoint over USB
   function setCommand(settings) {
     var s = accepted(settings);
-    return 'set ' + s.minCm + ' ' + s.maxCm + ' ' + s.pct;
+    return 'set ' + s.minCm + ' ' + s.maxCm + ' ' + (s.pct === AUTO ? 'auto' : s.pct);
   }
 
   // The 4096 bytes to write at PEER_FLASH_OFFSET: "DBMX", version, 6 address bytes, percent, board min and
@@ -114,7 +116,7 @@
   }
 
   return {
-    PEER_FLASH_OFFSET: PEER_FLASH_OFFSET, PEER_SIZE: PEER_SIZE, DEFAULTS: DEFAULTS, LIMITS: LIMITS,
+    PEER_FLASH_OFFSET: PEER_FLASH_OFFSET, PEER_SIZE: PEER_SIZE, DEFAULTS: DEFAULTS, LIMITS: LIMITS, AUTO: AUTO,
     checkSettings: checkSettings, setCommand: setCommand,
     parseMac: parseMac, formatMac: formatMac, buildImage: buildImage, buildLightImage: buildLightImage, buildManifest: buildManifest, findAddress: findAddress
   };

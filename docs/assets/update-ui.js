@@ -39,13 +39,17 @@
   // ---- the technical settings: the first values are the USB pages' ----
   function firstValues(kind) {
     var v = { on: true, sleep: Idle.DEFAULT_MINUTES, wmin: String(GateWait.DEFAULT_MIN_MS / 1000), wmax: String(GateWait.DEFAULT_MAX_MS / 1000),
-              cmin: String(Peer.DEFAULTS.minCm), cmax: String(Peer.DEFAULTS.maxCm), cpct: String(Peer.DEFAULTS.pct) };
+              cmin: String(Peer.DEFAULTS.minCm), cmax: String(Peer.DEFAULTS.maxCm), cpct: '70', cauto: Peer.DEFAULTS.pct === Peer.AUTO };
     try {
       var m = Idle.checkMinutes(localStorage.getItem(SLEEP_KEY[SET_OF[kind]]));
       if (m !== null) v.sleep = m;
     } catch (e) {}
     var r = kind === 'checkpoint' ? read(RANGE_KEY) : null;
-    if (r && typeof r === 'object' && !Peer.checkSettings(r)) { v.cmin = String(r.minCm); v.cmax = String(r.maxCm); v.cpct = String(r.pct); }
+    if (r && typeof r === 'object' && !Peer.checkSettings(r)) {
+      v.cmin = String(r.minCm); v.cmax = String(r.maxCm);
+      v.cauto = Number(r.pct) === Peer.AUTO;
+      if (!v.cauto) v.cpct = String(r.pct);
+    }
     return v;
   }
   function loadTech() {
@@ -56,6 +60,8 @@
         if (typeof s.on === 'boolean') v.on = s.on;
         if (Idle.checkMinutes(s.sleep) !== null) v.sleep = Idle.checkMinutes(s.sleep);
         ['wmin', 'wmax', 'cmin', 'cmax', 'cpct'].forEach(function (k) { if (typeof s[k] === 'string' && s[k].length < 12) v[k] = s[k]; });
+        if (typeof s.cauto === 'boolean') v.cauto = s.cauto;
+        else if (typeof s.cpct === 'string') v.cauto = false;      // saved before there was an automatic: that share was chosen
       }
       tech[kind] = v;
     });
@@ -65,7 +71,7 @@
     el('tech', kind).checked = v.on;
     el('sleep', kind).value = String(v.sleep);
     if (has.wait) { el('wmin', kind).value = v.wmin; el('wmax', kind).value = v.wmax; }
-    if (has.range) { el('cmin', kind).value = v.cmin; el('cmax', kind).value = v.cmax; el('cpct', kind).value = v.cpct; }
+    if (has.range) { el('cmin', kind).value = v.cmin; el('cmax', kind).value = v.cmax; el('cpct', kind).value = v.cpct; el('cauto', kind).checked = v.cauto; }
   }
   function takeTech(kind) {
     var v = tech[kind], has = Bundle.HAS[kind];
@@ -73,7 +79,7 @@
     var m = Idle.checkMinutes(el('sleep', kind).value);
     if (m !== null) v.sleep = m;
     if (has.wait) { v.wmin = el('wmin', kind).value; v.wmax = el('wmax', kind).value; }
-    if (has.range) { v.cmin = el('cmin', kind).value; v.cmax = el('cmax', kind).value; v.cpct = el('cpct', kind).value; }
+    if (has.range) { v.cmin = el('cmin', kind).value; v.cmax = el('cmax', kind).value; v.cpct = el('cpct', kind).value; v.cauto = !!el('cauto', kind).checked; }
     var all = {};
     Net.KINDS.forEach(function (k) { all[k] = tech[k]; });
     write(TECH_KEY, all);
@@ -94,10 +100,11 @@
         summary.push(['ota_w_wait', { x: GateWait.describe(w) }]);
       }
       if (has.range) {
-        var r = { minCm: v.cmin, maxCm: v.cmax, pct: v.cpct };
+        var r = { minCm: v.cmin, maxCm: v.cmax, pct: v.cauto ? String(Peer.AUTO) : v.cpct };
         if (Peer.checkSettings(r)) return { error: 'ota_badRange' };
-        items.push(Bundle.rangeItem(v.cmin, v.cmax, v.cpct));
-        summary.push(['ota_w_range', { a: Number(v.cmin), b: Number(v.cmax), c: Number(v.cpct) }]);
+        items.push(Bundle.rangeItem(v.cmin, v.cmax, r.pct));
+        summary.push(v.cauto ? ['ota_w_rangeAuto', { a: Number(v.cmin), b: Number(v.cmax) }]
+                             : ['ota_w_range', { a: Number(v.cmin), b: Number(v.cmax), c: Number(v.cpct) }]);
       }
     }
     var basic = [];                                   // what the basic settings of this file change, to be shown
@@ -158,7 +165,8 @@
 
     // the settings: the fields follow the ticks
     var has = Bundle.HAS[kind], on = !!el('tech', kind).checked;
-    ['sleep', 'wmin', 'wmax', 'cmin', 'cmax', 'cpct'].forEach(function (f) { var e = el(f, kind); if (e) e.disabled = !on; });
+    ['sleep', 'wmin', 'wmax', 'cmin', 'cmax', 'cpct', 'cauto'].forEach(function (f) { var e = el(f, kind); if (e) e.disabled = !on; });
+    if (has.range && el('cauto', kind).checked) el('cpct', kind).disabled = true;      // automatic: there is no share to type
     if (has.partner) el('peer', kind).disabled = !!el('unpair', kind).checked;
     el('basicbox', kind).hidden = !opened[kind];
     el('basic', kind).hidden = !!opened[kind];
@@ -221,7 +229,7 @@
       refreshCard(kind, true);
     });
     input.addEventListener('blur', function () { var s = Net.checkSuffix(input.value); if (s !== null) input.value = s; });
-    var fields = ['tech', 'sleep', 'wmin', 'wmax', 'cmin', 'cmax', 'cpct'];
+    var fields = ['tech', 'sleep', 'wmin', 'wmax', 'cmin', 'cmax', 'cpct', 'cauto'];
     fields.forEach(function (f) {
       var e = el(f, kind);
       if (!e) return;

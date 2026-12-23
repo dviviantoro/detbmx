@@ -37,6 +37,7 @@ function page(stored = {}) {
   els["wait-min"] = element("wait-min", "1.2"); els["wait-max"] = element("wait-max", "2.7");
   for (const id of ["wait-msg", "wait-default"]) els[id] = element(id);
   els["set-min"] = element("set-min", "30"); els["set-max"] = element("set-max", "180"); els["set-pct"] = element("set-pct", "70");
+  els["set-auto"] = element("set-auto"); els["set-auto"].checked = true;      // the page starts with Automatic ticked
   const storage = { ...stored };
   const sandbox = {
     document: { getElementById: (id) => els[id] || null, baseURI: BASE, activeElement: null },
@@ -142,6 +143,17 @@ test("the checkpoint installer carries the timer's address, its settings and the
   assert.equal(cp.parts[1].bytes.subarray(0, 4).toString(), "DBMX");
   assert.equal(minutesOf(cp), 30);
   assert.match(cp.version, /timer 7C:DF:A1:00:42:18.*sleep 30 min$/);
+  assert.equal(cp.parts[1].bytes[11], 0, "the trigger is automatic (0) unless something else is chosen");
+  assert.match(cp.version, /30-180 cm, auto/);
+  els["set-pct"].value = "60"; els["set-pct"].fire("input");
+  els["set-auto"].checked = false; els["set-auto"].fire("change");
+  await settle();
+  const fixed = await flashed(els["cp-install"]);
+  assert.equal(fixed.parts[1].bytes[11], 60, "untick Automatic: the percentage typed is what the checkpoint gets");
+  assert.match(fixed.version, /30-180 cm, 60 %/);
+  els["set-auto"].checked = true; els["set-auto"].fire("change");
+  await settle();
+  assert.equal((await flashed(els["cp-install"])).parts[1].bytes[11], 0, "tick it again: automatic again");
   els["idle-timer"].value = "60";
   els["idle-timer"].fire("change");
   await settle();

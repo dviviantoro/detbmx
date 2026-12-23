@@ -39,7 +39,9 @@
     STATUS_INTERVAL_MS: 1000,   // protocol.h
     SEND_REPEATS: 3,            // checkpoint
     REARM_MS: 500,              // checkpoint
-    TRIGGER_PCT: 70,            // checkpoint: default setting, a crossing is closer than this share of "normal"
+    TRIGGER_PCT: 0,             // checkpoint: default setting. 0 = automatic (the margin below), else a crossing is closer than this share of "normal"
+    AUTO_MARGIN_MIN_MM: 100,    // checkpoint, automatic: the margin below "normal" is at least this (triggerlimit.h) ...
+    AUTO_MARGIN_MAX_PCT: 50,    // ... and at most this share of "normal". The simulated sensor does not jump, so it is always the smallest.
     SENSOR_FAULT_MS: 1500,      // checkpoint: no valid reading for this long = sensor unavailable
     SENSOR_RETRY_MS: 2000,      // checkpoint: how often a missing sensor is tried again
     LAMP_TEST_MS: 1500,         // display setup()
@@ -62,6 +64,12 @@
   var BAT_V = [3300, 3600, 3700, 3750, 3800, 3850, 3900, 4000, 4100, 4200];
   var BAT_P = [0, 5, 12, 25, 40, 55, 63, 80, 90, 100];
   var BAT_CELLS = 3;                          // 3S pack: the curve is of one cell
+  // include/triggerlimit.h: a reading closer than this is a crossing (the simulated sensor does not jump: smallest margin)
+  function triggerLimit(normal) {
+    if (CFG.TRIGGER_PCT) return normal * CFG.TRIGGER_PCT / 100;
+    return normal - Math.min(CFG.AUTO_MARGIN_MIN_MM, normal * CFG.AUTO_MARGIN_MAX_PCT / 100);
+  }
+
   function batteryPercentFromMv(packMv) {
     var mv = Math.floor(packMv / BAT_CELLS);
     var n = BAT_V.length;
@@ -487,7 +495,8 @@
     cp.ready = true;
     cp.normal = average;
     cp.moved = 0;
-    this.log('cp' + cp.name, 'READY: normal distance ' + Math.round(average) + ' mm, triggers below ' + Math.round(average * CFG.TRIGGER_PCT / 100) + ' mm');
+    this.log('cp' + cp.name, 'READY: normal distance ' + Math.round(average) + ' mm, triggers below ' + Math.round(triggerLimit(average)) + ' mm' +
+      (CFG.TRIGGER_PCT ? '' : ' (automatic: readings jump about 0 mm, margin ' + Math.round(average - triggerLimit(average)) + ' mm)'));
   };
 
   Sim.prototype._startOver = function (cp) {
@@ -554,7 +563,7 @@
     var normal = Math.round(cp.normal);
     var dist = Math.max(100, Math.round(normal * (0.35 + Math.random() * 0.25)));
     this.log('cp' + cp.name, 'TRIGGER seq=' + seq + ' distance=' + dist + ' baseline=' + normal +
-      ' limit=' + Math.round(normal * CFG.TRIGGER_PCT / 100));
+      ' limit=' + Math.round(triggerLimit(normal)));
     for (var k = 0; k < CFG.SEND_REPEATS; k++) {
       this.at(this.now + 3 * k, function () { self._deliver(cp, PKT_TRIGGER, seq, dist); });
     }
@@ -609,6 +618,6 @@
     MODE_NAMES: MODE_NAMES, STATE_NAMES: STATE_NAMES,
     MODE_STOPWATCH: MODE_STOPWATCH, MODE_COUNTDOWN: MODE_COUNTDOWN, MODE_TEST: MODE_TEST,
     ST_READY: ST_READY, ST_RUNNING: ST_RUNNING, ST_STOPPED: ST_STOPPED,
-    batteryPercentFromMv: batteryPercentFromMv, toHardware: toHardware, rotate180: rotate180, hex2: hex2
+    batteryPercentFromMv: batteryPercentFromMv, triggerLimit: triggerLimit, toHardware: toHardware, rotate180: rotate180, hex2: hex2
   };
 });

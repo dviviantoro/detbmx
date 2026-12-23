@@ -7,6 +7,7 @@
 #include <esp_idf_version.h>
 #include <VL53L0X.h>
 #include "protocol.h"
+#include "triggerlimit.h"
 #include "battery.h"
 #include "radio.h"
 #include "idle_sleep.h"
@@ -20,13 +21,20 @@
 // reports no crossings, so placing and moving the board does not start the timer. A board that is moved
 // or taken away ends ready; it comes back after 5 s of standing still again.
 //
-// While ready, something closer than a share of the normal distance (70 % unless set otherwise) is a
-// crossing: it sends a trigger over ESP-NOW. The display decides which one is start/finish: the first
-// checkpoint triggered starts the timer, the other one stops it.
+// While ready, something closer than the normal distance by more than its readings jump about is a crossing:
+// it sends a trigger over ESP-NOW. The display decides which one is start/finish: the first checkpoint
+// triggered starts the timer, the other one stops it.
 //
-// Settings: that share, and the board's range. They are chosen on the guide page and stored next to the
+// "Closer by more than the readings jump" is worked out by the checkpoint itself (include/triggerlimit.h): it
+// measures the spread of the board's readings every second and keeps a margin of twice that, at least 10 cm
+// and at most half of the normal distance. A calm day gives a narrow margin (a thin wheel is seen), bright
+// daylight a wide one (no crossing out of nothing). The person may instead choose a fixed share of the normal
+// distance (10 to 95 %).
+//
+// Settings: that choice, and the board's range. They are chosen on the guide page and stored next to the
 // timer's address, or typed over USB while it runs:
-//   set 30 180 70    board between 30 and 180 cm, trigger closer than 70 %
+//   set 30 180 auto  board between 30 and 180 cm, trigger worked out by the checkpoint (the default)
+//   set 30 180 70    board between 30 and 180 cm, trigger closer than 70 % of the normal distance
 //   c                start over: ready again after 5 s of standing still
 //   ?                show what this checkpoint is set to
 //
@@ -87,11 +95,13 @@ uint8_t savedMac[6] = {0};   // the timer address in flash (all zero = none)
 idle::Timer idleTimer;       // how long nothing has happened
 
 float baseline = 0;           // normal distance (where the board stands), only meaningful while ready
+float spreadMm = 0;           // how much the board's readings jump (triggerlimit.h), only meaningful while ready
 bool ready = false;
 uint16_t slice[48];           // good readings of the current slice
 uint8_t sliceCount = 0;
 uint32_t sliceStartMs = 0;
 float recent[READY_SLICES];   // the values of the latest slices, oldest first
+float recentSpread[READY_SLICES];   // and how much the readings of each of them jumped
 uint8_t recentCount = 0;
 uint8_t movedSlices = 0;
 bool triggered = false;      // true while the beam is broken; re-arms when nothing is that close any more
@@ -126,7 +136,7 @@ uint16_t reportedIdleMm() {
 uint8_t currentFlags() { return (sensorOk ? 0 : FLAG_SENSOR_FAULT) | (ready ? FLAG_READY : 0); }
 
 // Anything closer than this is a crossing.
-float triggerBelowMm() { return baseline * settings.triggerPct / 100.0f; }
+float triggerBelowMm() { return triggerLimitMm(settings.triggerPct, baseline, spreadMm); }
 
 CheckpointPacket newPacket(uint8_t type, uint16_t number, uint16_t distance) {
   return {PACKET_MAGIC, type, number, distance, (uint16_t)(ready ? baseline : 0), batteryMv, batteryPct, currentFlags(), 0, 0,
@@ -149,7 +159,8 @@ void startOver() {
   sliceStartMs = millis();
 }
 
-// The middle value of the slice's readings (sorts them).
+// The middle value of the slice's readings (sorts them) and, in sliceSpread, how much they jumped.
+float sliceSpread = 0;
 float sliceMedian() {
   for (int i = 1; i < sliceCount; i++) {
     const uint16_t v = slice[i];
@@ -157,7 +168,9 @@ float sliceMedian() {
     for (; j > 0 && slice[j - 1] > v; j--) slice[j] = slice[j - 1];
     slice[j] = v;
   }
-  return (slice[(sliceCount - 1) / 2] + slice[sliceCount / 2]) / 2.0f;
+  const float middle = (slice[(sliceCount - 1) / 2] + slice[sliceCount / 2]) / 2.0f;
+  sliceSpread = sliceSpreadMm(slice, sliceCount, middle);
+  return middle;
 }
 
 // How many of the latest slices agree with the newest one: the seconds the board has been still.
@@ -176,6 +189,7 @@ void endSlice() {
   if (ready) {
     if (seen && fabsf(value - baseline) <= MOVED_MM) {
       movedSlices = 0;
+      spreadMm = followSpread(spreadMm, spreadWithWander(sliceSpread, value, baseline));   // the light: more jumping = a wider margin
       baseline += (value - baseline) * 0.2f;   // follow slow drift (temperature, light)
     } else if (++movedSlices >= MOVED_SLICES) {
       const float was = baseline;
@@ -189,8 +203,10 @@ void endSlice() {
   if (!seen) { recentCount = 0; return; }
   if (recentCount == READY_SLICES) {
     memmove(recent, recent + 1, (READY_SLICES - 1) * sizeof(recent[0]));
+    memmove(recentSpread, recentSpread + 1, (READY_SLICES - 1) * sizeof(recentSpread[0]));
     recentCount--;
   }
+  recentSpread[recentCount] = sliceSpread;
   recent[recentCount++] = value;
   if (recentCount < READY_SLICES) return;
   float average = 0;
@@ -200,8 +216,18 @@ void endSlice() {
   if (!inRange(average)) return;
   ready = true;
   baseline = average;
+  float jump = 0, wander = 0;                      // the widest jumping inside a slice, and the widest wander between them
+  for (int i = 0; i < READY_SLICES; i++) {
+    if (recentSpread[i] > jump) jump = recentSpread[i];
+    if (fabsf(recent[i] - average) > wander) wander = fabsf(recent[i] - average);
+  }
+  spreadMm = jump + SPREAD_WANDER_X * wander;
   movedSlices = 0;
-  Serial.printf("READY: normal distance %.0f mm, triggers below %.0f mm\n", baseline, triggerBelowMm());
+  if (settings.triggerPct == TRIGGER_PCT_AUTO)
+    Serial.printf("READY: normal distance %.0f mm, triggers below %.0f mm (automatic: readings jump about %.0f mm, margin %.0f mm)\n",
+                  baseline, triggerBelowMm(), spreadMm, baseline - triggerBelowMm());
+  else
+    Serial.printf("READY: normal distance %.0f mm, triggers below %.0f mm\n", baseline, triggerBelowMm());
 }
 
 // For the serial log: ready, or what it is waiting for.
@@ -291,8 +317,12 @@ bool registeredTarget(uint8_t out[6]) {
 }
 
 void printSettings() {
-  Serial.printf("Settings: board %u-%u cm, trigger closer than %u %% of the normal distance\n",
-                settings.boardMinMm / 10, settings.boardMaxMm / 10, settings.triggerPct);
+  if (settings.triggerPct == TRIGGER_PCT_AUTO)
+    Serial.printf("Settings: board %u-%u cm, trigger automatic (a margin below the normal distance, from how much the readings jump)\n",
+                  settings.boardMinMm / 10, settings.boardMaxMm / 10);
+  else
+    Serial.printf("Settings: board %u-%u cm, trigger closer than %u %% of the normal distance\n",
+                  settings.boardMinMm / 10, settings.boardMaxMm / 10, settings.triggerPct);
 }
 
 void printTimer() {
@@ -310,14 +340,21 @@ void onSent(const uint8_t *, esp_now_send_status_t status) {
   if (status == ESP_NOW_SEND_SUCCESS) sendOk++; else sendFail++;
 }
 
-// "set 30 180 70": board range in cm and the trigger share in percent. Stored, and used at once.
+// "set 30 180 70": board range in cm and the trigger share in percent; "set 30 180 auto" lets the checkpoint work the
+// margin out itself (0 means the same). Stored, and used at once.
 void changeSettings(const char *text) {
   unsigned minCm = 0, maxCm = 0, pct = 0;
+  char last[8] = "";
   CheckpointSettings s = {};
-  if (sscanf(text, "%u %u %u", &minCm, &maxCm, &pct) == 3 && minCm <= 1000 && maxCm <= 1000 && pct <= 100)
-    s = {(uint8_t)pct, (uint16_t)(minCm * 10), (uint16_t)(maxCm * 10)};
+  if (sscanf(text, "%u %u %7s", &minCm, &maxCm, last) == 3 && minCm <= 1000 && maxCm <= 1000) {
+    char *end = nullptr;
+    const bool automatic = strcmp(last, "auto") == 0;
+    pct = automatic ? TRIGGER_PCT_AUTO : (unsigned)strtoul(last, &end, 10);
+    if ((automatic || (end && *end == '\0' && last[0] >= '0' && last[0] <= '9')) && pct <= 100)
+      s = {(uint8_t)pct, (uint16_t)(minCm * 10), (uint16_t)(maxCm * 10)};
+  }
   if (!validSettings(s)) {
-    Serial.printf("Not accepted. Example:  set 30 180 70   (board %d to %d cm, first number smaller; %d to %d %%)\n",
+    Serial.printf("Not accepted. Example:  set 30 180 auto   (board %d to %d cm, first number smaller; auto, or a share of %d to %d %%)\n",
                   BOARD_LIMIT_MIN_MM / 10, BOARD_LIMIT_MAX_MM / 10, TRIGGER_PCT_MIN, TRIGGER_PCT_MAX);
     return;
   }

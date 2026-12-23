@@ -339,6 +339,8 @@ ul.wires input { width: 22px; height: 22px; accent-color: var(--ok); flex: none;
 .set-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; align-items: end; }
 .set-row .field { margin: 0; font-size: 13px; line-height: 1.3; }
 .set-row .field input { padding: 9px 10px; min-width: 0; }
+.settings .tick { margin: 10px 0 0; }
+.set-row .field input:disabled { opacity: .45; cursor: default; }
 .settings .linkbtn { margin-top: 4px; padding-left: 0; }
 
 /* ============ timer set: a console per board ============ */

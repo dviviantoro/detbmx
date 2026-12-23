@@ -4,7 +4,8 @@
  *
  * What is real here: the timer program is the real one (sim-core.js). Each checkpoint measures the distance with a
  * ray, exactly like the distance sensor does, and decides when a crossing happened with the same rules as the
- * checkpoint program (confirm 3 readings of 33 ms, change of more than 25 cm, re-arm after 0.5 s). The sizes of the
+ * checkpoint program (confirm 3 readings of 33 ms, closer than the normal distance by more than the margin (automatic:
+ * 10 cm, as this sensor does not jump), re-arm after 0.5 s). The sizes of the
  * devices are exaggerated and the two checkpoints are far closer together than on a real track.
  *
  * three.js is loaded only when this page is opened (DetBMX.loadScene).
@@ -559,7 +560,7 @@
         else { s.noTarget = 0; s.idle = s.idle > 8000 || s.idle <= 0 ? d : s.idle + (d - s.idle) * 0.25; }
         // no board in place yet, or somebody is holding a device: nothing is a crossing
         if (!cp.ready || dragging) { s.confirm = 0; s.triggered = false; continue; }
-        var closeBy = d < cp.normal * CFG.TRIGGER_PCT / 100;      // farther than usual is never a crossing
+        var closeBy = d < Core.triggerLimit(cp.normal);           // farther than usual is never a crossing
         if (!s.triggered) {
           if (closeBy) {
             if (++s.confirm >= CONFIRM && sim.now - s.lastTrig > REARM) {

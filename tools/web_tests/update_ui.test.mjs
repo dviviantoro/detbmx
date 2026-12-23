@@ -37,10 +37,11 @@ function page({ stored = {}, serve = true, manifests = {}, corrupt = false, subt
     const has = HAS[k];
     const names = ["num", "open", "msg", "info", "plain", "dl", "made", "setmsg", "tech", "sleep", "basic", "basicbox", "newnum", "ssid", "pass", "backup"];
     if (has.wait) names.push("wmin", "wmax");
-    if (has.range) names.push("cmin", "cmax", "cpct");
+    if (has.range) names.push("cmin", "cmax", "cpct", "cauto");
     if (has.partner) names.push("peer", "unpair");
     for (const f of names) els[`ota-${f}-${k}`] = element(`ota-${f}-${k}`);
     els[`ota-tech-${k}`].checked = true;
+    if (has.range) els[`ota-cauto-${k}`].checked = true;
     els[`ota-backup-${k}`].checked = true;
     els[`ota-sleep-${k}`].value = "15";
     els[`ota-basicbox-${k}`].hidden = true;
@@ -189,10 +190,17 @@ test("the technical settings start as the USB pages have them, and each kind sho
   assert.equal(fresh.els["ota-wmin-gate"].value, "1.2");
   assert.equal(fresh.els["ota-wmax-gate"].value, "2.7");
   assert.deepEqual([fresh.els["ota-cmin-checkpoint"].value, fresh.els["ota-cmax-checkpoint"].value, fresh.els["ota-cpct-checkpoint"].value], ["30", "180", "70"]);
+  assert.equal(fresh.els["ota-cauto-checkpoint"].checked, true, "the trigger is automatic at first");
+  assert.equal(fresh.els["ota-cpct-checkpoint"].disabled, true, "and there is no percentage to type");
   const usb = page({ stored: { "detbmx-idle-gate": "60", "detbmx-idle-timer": "30", "detbmx-settings-2": JSON.stringify({ minCm: 40, maxCm: 150, pct: 60 }) } });
   await settle();
   assert.deepEqual(["display", "checkpoint", "light", "gate"].map((k) => usb.els[`ota-sleep-${k}`].value), ["30", "30", "60", "60"], "the sleep time of each set");
   assert.deepEqual([usb.els["ota-cmin-checkpoint"].value, usb.els["ota-cmax-checkpoint"].value, usb.els["ota-cpct-checkpoint"].value], ["40", "150", "60"], "and the range of the checkpoint");
+  assert.equal(usb.els["ota-cauto-checkpoint"].checked, false, "a percentage chosen there stays a percentage");
+  assert.equal(usb.els["ota-cpct-checkpoint"].disabled, false);
+  const usbAuto = page({ stored: { "detbmx-settings-2": JSON.stringify({ minCm: 40, maxCm: 150, pct: 0 }) } });
+  await settle();
+  assert.deepEqual([usbAuto.els["ota-cmin-checkpoint"].value, usbAuto.els["ota-cpct-checkpoint"].value, usbAuto.els["ota-cauto-checkpoint"].checked], ["40", "70", true], "automatic chosen there is automatic here");
   const damaged = page({ stored: { "detbmx-idle-gate": "7", "detbmx-settings-2": "{no", "detbmx-ota-tech": "[[" } });
   await settle();
   assert.equal(damaged.els["ota-sleep-gate"].value, "15", "damaged memory: the first values");
@@ -215,9 +223,10 @@ test("an update file carries the program as published and the technical settings
     assert.deepEqual(Object.keys(f.items).map(Number).sort((a, b) => a - b), HAS[kind].wait ? [1, 2] : HAS[kind].range ? [1, 3] : [1], kind + ": sleep time, and the wait or the range of that kind, and nothing else");
     assert.deepEqual([...f.items[1]], [15, 0], kind + ": 15 minutes");
     if (HAS[kind].wait) assert.deepEqual([...f.items[2]], [0xB0, 0x04, 0x8C, 0x0A], "the wait: 1200 and 2700 ms");
-    if (HAS[kind].range) assert.deepEqual([...f.items[3]], [30, 180, 70], "the range");
+    if (HAS[kind].range) assert.deepEqual([...f.items[3]], [30, 180, 0], "the range, with the automatic trigger (0)");
     assert.match(p.els[`ota-made-${kind}`].textContent, /ota_made/);
     assert.match(p.els[`ota-made-${kind}`].textContent, /ota_w_sleep/);
+    if (HAS[kind].range) assert.match(p.els[`ota-made-${kind}`].textContent, /ota_w_rangeAuto/, "and says it is automatic");
     assert.doesNotMatch(p.els[`ota-made-${kind}`].textContent, /ota_w_name|ota_w_ssid|ota_w_peer/);
   }
 });
@@ -230,6 +239,10 @@ test("the settings typed are the settings in the file, and are remembered", asyn
   type(p.els["ota-wmax-gate"], "3");
   type(p.els["ota-sleep-checkpoint"], "30");
   type(p.els["ota-cmin-checkpoint"], "40"); type(p.els["ota-cmax-checkpoint"], "150"); type(p.els["ota-cpct-checkpoint"], "60");
+  const auto = await downloaded(p, "checkpoint");
+  assert.deepEqual([...auto.items[3]], [40, 150, 0], "automatic is ticked: the percentage typed is not sent");
+  tick(p.els["ota-cauto-checkpoint"], false);
+  assert.equal(p.els["ota-cpct-checkpoint"].disabled, false, "untick it and the percentage can be typed");
   const g = await downloaded(p, "gate"), c = await downloaded(p, "checkpoint");
   assert.deepEqual([...g.items[1]], [60, 0]);
   assert.deepEqual([...g.items[2]], [0xDC, 0x05, 0xB8, 0x0B], "1.5 and 3 s as 1500 and 3000 ms");
@@ -240,6 +253,15 @@ test("the settings typed are the settings in the file, and are remembered", asyn
   assert.equal(again.els["ota-sleep-gate"].value, "60");
   assert.equal(again.els["ota-wmin-gate"].value, "1,5");
   assert.equal(again.els["ota-cmin-checkpoint"].value, "40");
+  assert.deepEqual([again.els["ota-cauto-checkpoint"].checked, again.els["ota-cpct-checkpoint"].value], [false, "60"], "the percentage, and that it is not automatic, are remembered");
+  assert.match(p.els["ota-made-checkpoint"].textContent, /ota_w_range\b/, "the page says the percentage went into the file");
+  tick(p.els["ota-cauto-checkpoint"], true);
+  const back = page({ stored: p.storage });
+  await settle();
+  assert.deepEqual([back.els["ota-cauto-checkpoint"].checked, back.els["ota-cpct-checkpoint"].value], [true, "60"], "automatic is remembered too, and the percentage waits behind it");
+  const old = page({ stored: { "detbmx-ota-tech": JSON.stringify({ checkpoint: { on: true, sleep: 30, cmin: "30", cmax: "180", cpct: "70" } }) } });
+  await settle();
+  assert.equal(old.els["ota-cauto-checkpoint"].checked, false, "settings saved before there was an automatic keep the percentage that was chosen");
 });
 
 test("untick the technical settings and the file is the program alone", async () => {
@@ -381,6 +403,7 @@ test("what is wrong is said, and nothing is handed over", async () => {
   for (const [kind, id, value, key] of cases) {
     const p = page();
     await settle();
+    if (id === "ota-cpct-checkpoint") tick(p.els["ota-cauto-checkpoint"], false);     // a percentage is only looked at when automatic is not ticked
     type(p.els[id], value);
     assert.equal(p.els[`ota-setmsg-${kind}`].textContent, key, id + " = " + value);
     assert.match(p.els[`ota-setmsg-${kind}`].className, /bad/);

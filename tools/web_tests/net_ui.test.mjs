@@ -34,6 +34,7 @@ function page(stored = {}, session = {}, href = BASE + "index.html?x=1#y") {
   els["idle-timer"].value = "15"; els["idle-gate"].value = "15";
   els["wait-min"] = element("wait-min", "1.2"); els["wait-max"] = element("wait-max", "2.7");
   els["set-min"] = element("set-min", "30"); els["set-max"] = element("set-max", "180"); els["set-pct"] = element("set-pct", "70");
+  els["set-auto"] = element("set-auto"); els["set-auto"].checked = true;      // the page starts with Automatic ticked
   for (const set of ["timer", "gate"]) for (const f of ["ssid", "pass", "msg", "eye"]) els[`net-${set}-${f}`] = element(`net-${set}-${f}`);
   for (const kind of ["display", "checkpoint", "light", "gate"]) for (const f of ["", "-msg", "-box"]) els[`net-name-${kind}${f}`] = element(`net-name-${kind}${f}`);
   const storage = { ...stored }, tab = { ...session }, hooks = {};

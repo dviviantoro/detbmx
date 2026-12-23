@@ -397,7 +397,9 @@ const settle = (sim) => run(sim, 9000);                       // long enough to 
   run(s, 3000);
   eq(s.sensorState(0), 'ready', 'after 5 s of standing still it is ready');
   eq(s.cross(0), true, 'and reports crossings');
-  ok(s.logs.some((m) => /^READY: normal distance 1750 mm, triggers below 1225 mm/.test(m)), 'its log says so');
+  ok(s.logs.some((m) => /^READY: normal distance 1750 mm, triggers below 1650 mm \(automatic/.test(m)), 'its log says so: automatic, 10 cm below the board');
+  eq(C.triggerLimit(1750), 1650, 'the limit of a board at 175 cm is 165 cm');
+  eq(C.triggerLimit(150), 75, 'and never farther below the board than half of its distance (15 cm board: 7.5 cm)');
 }
 
 { // both ready: nothing blinks, link page 1o2o

@@ -87,7 +87,8 @@
 
     // what is wrong with what is typed
     ota_badWait: ["The wait must be 0.5 to 8 seconds, the shortest not above the longest.", "Jeda harus 0,5 sampai 8 detik, yang tersingkat tidak lebih dari yang terlama."],
-    ota_badRange: ["Range: 10 to 250 cm, the first smaller than the second; trigger 10 to 95 %.", "Jangkauan: 10 sampai 250 cm, yang pertama lebih kecil dari yang kedua; pemicu 10 sampai 95 %."],
+    ota_badRange: ["Range: 10 to 250 cm, the first smaller than the second; trigger automatic, or 10 to 95 %.", "Jangkauan: 10 sampai 250 cm, yang pertama lebih kecil dari yang kedua; pemicu otomatis, atau 10 sampai 95 %."],
+    ota_autoOld: ["Automatic needs a checkpoint that already runs this version: a board with an older program refuses a file that has Automatic in it. For the first update of such a board untick the box above and type a percentage, or untick the technical settings.", "Otomatis memerlukan pos yang sudah memakai versi ini: papan dengan program lama menolak file yang berisi Otomatis. Untuk pembaruan pertama papan seperti itu, hilangkan centang di atas lalu isi persentase, atau hilangkan centang pengaturan teknis."],
     ota_passNoSsid: ["A password needs a hotspot name.", "Kata sandi butuh nama hotspot."],
     ota_badPeer: ["That is not a board address (example: A4:CF:12:9B:7E:02).", "Itu bukan alamat papan (contoh: A4:CF:12:9B:7E:02)."],
 
@@ -102,6 +103,7 @@
     ota_w_sleep: ["sleep time {x}", "waktu tidur {x}"],
     ota_w_wait: ["wait {x}", "jeda {x}"],
     ota_w_range: ["range {a}–{b} cm, trigger {c} %", "jangkauan {a}–{b} cm, pemicu {c} %"],
+    ota_w_rangeAuto: ["range {a}–{b} cm, trigger automatic", "jangkauan {a}–{b} cm, pemicu otomatis"],
     ota_w_name: ["new name {x}", "nama baru {x}"],
     ota_w_ssid: ["new hotspot {x}", "hotspot baru {x}"],
     ota_w_backup: ["old hotspot kept as backup", "hotspot lama disimpan sebagai cadangan"],

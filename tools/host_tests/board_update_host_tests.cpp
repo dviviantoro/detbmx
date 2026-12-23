@@ -432,6 +432,8 @@ static int bundles() {
     CHECK(verdict(CHECKPOINT, "checkpoint", cpHas, {rangeItem(30, 251, 70)}) == BundleVerdict::BadSetting && verdict(CHECKPOINT, "checkpoint", cpHas, {rangeItem(30, 180, 96)}) == BundleVerdict::BadSetting);
     CHECK(verdict(CHECKPOINT, "checkpoint", cpHas, {rangeItem(30, 180, 9)}) == BundleVerdict::BadSetting);
     CHECK(verdict(CHECKPOINT, "checkpoint", cpHas, {rangeItem(10, 250, 10)}) == BundleVerdict::Ok && verdict(CHECKPOINT, "checkpoint", cpHas, {rangeItem(10, 250, 95)}) == BundleVerdict::Ok);
+    // 0 = the automatic trigger; 1 to 9 % is still no share
+    CHECK(verdict(CHECKPOINT, "checkpoint", cpHas, {rangeItem(30, 180, 0)}) == BundleVerdict::Ok && verdict(CHECKPOINT, "checkpoint", cpHas, {rangeItem(30, 180, 1)}) == BundleVerdict::BadSetting);
     const uint8_t multicast[6] = {0x01, 2, 3, 4, 5, 6};
     CHECK(verdict(GATE, "gate", gateHas, {partnerItem(multicast)}) == BundleVerdict::BadSetting);
     CHECK(verdict(GATE, "gate", gateHas, {item(TAG_PARTNER, {1, 2, 3})}) == BundleVerdict::BadSetting);

@@ -127,7 +127,7 @@ There are two separate ways to put a program on a board, with two separate pages
 | Needs | a USB cable, Chrome or Edge on a computer | your phone's hotspot, any laptop or phone with a browser |
 | What it writes | **everything**: the program and all the board's settings, name and hotspot | the program and the **technical** settings; the **basic** ones only if you ask |
 
-**Technical settings** are the ones you tune between races: the sleep time (all four boards), the random wait before "go" (gate controller) and the board range and trigger share (checkpoint). **Basic settings** are the ones that say what the board *is*: its name, the hotspot it joins and the address of its partner (the light of a gate controller, the display of a checkpoint). An update changes the first, and leaves the second alone unless you open them on the Update page (a pop-up warns you first) and fill them in.
+**Technical settings** are the ones you tune between races: the sleep time (all four boards), the random wait before "go" (gate controller) and the board range and the trigger (checkpoint: automatic, or a fixed share). **Basic settings** are the ones that say what the board *is*: its name, the hotspot it joins and the address of its partner (the light of a gate controller, the display of a checkpoint). An update changes the first, and leaves the second alone unless you open them on the Update page (a pop-up warns you first) and fill them in.
 
 **First load, over USB** (the *Load programs* pages). Besides the program, the page writes the board's settings. In its box *Wi-Fi updates later (optional)* it also takes:
 
@@ -162,7 +162,7 @@ The board's own page shows only what matters while updating: which board it is (
 
 - The firmware is in [lib/board_update/](lib/board_update): `board_net.h` (the record, SHA-256 and the program check, no Arduino code so the host tests can compile it), `board_bundle.h` (the update file's header: reader and the limits of every setting), `board_update.cpp` (the Wi-Fi, mDNS and web server, and how a file is received), `update_page.h` (the board's page, English and Indonesian). Each program gives it a few functions (`boardupdate::Hooks`): what its partner is, how to read and save its settings, what to show.
 - The website: [docs/assets/net-ui.js](docs/assets/net-ui.js) (hotspot and names on the USB pages), [docs/assets/update-ui.js](docs/assets/update-ui.js) (the Update pages), [docs/assets/bundle.js](docs/assets/bundle.js) (builds the update file's header), the words in [docs/assets/i18n-net.js](docs/assets/i18n-net.js).
-- **The update file** (everything little-endian; described at the top of `board_bundle.h`): `"DBMU"`, version 1, kind of board (1 gate controller, 2 light, 3 display, 4 checkpoint), the settings' length (2) and the program's length (4), the program's SHA-256 (32), the settings as items *tag, length, data*, a CRC-16/CCITT-FALSE of all of that (2), then the program exactly as `docs/firmware/ota/<kind>.bin`. Items: `01` sleep time (minutes: 15, 30 or 60), `02` random wait (shortest and longest, ms, 500 to 8000), `03` range (from and to in cm, trigger %), `10` name and hotspot (number, hotspot, password, flags), `11` partner address (zero = forget). A program image starts with `0xE9` and an update file with `D`, so the board knows which it got from the first byte. Each item at most once; a board that has no such setting refuses the file.
+- **The update file** (everything little-endian; described at the top of `board_bundle.h`): `"DBMU"`, version 1, kind of board (1 gate controller, 2 light, 3 display, 4 checkpoint), the settings' length (2) and the program's length (4), the program's SHA-256 (32), the settings as items *tag, length, data*, a CRC-16/CCITT-FALSE of all of that (2), then the program exactly as `docs/firmware/ota/<kind>.bin`. Items: `01` sleep time (minutes: 15, 30 or 60), `02` random wait (shortest and longest, ms, 500 to 8000), `03` range (from and to in cm, trigger %; 0 = automatic), `10` name and hotspot (number, hotspot, password, flags), `11` partner address (zero = forget). A program image starts with `0xE9` and an update file with `D`, so the board knows which it got from the first byte. Each item at most once; a board that has no such setting refuses the file.
 - `tools/build-*.sh` publish every program alone as `docs/firmware/ota/<kind>.bin` and `<kind>.json` (`kind`, `version`, `build`, `size`, `sha256`, `file`; [tools/publish_ota.py](tools/publish_ota.py)). The Update page reads the manifests to show the version and to build the file; the file is made in the browser, so the website stays plain static files.
 - The image of the `net` area is `DBMN`, version 1, six length-prefixed texts (name, hotspot, password, old hotspot, its password, website) and a CRC-16/CCITT-FALSE; [docs/assets/net.js](docs/assets/net.js) builds it, `node tools/net-test.js` compiles the firmware's readers (`board_net.h` for the record, `board_bundle.h` for the update file) and checks that both sides agree, byte for byte, for every kind of board and every setting, also with every byte of a header damaged. The website text is always empty: nothing writes or uses it any more (the board's page used to fetch from it), and the field is kept so that the record stays as it is.
 - Try the board's page with no board: `node tools/mock-board.js gate 8080` serves the real page against a model of the board (it reads update files the same way).
@@ -508,7 +508,7 @@ flowchart LR
 
 1. It starts the VL53L0X in its **long-range profile** (`LONG_RANGE_MODE`, reaches about 2 m) and reads it continuously (about 33 ms per reading).
 2. **Getting ready.** Once a second it takes the middle value of that second's good readings. When 5 values in a row agree within 5 cm (`STILL_MM`) and their average is inside the checkpoint's range (30 to 180 cm unless changed, with 5 cm to spare at both ends), it is **ready**: that average is the **normal** distance, the board. Standing still for 5 s means the checkpoint, the board and the track are ready to race.
-3. **While ready**, something closer than a set share of the normal distance (**70 %** unless changed, see [Checkpoint settings](#checkpoint-settings)) for `CONFIRM_SAMPLES` (3) readings in a row counts as a crossing. A reading farther than usual never does. The **time** of the crossing is the first of those readings. Readings the sensor itself marks as failed are left out: in bright light it fails often and answers "nothing in range", which must not count as a rider. **While not ready it reports no crossings at all**, so carrying the board around does not start the timer.
+3. **While ready**, something closer than the normal distance by more than a **margin** (see [Checkpoint settings](#checkpoint-settings): worked out by the checkpoint itself unless a fixed share is chosen) for `CONFIRM_SAMPLES` (3) readings in a row counts as a crossing. A reading farther than usual never does. The **time** of the crossing is the first of those readings. Readings the sensor itself marks as failed are left out: in bright light it fails often and answers "nothing in range", which must not count as a rider. **While not ready it reports no crossings at all**, so carrying the board around does not start the timer.
 4. It sends a trigger packet over ESP-NOW, with that time on its own clock, to the timer it is registered to (sent 3 times, to survive a lost packet) and will not trigger again until the path is clear and 500 ms have passed.
 5. The normal distance follows slow drift. If the middle value is more than 10 cm (`MOVED_MM`) away from it, or there is no board at all, for 2 seconds in a row, the board was moved or taken away: not ready, until it stands still for 5 s again.
 6. Once a second it sends a **status packet** (heartbeat) with its battery voltage and percentage, its current **idle distance** (smoothed), whether it is **ready** and a **sensor fault flag**. The display uses this to know the checkpoint is connected and ready.
@@ -591,9 +591,22 @@ Notes:
 | Setting | Default | Range | Meaning |
 |---|---|---|---|
 | Board from / to | 30 / 180 cm | 10 - 250 cm, from < to | Where the board may stand (5 cm more or less at both ends). The checkpoint is **ready** once it has stood still there for 5 s |
-| Trigger | 70 % | 10 - 95 % | A crossing is something **closer than this share of the normal distance**. With the board at 150 cm: closer than 105 cm. Higher = more sensitive |
+| Trigger | **automatic** | automatic, or 10 - 95 % | A crossing is something **closer than the normal distance by more than a margin**. Automatic: the checkpoint works the margin out itself (below). A share: closer than this share of the normal distance, so with the board at 150 cm and 70 %, closer than 105 cm; higher = more sensitive |
 
-They are chosen on the website (*Load programs*, part C) and written into the checkpoint together with the timer's address, so each checkpoint can have its own. To change them later without installing again, send `set 30 180 70` over USB (the website's console has a button for it). Choosing the range outside what the sensor can reach only means the checkpoint never shows as ready.
+**The automatic margin.** The sensor's reading of the board is never steady: it jumps by a centimetre or two on a calm day and by many more in bright light, and a margin smaller than that would start races by itself. So once a second the checkpoint measures how much the board's readings jump (the distance from the middle reading to the 90th percentile, doubled, plus twice how far the middle reading lies from the normal distance) and keeps a margin of **twice that, at least 10 cm and at most half of the normal distance** (`include/triggerlimit.h`). It rises at once when the readings start to jump and falls back over about 10 s. Only the farther half of the readings counts, because a rider makes readings smaller and never bigger, so riders do not widen it. The log says what it chose: `READY: normal distance 1500 mm, triggers below 1400 mm (automatic: readings jump about 0 mm, margin 100 mm)`.
+
+Roughly, for a board at 150 cm (from a computer simulation of the algorithm, not from the real sensor):
+
+| The readings jump by (standard deviation) | Margin | Triggers below |
+|---|---|---|
+| under 1 cm (calm) | 10 cm | 140 cm |
+| 1.5 cm | about 12 cm | about 138 cm |
+| 3 cm | about 23 cm | about 127 cm |
+| 6 cm (bright light) | about 46 cm | about 104 cm |
+
+In that simulation 24 hours of nothing in the beam gave no crossing, with even, spiky and drifting noise of 0.5 to 6 cm; the factors (`AUTO_SPREAD_X` 2, `SPREAD_WANDER_X` 2, `AUTO_MARGIN_MIN_MM` 100) are a first guess for the real sensor and have not been tried on a real checkpoint. Something thin and far from the sensor may not change the reading at all (the sensor looks through a cone of about 25 degrees); that is the sensor, not the margin.
+
+They are chosen on the website (*Load programs*, part C) and written into the checkpoint together with the timer's address, so each checkpoint can have its own. To change them later without installing again, send `set 30 180 auto` (or `set 30 180 70` for a fixed share) over USB (the website's console has a button for it), or use the Update page. A checkpoint that was installed before there was an automatic trigger keeps the share it was given (70 %); a checkpoint given no settings uses automatic. A checkpoint with the older program refuses an update file that holds Automatic: for the first update of such a board, untick Automatic and type a percentage. Choosing the range outside what the sensor can reach only means the checkpoint never shows as ready.
 
 #### Low-battery warning
 
@@ -778,14 +791,14 @@ On the website, under the three parts of the timer set's *Load programs*, is one
 |---|---|---|
 | Display | `r` / `m` | reset the timer / next mode |
 | Checkpoint | `?` | show its address, timer, settings, ready state, battery |
-| Checkpoint | `set 30 180 70` | board range in cm and trigger percent; stored and used at once (ready again after 5 s) |
+| Checkpoint | `set 30 180 auto` | board range in cm and the trigger (`auto`, or a percent such as `70`); stored and used at once (ready again after 5 s) |
 | Checkpoint | `c` | start over: ready again after 5 s of standing still |
 | Checkpoint | `p 7C:DF:A1:00:42:18` / `p` | register that timer / forget it (settings are kept; restarts) |
 
 | Line in the log | Meaning |
 |---|---|
 | `status battery=3900 mV (63%) idle=1752 mm failed=2/30  READY normal=1750 mm` | every second: battery, distance seen now, readings the sensor marked as failed since the last line, ready state (or `not ready: still 3 of 5 s`, `not ready: board outside 30-180 cm`, `not ready: no board seen`) |
-| `READY: normal distance 1750 mm, triggers below 1225 mm` | the board is in place: ready to race |
+| `READY: normal distance 1750 mm, triggers below 1650 mm (automatic: ...)` | the board is in place: ready to race (a fixed share prints the line without the bracket) |
 | `NOT READY: the board moved, from 1750 to 1000 mm` | no longer ready (also `NOT READY: no board seen`) |
 | `TRIGGER seq=3 distance=640 baseline=1750 limit=1225` | a crossing: something at 640 mm, closer than the limit of 1225 mm |
 | `path clear again` | armed for the next crossing |
@@ -861,7 +874,9 @@ The port on macOS looks like `/dev/cu.usbmodemXXXX`. Do not use `/dev/cu.Bluetoo
 | `SEG_ACTIVE_HIGH`, `MSB_FIRST` | display | true, true | Shift register polarity and bit order |
 | `REVERSE_DIGITS` | display | true | Digit order (digit 1 = leftmost) |
 | `ROTATED_DIGITS_MASK` | display | `0x04` | Which digits are mounted upside down |
-| `TRIGGER_PCT_DEFAULT` | [protocol.h](include/protocol.h) | 70 | Trigger percent of a checkpoint that was given none |
+| `TRIGGER_PCT_DEFAULT` | [protocol.h](include/protocol.h) | 0 (automatic) | Trigger of a checkpoint that was given none (0 = automatic, else a percent of 10 to 95) |
+| `AUTO_SPREAD_X`, `SPREAD_WANDER_X` | [triggerlimit.h](include/triggerlimit.h) | 2, 2 | Automatic trigger: the margin is this many times the spread of the board's readings; the wander of the one-second middle reading counts this many times in that spread |
+| `AUTO_MARGIN_MIN_MM`, `AUTO_MARGIN_MAX_PCT` | [triggerlimit.h](include/triggerlimit.h) | 100, 50 | Automatic trigger: the margin is at least 10 cm and at most this percent of the normal distance |
 | `BOARD_MIN_MM_DEFAULT`, `BOARD_MAX_MM_DEFAULT` | [protocol.h](include/protocol.h) | 300, 1800 | Board range of a checkpoint that was given none |
 | `SLICE_MS` | checkpoint | 1000 | The readings of this long give one value (their median) |
 | `READY_SLICES` | checkpoint | 5 | Ready after this many of those values agree (5 s) |
@@ -930,8 +945,8 @@ The checkpoint prints `TRIGGER seq=... distance=... baseline=... limit=...` on i
 | Checkpoint prints "VL53L0X not found - check wiring (retrying)", display shows `E` | I2C wiring, wrong SDA/SCL pins, or no 3.3 V on the sensor. The checkpoint keeps retrying, no restart needed |
 | Display blinks and the link screen shows `r` | No board in place. Hold it still for 5 s; read the end of the checkpoint's `status` lines. Too far or nothing seen: re-aim, move the board closer, or change the range. Under bright light the long-range profile may not reach 1.8 m |
 | Whole display blinks | No checkpoint has been heard yet (power them) or neither is ready; see the link screen |
-| Checkpoint triggers constantly | Something keeps coming closer than the limit (grass, a flag, people): clear the beam, or lower the trigger percent |
-| Checkpoint never triggers | It is not ready (see `status`), or the runner does not come closer than the limit (see `READY: ... triggers below` in its log): raise the trigger percent, or move the checkpoint |
+| Checkpoint triggers constantly | Something keeps coming closer than the limit (grass, a flag, people): clear the beam. With a fixed share, lower it, or choose automatic |
+| Checkpoint never triggers | It is not ready (see `status`), or the runner does not come closer than the limit (see `READY: ... triggers below` in its log): move the checkpoint closer to the track. With a fixed share, raise it, or choose automatic |
 | The timer starts although nobody passed | Install the current checkpoint program (older ones counted failed readings as a rider). Then check that nobody moved a board and that neither the checkpoint nor its board shakes |
 | Link screen shows `1-2-` | The checkpoints are off, out of radio range, on a different channel, or run a program from before the radio power fix (install the display and both checkpoints again). Check each checkpoint's serial output for `status battery=...` lines |
 | A battery screen shows `--`, 0 or a wrong number | Divider not connected, wrong ADC pin, or wrong `BATTERY_DIVIDER_RATIO`. The checkpoint prints the voltage as `status battery=<mV>`; compare it with a multimeter |

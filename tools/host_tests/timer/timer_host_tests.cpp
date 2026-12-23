@@ -16,6 +16,7 @@
 #include "esp_partition.h"
 #include "esp_idf_version.h"
 #include "protocol.h"
+#include "triggerlimit.h"
 #include "battery.h"
 #include "radio.h"
 #include "idle_sleep.h"
@@ -501,11 +502,41 @@ int main() {
   check(!isReady(1), "without a board a checkpoint is not ready");
   check(!seen(CP2, 500), "and it reports no crossing");
 
-  // ---- how close something must come: by default closer than 70% of the normal distance ----
+  // ---- how close something must come: by default automatic, 10 cm below the normal distance when the readings are steady ----
+  boards[CP1].out.clear();
   bootAndWait(CP1, 1750);                            // nothing installed: the defaults
-  check(!seen(CP1, 1312), "something at 75% of the distance is not a crossing");
-  check(seen(CP1, 1140), "something at 65% of the distance is");
+  check(said(CP1, "triggers below 1650 mm (automatic"), "nothing installed: the trigger is automatic, 10 cm below a steady board");
+  check(!seen(CP1, 1700), "something 5 cm closer than the board is not a crossing");
+  check(seen(CP1, 1600), "something 15 cm closer is");
+  check(seen(CP1, 1140), "and so is something at 65% of the distance");
   check(!seen(CP1, 2500), "a reading farther than usual is not a crossing");
+
+  // ---- a margin that follows how much the readings jump ----
+  boards[CP2].out.clear();
+  bootAndWait(CP2, 1500);
+  check(seen(CP2, 1350), "steady readings: something 15 cm closer is a crossing");
+  boards[CP2].noiseMm = 40;                          // the light changes: the readings start to jump
+  runUntil(world + 12000);
+  check(isReady(1), "and the checkpoint stays ready");
+  check(!seen(CP2, 1400), "jumpy readings: something 10 cm closer is no crossing any more (the margin grew)");
+  check(seen(CP2, 1000), "but something 50 cm closer still is");
+  boards[CP2].noiseMm = 0;                           // the light is steady again
+  runUntil(world + 60000);
+  check(seen(CP2, 1350), "steady again: the margin shrinks back, 15 cm closer is a crossing again");
+
+  // ---- half an hour of nothing in bright light: not one crossing out of nothing ----
+  boot(CP1, world + 100, +30, 1200);
+  boards[CP1].noiseMm = 60;
+  boards[CP1].failEvery = 5;
+  runUntil(world + 9000);
+  check(isReady(0), "very jumpy readings (6 cm) still become ready");
+  const uint16_t quiet = first::seq;
+  int notReady = 0;
+  for (int i = 0; i < 1800; i++) { runUntil(world + 1000); notReady += !isReady(0); }
+  check(notReady == 0 && first::seq == quiet, "and nothing is reported in half an hour with nobody there");
+  check(seen(CP1, 300), "while a rider close to the checkpoint is still seen (in this light the margin can take half the distance)");
+  boards[CP1].noiseMm = 0;
+  boards[CP1].failEvery = 0;
 
   // ---- ready: the board stands still for 5 s between 30 and 180 cm ----
   bootAndWait(CP1, 1000, 4000);
@@ -541,7 +572,7 @@ int main() {
   check(!isReady(0), "moving the board ends ready within a few seconds");
   moveBoard(CP1, 1000, 7000);
   check(isReady(0), "ready again once it stands still at the new place");
-  check(!seen(CP1, 800) && seen(CP1, 650), "and the trigger works from the new distance");
+  check(!seen(CP1, 950) && seen(CP1, 800), "and the trigger works from the new distance");
   moveBoard(CP1, 8190, 4000);
   check(!isReady(0) && !seen(CP1, 500), "board taken away: not ready, no crossings");
 
@@ -570,8 +601,16 @@ int main() {
   install(CP2, 1);
   bootAndWait(CP2, 750);
   check(second::registered && second::target[0] == 0xAA, "an address-only record is still read");
-  check(seen(CP2, 500) && !seen(CP2, 600), "and it works with 70%");
+  check(seen(CP2, 500) && !seen(CP2, 700), "and it works with the automatic trigger");
   check(isReady(1), "and with the board range 30 to 180 cm");
+
+  // ---- the record can say "automatic" (0) or a share ----
+  install(CP2, 2, 0, 300, 1800);
+  bootAndWait(CP2, 750);
+  check(seen(CP2, 500) && !seen(CP2, 700), "a record with 0 % is the automatic trigger");
+  install(CP2, 2, 70, 300, 1800);
+  bootAndWait(CP2, 750);
+  check(!seen(CP2, 600) && seen(CP2, 500), "a record with 70 % keeps a fixed share (limit 52 cm)");
 
   // ---- changing them over USB ----
   type(CP2, "set 90 120 50");
@@ -586,8 +625,26 @@ int main() {
   check(second::registered && second::target[0] == 0xAA, "with the address still there");
   type(CP2, "set 200 100 70");
   type(CP2, "set 50 90 99");
+  type(CP2, "set 50 90 5");
+  type(CP2, "set 50 90 70x");
+  type(CP2, "set 50 90 -5");
+  type(CP2, "set 50 90 autumn");
   runUntil(world + 1500);
-  check(!seen(CP2, 450) && seen(CP2, 340), "settings that make no sense are refused");
+  check(!seen(CP2, 450) && seen(CP2, 340), "settings that make no sense are refused (a share must be 10 to 95, or auto)");
+  boards[CP2].out.clear();
+  type(CP2, "set 60 90 auto");
+  runUntil(world + 8000);
+  check(said(CP2, "trigger automatic") && !seen(CP2, 700) && seen(CP2, 600), "set 60 90 auto: the checkpoint works the margin out itself");
+  type(CP2, "set 60 90 50");
+  runUntil(world + 8000);
+  bootAndWait(CP2, 750);
+  check(!seen(CP2, 450) && seen(CP2, 340), "back to a share, and it survives a restart");
+  boards[CP2].out.clear();
+  type(CP2, "set 60 90 0");
+  runUntil(world + 8000);
+  check(said(CP2, "trigger automatic") && !seen(CP2, 700) && seen(CP2, 600), "0 means automatic too");
+  type(CP2, "set 60 90 50");
+  runUntil(world + 8000);
   type(CP2, "p");
   bootAndWait(CP2, 750);
   check(!second::registered && !seen(CP2, 450) && seen(CP2, 340), "forgetting the address keeps the settings");
