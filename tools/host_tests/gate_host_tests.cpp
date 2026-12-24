@@ -331,12 +331,14 @@ struct World {
     uint32_t now;
     std::vector<Board *> boards;
     Board b[3];
-    explicit World(int n, uint32_t start = 1000, int withoutSound = -1) : now(start) {
+    explicit World(int n, uint32_t start = 1000, int withoutSound = -1, uint32_t dropAtMs = gate::RunTiming{}.dropAtMs) : now(start) {
+        gate::RunTiming timing;
+        timing.dropAtMs = dropAtMs;
         for (int i = 0; i < n; i++) boards.push_back(&b[i]);
         for (int i = 0; i < n; i++) {
             b[i].bus = &boards;
             b[i].clock = &now;
-            b[i].ctl.begin(0x11u * (i + 1), i != withoutSound, gate::RunTiming{}, now);
+            b[i].ctl.begin(0x11u * (i + 1), i != withoutSound, timing, now);
         }
     }
     void run(uint32_t ms) {
@@ -380,8 +382,9 @@ static void runAlone() {
         assert(a.heard(Sound::Go) == 1);
         uint32_t go = a.heardAt(Sound::Go);
         w.run(900);
-        assert(a.releases.size() == 1 && a.releases[0] - go <= 1);                   // with the first beep
-        assert(a.lights.size() == 1 && a.lights[0] == a.releases[0]);                 // its light starts with the release
+        assert(a.lights.size() == 1 && a.lights[0] - go <= 1);                        // the light starts with the first beep
+        assert(a.releases.size() == 1 && a.releases[0] - go == 360);                  // the magnet with the green and the long tone
+        assert(a.releases[0] - a.lights[0] >= 240 && a.releases[0] - a.lights[0] <= 360);   // between second yellow and green
         w.run(4100);
         assert(a.holds.size() == 1 && a.holds[0] == a.releases[0] + 4000 && a.held && a.ctl.phase() == RunPhase::Idle);
     }
@@ -457,7 +460,7 @@ static void runTogether() {
             w.run(READY_MS + 4000 + 6000);
             for (Board *x : {&a, &b, &c}) {
                 assert(x->heard(Sound::Ready) == 1 && x->heard(Sound::Go) == 1);
-                assert(x->releases.size() == 1 && x->lights.size() == 1 && x->lights[0] == x->releases[0]);
+                assert(x->releases.size() == 1 && x->lights.size() == 1 && x->releases[0] - x->lights[0] == 360);
                 assert(x->holds.size() == 1 && x->held && x->ctl.phase() == RunPhase::Idle);
                 assert(x->releases[0] - a.releases[0] <= WIRE_MS + 1);                // together
             }
@@ -517,8 +520,66 @@ static void runTogether() {
     }
 }
 
+static void runRelease() {
+    using namespace gate;
+    {   // the release is a setting of its own: the light and the sound start together, the magnet dropAtMs later
+        for (uint32_t dropAt : {0u, 240u, 300u, 360u}) {
+            World w(1, 1000, -1, dropAt); Board &a = w.b[0];
+            w.run(10); w.hold(0, 600);
+            w.run(READY_MS + 2700 + 900);
+            assert(a.heard(Sound::Go) == 1 && a.lights.size() == 1 && a.releases.size() == 1);
+            uint32_t go = a.heardAt(Sound::Go);
+            assert(a.lights[0] - go <= 1);                                            // never delayed with the magnet
+            assert(a.releases[0] - go == dropAt || (dropAt == 0 && a.releases[0] - go <= 1));
+            assert(a.releases[0] - a.lights[0] <= dropAt + 1);
+            w.run(4100);
+            assert(a.holds.size() == 1 && a.holds[0] == a.releases[0] + 4000 && a.held);   // 4 s counted from the release
+        }
+    }
+    {   // the magnet is still held while the light runs red, yellow, yellow
+        World w(1); Board &a = w.b[0];
+        w.run(10); w.hold(0, 600);
+        while (a.heard(Sound::Go) == 0) w.run(1);
+        uint32_t go = a.heardAt(Sound::Go);
+        w.run(359 - (w.now - go));                                                    // 1 ms before the green
+        assert(w.now - go == 359 && a.lights.size() == 1 && a.releases.empty() && a.held && a.ctl.phase() == RunPhase::Go);
+        w.run(2);
+        assert(a.releases.size() == 1 && !a.held && a.ctl.phase() == RunPhase::Dropped);
+    }
+    {   // once the go tones play the gate drops, also if another controller claims to be master just then
+        World w(2); Board &a = w.b[0], &b = w.b[1];
+        w.run(3000); w.master(0);
+        w.hold(0, 600);
+        while (b.heard(Sound::Go) == 0) w.run(1);
+        w.run(100);
+        assert(b.ctl.phase() == RunPhase::Go && b.ctl.following() && b.lights.size() == 1 && b.releases.empty());
+        char claim[48];
+        formatRole(claim, sizeof(claim), 0x99u, BusRole::Master, 99);                 // a newer master than a
+        b.ctl.heardByte(w.now);
+        b.ctl.line(claim, w.now);
+        assert(b.ctl.phase() == RunPhase::Go && b.releases.empty());                  // not given up
+        w.run(2000);
+        assert(a.releases.size() == 1 && b.releases.size() == 1 && b.lights.size() == 1);
+        assert(b.releases[0] - b.lights[0] == 360);
+        assert(b.sounds.back().first != Sound::None || b.heard(Sound::Go) == 1);      // its sound was not cut
+    }
+    {   // before the go tones a master's new claim still stops a slave: the gate stays held
+        World w(2); Board &a = w.b[0], &b = w.b[1];
+        w.run(3000); w.master(0);
+        w.hold(0, 600); w.run(1500);
+        assert(b.ctl.phase() == RunPhase::Ready && b.ctl.following());
+        char claim[48];
+        formatRole(claim, sizeof(claim), 0x99u, BusRole::Master, 99);
+        b.ctl.heardByte(w.now);
+        b.ctl.line(claim, w.now);
+        assert(b.ctl.phase() == RunPhase::Idle && b.lights.empty());
+        w.run(READY_MS + 6000);
+        assert(a.releases.size() == 1 && b.releases.empty() && b.lights.empty() && b.held);
+    }
+}
+
 int main() {
     battery(); lightMessages(); lightView(); macAddress(); roleMessages(); runMessages(); busRole();
-    runAlone(); runChoosing(); runTogether();
+    runAlone(); runChoosing(); runTogether(); runRelease();
     puts("all gate host checks passed");
 }

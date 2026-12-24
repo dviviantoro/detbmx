@@ -189,27 +189,32 @@ const links = (w) => w.g.map((g) => g._lightLink());
   ok(w.g[0].magnet && w.g[1].magnet, 'the gates are still held');
   w.sim.advanceBy(5000);
   ok(w.g[0].audioPlaying(), 'the voice is still talking after 5 s');
-  ok(until(w.sim, () => drops(w).length === 2, 20000), 'both gates drop');
+  ok(until(w.sim, () => w.audio.filter((a) => a[2] === 'go').length === 2, 20000), 'both gates play the go sound');
+  const goClips = w.audio.filter((a) => a[2] === 'go');
+  const goAt = goClips[0][0];                                 // the go sound, and with it the light
   const delay = w.g[0].randomDelay;
   ok(delay >= 1200 && delay <= 2700, 'a random delay of 1.2 to 2.7 s', delay);
-  const d = drops(w);
   const expected = CFG.FOOT_HOLD_MS + CFG.BUTTON_DEBOUNCE_MS + CFG.READY_CLIP_MS + CFG.AUDIO_FLUSH_MS + delay;
-  ok(near(d[0].at - t1, expected, 30), 'release: after the voice and the delay', [d[0].at - t1, expected]);
-  ok(Math.abs(d[0].at - d[1].at) <= 10 && w.sim.dropSkew() <= 10, 'both gates drop within 10 ms', [d[0].at, d[1].at]);
-  const goClips = w.audio.filter((a) => a[2] === 'go');
-  ok(goClips.length === 2 && near(d[0].at - goClips[0][0], 0, 5), 'the magnet releases as the go sound starts', d[0].at - goClips[0][0]);
-  const goAt = d[0].at;
+  ok(near(goAt - t1, expected, 30), 'the go sound: after the voice and the delay', [goAt - t1, expected]);
+  ok(CFG.GATE_DROP_AT_MS >= 2 * CFG.LIGHT_STEP_MS && CFG.GATE_DROP_AT_MS <= 3 * CFG.LIGHT_STEP_MS, 'the release is between the second yellow and the green', CFG.GATE_DROP_AT_MS);
   w.sim.advanceTo(goAt + 20);
-  ok(w.l[0].rings.join() === 'true,false,false,false' && w.l[1].rings.join() === 'true,false,false,false', 'both lights start with the release: red on the top ring', [w.l[0].rings, w.l[1].rings]);
+  ok(w.l[0].rings.join() === 'true,false,false,false' && w.l[1].rings.join() === 'true,false,false,false', 'both lights start with the go sound, before the magnets let go: red on the top ring', [w.l[0].rings, w.l[1].rings]);
+  ok(w.g[0].magnet && w.g[1].magnet && drops(w).length === 0, 'the magnets are still held while the red is on');
   w.sim.advanceTo(goAt + CFG.LIGHT_STEP_MS + 30); ok(w.l[0].rings.join() === 'true,true,false,false', 'light 1: then yellow, one ring down', w.l[0].rings);
   w.sim.advanceTo(goAt + 2 * CFG.LIGHT_STEP_MS + 30); ok(w.l[0].rings.join() === 'true,true,true,false', 'light 1: yellow again');
+  ok(w.g[0].magnet && w.g[1].magnet && drops(w).length === 0, 'the magnets are still held at the second yellow');
+  ok(until(w.sim, () => drops(w).length === 2, 2000), 'both gates drop');
+  const d = drops(w);
+  ok(near(d[0].at - goAt, CFG.GATE_DROP_AT_MS, 5), 'the magnet releases GATE_DROP_AT_MS after the go sound starts', d[0].at - goAt);
+  ok(w.l[0].rings.join() === 'true,true,true,false' || w.l[0].rings.join() === 'true,true,true,true', 'at the release the light is between its second yellow and its green', w.l[0].rings);
+  ok(Math.abs(d[0].at - d[1].at) <= 10 && w.sim.dropSkew() <= 10, 'both gates drop within 10 ms', [d[0].at, d[1].at]);
   w.sim.advanceTo(goAt + 3 * CFG.LIGHT_STEP_MS + 30); ok(w.l[0].rings.join() === 'true,true,true,true', 'light 1: green at the bottom');
   w.sim.advanceTo(goAt + 5200); ok(w.l[0].rings.every(Boolean), 'the rings stay on for 5 s after green');
   w.sim.advanceTo(goAt + 5400); ok(w.l[0].rings.every((r) => !r), 'the rings go out 5 s after green', w.l[0].rings);
   ok(w.l[0].goCount === 1 && w.l[1].goCount === 1, 'each light ran once');
   ok(w.log.some((r) => r[0] === 1 && /\[ESP-NOW\] go delivered/.test(r[1])), 'the slave logs that go was delivered to its light');
   const held = w.events.filter((e) => e.type === 'held' && e.why === 'run');
-  ok(held.length === 2 && near(held[0].at - goAt, CFG.GATE_DROP_MS, 10), 'the magnets hold again 4 s after the release', held.map((e) => e.at - goAt));
+  ok(held.length === 2 && near(held[0].at - d[0].at, CFG.GATE_DROP_MS, 10), 'the magnets hold again 4 s after the release', held.map((e) => e.at - d[0].at));
   ok(w.g[0].magnet && w.g[1].magnet && idle(w), 'idle again, still master and slave');
   ok(doing(w).join() === 'master,slave', 'master and slave as before', doing(w));
 }
@@ -521,7 +526,7 @@ for (const loss of [5, 30]) {
 }
 
 // ------------------------------------------------------------------ the "go" sound, as the triggers need it
-// Magnet and light trigger as the sound starts, so the first beep has to start there too.
+// The light triggers as the sound starts, so the first beep has to start there too; the magnet comes GATE_DROP_AT_MS later.
 {
   const wavFile = fs.readFileSync(path.join(__dirname, '../data/go.wav'));
   const at = wavFile.indexOf('data', 12), n = wavFile.readUInt32LE(at + 4) / 2;     // 16 kHz, mono, 16 bit
@@ -534,7 +539,9 @@ for (const loss of [5, 30]) {
     if (quiet && level > 0.3) { beeps.push(i / 16); quiet = false; } else if (level < 0.15) quiet = true;
   }
   ok(beeps.length === 4, 'the go sound has four beeps', beeps);
-  ok(beeps[0] <= 20, 'the first beep starts with the sound, where magnet and light trigger', beeps[0]);
+  ok(beeps[0] <= 20, 'the first beep starts with the sound, where the light triggers', beeps[0]);
+  ok(near(beeps[3] - beeps[0], 3 * CFG.LIGHT_STEP_MS, 5) && CFG.GATE_DROP_AT_MS >= beeps[2] - beeps[0] && CFG.GATE_DROP_AT_MS <= beeps[3] - beeps[0] + 5,
+     'the magnet lets go between the third beep (second yellow) and the long tone (green)', [beeps, CFG.GATE_DROP_AT_MS]);
   ok(beeps.every((t, k) => near(t - beeps[0], k * CFG.LIGHT_STEP_MS, 5)), 'each light ring comes on with its beep', beeps);
   ok(near(n / 16, CFG.GO_CLIP_MS, 1), 'the simulator knows the length of the go sound', n / 16);
 }

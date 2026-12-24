@@ -43,7 +43,12 @@
 #define FOOT_HOLD_MS        500    // pedal must stay down this long to start a run
 #define MASTER_HOLD_MS      3000   // held this long with another controller connected: be the master
 #define SLAVE_AFTER_MS      1000   // a slave says so this long after the master has finished
-#define GATE_DROP_AT_MS     0      // ms from the start of the "go" clip to magnet and light. 0: with its first beep
+// The "go" clip is three short beeps 120 ms apart, then a long tone at 360 ms. The light starts with the first beep, at 0:
+// red, then yellow, yellow, green with each next beep. The magnet is released GATE_DROP_AT_MS after the clip starts: 360 is
+// the moment green and the long tone start, anything from 240 (second yellow) up to 360 is between the second yellow and
+// the green, and 0 is with the red. A magnet needs a few ms to let go, so lower this a little if the gate has to be seen
+// falling exactly with the green: film it in slow motion and compare.
+#define GATE_DROP_AT_MS     360
 #define GATE_DROP_MS        4000   // how long the magnet stays released
 // Random wait between the "ready" voice and "go": shortest and longest, ms, both included; the master picks one value
 // in between. These are the defaults: the website writes its own choice (0.5 to 8 s, see lib/gate_protocol/gate_wait.h)

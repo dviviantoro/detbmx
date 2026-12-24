@@ -8,7 +8,7 @@
 //                                  master has been chosen: a master sends the number of its own claim,
 //                                  the others the newest number they know.
 //   "bmx,<id>,C,<run>,<step>,"     the master's run number <run>. <step> 1: say "ready". 2: play the "go"
-//                                  tones now and release the magnet as they start.
+//                                  tones now (its light starts with them) and release the magnet dropAtMs later.
 //
 // Holding a pedal makes that controller the master and all others its slaves. Only the master's pedal
 // starts runs then. A slave that stops hearing its master (its cable unplugged, or the master off)

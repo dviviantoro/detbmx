@@ -9,7 +9,8 @@
 //     is the master and the others are its slaves. No gate starts before that.
 //   - Then only the master's pedal does anything, and its run happens on every controller.
 //
-//   Ready (voice) -> Wait (random) -> Go (tones) -> Dropped (magnet off, light started) -> Idle
+//   Ready (voice) -> Wait (random) -> Go (tones, and the light starts with the first beep) -> Dropped (magnet off, at
+//   dropAtMs: with the green and the long tone) -> Idle
 //
 // A slave waits in Ready for the master's "go". It never drops without having said "ready".
 
@@ -32,7 +33,9 @@ struct RunTiming {
     uint32_t masterHoldMs    = 3000;
     uint32_t slaveAfterMs    = 1000;    // a slave speaks this long after the master has finished
     uint32_t masterClipMs    = 1330;    // length of the "I am master" clip
-    uint32_t dropAtMs        = 0;       // release this long after the "go" clip starts: 0 = with its first beep
+    uint32_t dropAtMs        = 360;     // release the magnet this long after the "go" clip starts. The light starts with the
+                                        // clip (red with the first beep) and its green comes 360 ms later, with the long tone:
+                                        // 360 = the gate drops with the green, 0 = with the red
     uint32_t dropMs          = 4000;    // how long the magnet stays off
     uint32_t waitMinMs       = RANDOM_DELAY_MIN_MS;   // the random wait after the "ready" voice: shortest...
     uint32_t waitMaxMs       = RANDOM_DELAY_MAX_MS;   // ...and longest, both included
@@ -180,6 +183,7 @@ private:
         phase_ = RunPhase::Go;
         since_ = now;
         io_.play(Sound::Go);
+        io_.lightGo();                                        // red with the first beep, then one ring with each beep
     }
 
     // A slave: a step of the master's run.
@@ -201,9 +205,10 @@ private:
         }
     }
 
-    // Gives up a run before the release: the gate stays held. A released gate holds again on its own.
+    // Gives up a run before the go tones: the gate stays held. Once they play (and the light runs) the gate drops, as the
+    // riders have been told. A released gate holds again on its own.
     void abandon(const char *why) {
-        if (phase_ == RunPhase::Idle || phase_ == RunPhase::Dropped) return;
+        if (phase_ == RunPhase::Idle || phase_ == RunPhase::Go || phase_ == RunPhase::Dropped) return;
         phase_ = RunPhase::Idle;
         following_ = false;
         io_.play(Sound::None);
@@ -237,8 +242,7 @@ private:
                 break;
             case RunPhase::Go:
                 if (now - since_ < t_.dropAtMs) break;
-                io_.magnet(false);                            // the gate first, then its light
-                io_.lightGo();
+                io_.magnet(false);                            // its light has been running since the first beep
                 phase_ = RunPhase::Dropped;
                 since_ = now;
                 io_.log("[RUN] GO: gate released");

@@ -35,7 +35,7 @@ parse invalid
 parse invalid
 parse invalid
 
-# --- alone: half a second, voice, random wait, tones, release as they start, held again
+# --- alone: half a second, voice, random wait, tones with the light, release 360 ms later (with the green), held again
 A send bmx,1a2b3c4d,R,0,0,
 A log [PEDAL] let go too early
 state A idle role=0 connected=0 following=0
@@ -52,9 +52,9 @@ state A wait role=0 connected=0 following=0
 A send bmx,1a2b3c4d,R,0,0,
 A log [RUN] go tones
 A play go
+A light
 state A go role=0 connected=0 following=0
 A magnet release
-A light
 A log [RUN] GO: gate released
 state A dropped role=0 connected=0 following=0
 A send bmx,1a2b3c4d,R,0,0,
@@ -99,11 +99,11 @@ A send bmx,1a2b3c4d,R,1,1,
 A send bmx,1a2b3c4d,C,1,2,
 A log [RUN] go tones
 A play go
+A light
+A send bmx,1a2b3c4d,C,1,2,
 A send bmx,1a2b3c4d,C,1,2,
 A magnet release
-A light
 A log [RUN] GO: gate released
-A send bmx,1a2b3c4d,C,1,2,
 A send bmx,1a2b3c4d,R,1,1,
 A log [BUS] no other controller heard
 A magnet hold
@@ -124,9 +124,9 @@ state B ready role=2 connected=1 following=1
 B send bmx,5e6f7a8b,R,2,1,
 B log [RUN] go tones
 B play go
+B light
 B send bmx,5e6f7a8b,R,2,1,
 B magnet release
-B light
 B log [RUN] GO: gate released
 B log [ROLE] the master is not heard any more: this controller is on its own again
 B send bmx,5e6f7a8b,R,0,1,
@@ -177,8 +177,8 @@ A log [RUN] random wait 2000 ms
 A send bmx,1a2b3c4d,R,0,0,
 A log [RUN] go tones
 A play go
-A magnet release
 A light
+A magnet release
 A log [RUN] GO: gate released
 A send bmx,1a2b3c4d,R,0,0,
 A magnet hold

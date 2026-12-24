@@ -22,7 +22,7 @@
     FOOT_HOLD_MS: 500,         // the pedal must stay down this long to start a run
     MASTER_HOLD_MS: 3000,      // held this long with another controller connected: be the master
     SLAVE_AFTER_MS: 1000,      // a slave says so this long after the master has finished
-    GATE_DROP_AT_MS: 0,        // ms from the start of the "go" clip to magnet and light: 0 = with its first beep
+    GATE_DROP_AT_MS: 360,      // ms from the start of the "go" clip to the magnet: 360 = with the green and the long tone. The light starts at 0
     FOLLOW_TIMEOUT_MS: 15000,  // a slave gives up a run when no "go" comes
     BUTTON_DEBOUNCE_MS: 30,
     PEER_GRACE_MS: 5000,       // after power-up "no other controller" is purple, not yellow
@@ -265,6 +265,7 @@
     this.phase = PH_GO;
     this.since = now >>> 0;
     this.io.play('go');
+    this.io.lightGo();                                  // red with the first beep, then one ring with each beep
   };
   RunController.prototype._follow = function (m, now) {
     if (m.step === STEP_READY) {
@@ -279,7 +280,7 @@
     } else if (this.following && this.phase === PH_READY && m.run === this.run) this._go(now);
   };
   RunController.prototype._abandon = function (why) {
-    if (this.phase === PH_IDLE || this.phase === PH_DROPPED) return;
+    if (this.phase === PH_IDLE || this.phase === PH_GO || this.phase === PH_DROPPED) return;   // once the tones play, the gate drops
     this.phase = PH_IDLE;
     this.following = false;
     this.io.play('none');
@@ -302,8 +303,7 @@
         break;
       case PH_GO:
         if (gone < CFG.GATE_DROP_AT_MS) break;
-        this.io.magnet(false);
-        this.io.lightGo();
+        this.io.magnet(false);                          // its light has been running since the first beep
         this.phase = PH_DROPPED; this.since = now >>> 0;
         this.io.log('[RUN] GO: gate released');
         break;
