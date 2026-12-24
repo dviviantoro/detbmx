@@ -1,6 +1,6 @@
 {
   "name": "DetBMX display unit",
-  "version": "2026.12.24-750266e",
+  "version": "2026.12.24-d595869",
   "builds": [
     { "chipFamily": "ESP32-C3", "parts": [ { "path": "display.bin", "offset": 0 } ] }
   ]
