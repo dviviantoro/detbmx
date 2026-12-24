@@ -35,7 +35,7 @@ parse invalid
 parse invalid
 parse invalid
 
-# --- alone: half a second, voice, random wait, tones with the light, release 360 ms later (with the green), held again
+# --- alone: half a second, voice, random wait, tones with the light, release 320 ms later (between the second yellow and the green), held again
 A send bmx,1a2b3c4d,R,0,0,
 A log [PEDAL] let go too early
 state A idle role=0 connected=0 following=0

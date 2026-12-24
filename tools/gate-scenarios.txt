@@ -35,7 +35,7 @@ parse bmx,12345678,C,,1,
 parse xbmx,12345678,R,1,1,
 parse bmx_light,1,
 
-# --- alone: half a second, voice, random wait, tones with the light, release 360 ms later (with the green), held again
+# --- alone: half a second, voice, random wait, tones with the light, release 320 ms later (between the second yellow and the green), held again
 new A 1a2b3c4d 1 0
 update A 0
 pedal A 0 10
@@ -56,13 +56,13 @@ state A 7100
 update A 9799
 update A 9800
 state A 9800
-update A 10159
-update A 10160
-state A 10160
+update A 10119
+update A 10120
+state A 10120
 pedal A 1 11000
-update A 14159
-update A 14160
-state A 14160
+update A 14119
+update A 14120
+state A 14120
 tick A 15000 16000 100
 state A 16000
 

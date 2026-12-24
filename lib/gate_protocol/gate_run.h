@@ -10,7 +10,7 @@
 //   - Then only the master's pedal does anything, and its run happens on every controller.
 //
 //   Ready (voice) -> Wait (random) -> Go (tones, and the light starts with the first beep) -> Dropped (magnet off, at
-//   dropAtMs: with the green and the long tone) -> Idle
+//   dropAtMs: between the second yellow and the green) -> Idle
 //
 // A slave waits in Ready for the master's "go". It never drops without having said "ready".
 
@@ -33,9 +33,10 @@ struct RunTiming {
     uint32_t masterHoldMs    = 3000;
     uint32_t slaveAfterMs    = 1000;    // a slave speaks this long after the master has finished
     uint32_t masterClipMs    = 1330;    // length of the "I am master" clip
-    uint32_t dropAtMs        = 360;     // release the magnet this long after the "go" clip starts. The light starts with the
+    uint32_t dropAtMs        = 320;     // release the magnet this long after the "go" clip starts. The light starts with the
                                         // clip (red with the first beep) and its green comes 360 ms later, with the long tone:
-                                        // 360 = the gate drops with the green, 0 = with the red
+                                        // 240..360 = between the second yellow and the green, 0 = with the red. 320 leaves 40 ms
+                                        // for the magnet's own lag, so the gate falls about with the green
     uint32_t dropMs          = 4000;    // how long the magnet stays off
     uint32_t waitMinMs       = RANDOM_DELAY_MIN_MS;   // the random wait after the "ready" voice: shortest...
     uint32_t waitMaxMs       = RANDOM_DELAY_MAX_MS;   // ...and longest, both included

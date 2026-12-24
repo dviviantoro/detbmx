@@ -4,7 +4,7 @@ Two products that work on their own and fit together on a BMX start hill:
 
 | | Gate controller | Timer set |
 |---|---|---|
-| What it does | Starts the run: a voice says "ready", a random 1.2 to 2.7 s wait, the "go" tones play and the light towers run red, yellow, yellow, green from the top down, and the gates drop together with the green | Times the run: ride through the first checkpoint and the clock starts, through the second and it stops, a big 7-segment display shows the time |
+| What it does | Starts the run: a voice says "ready", a random 1.2 to 2.7 s wait, the "go" tones play and the light towers run red, yellow, yellow, green from the top down, and the gates drop together just before the green | Times the run: ride through the first checkpoint and the clock starts, through the second and it stops, a big 7-segment display shows the time |
 | Devices | 2 gate controllers and 2 light indicators (all ESP32-C3) | 1 display unit and 2 checkpoints (all ESP32-C3, the checkpoints with a VL53L0X) |
 | Link | RS-485 cable between the two controllers, ESP-NOW radio from each controller to its own light | ESP-NOW radio only |
 | Section | [Gate controller](#gate-controller) | [Timer set](#timer-set-7-segment-display--esp-now-checkpoints) |
@@ -201,7 +201,7 @@ Then, for every start:
 2. **Hold the master's pedal for 0.5 s.** The slave's pedal does nothing.
 3. Every controller plays the **"ready" voice** (about 5.5 s).
 4. The master waits a random **1.2 to 2.7 s** (set on the website before loading the controller, 0.5 to 8 s), then tells the others to go.
-5. **Go:** every controller starts the tones and, at the same moment, sends "go" by radio to **its own light indicator** (rings light from the top down: red, yellow, yellow, green, one with each beep, 120 ms apart). It releases its magnet (the gate drops) `GATE_DROP_AT_MS` = 360 ms after the tones start: with the green and the long tone, so the gate drops between the second yellow and the green and not with the red. The beeps give no countdown: the only warning is the "ready" voice and the random wait.
+5. **Go:** every controller starts the tones and, at the same moment, sends "go" by radio to **its own light indicator** (rings light from the top down: red, yellow, yellow, green, one with each beep, 120 ms apart). It releases its magnet (the gate drops) `GATE_DROP_AT_MS` = 320 ms after the tones start: between the second yellow (240 ms) and the green with the long tone (360 ms), not with the red. It is 40 ms before the green on purpose, because a magnet needs a few ms to let go: the gate is meant to be seen falling about with the green. The beeps give no countdown: the only warning is the "ready" voice and the random wait.
 6. After **4 s** the magnet is energized again, so the gate can be lifted back and sticks. The lights go off 5 s after green.
 
 | Situation | What a pedal does |
@@ -324,7 +324,7 @@ pio device monitor -e gate_controller_test    # every press and magnet change is
 
 | Do this | What happens |
 |---|---|
-| Hold the pedal 0.5 s | "Ready" voice, random wait of 1.2 to 2.7 s, three short beeps and one long tone. The light starts with the first beep (red); the magnet releases 360 ms later, with the long tone (green), and holds again 4 s after that |
+| Hold the pedal 0.5 s | "Ready" voice, random wait of 1.2 to 2.7 s, three short beeps and one long tone. The light starts with the first beep (red); the magnet releases 320 ms later, just before the long tone (green), and holds again 4 s after that |
 | Press volume up | One step louder (up to 10), with a tone higher than the last |
 | Press volume down | One step quieter (down to 1), with a tone lower than the last |
 | Do nothing | The serial monitor prints the battery voltage and its level (good, medium, low, critical) every 5 s, and at once when the level changes |
@@ -411,7 +411,7 @@ Set in [src/gate_controller/config.h](src/gate_controller/config.h), [src/light_
 | `FOOT_HOLD_MS` | 500 | How long the pedal must be held to start a run |
 | `MASTER_HOLD_MS` | 3000 | Held this long with another controller connected: this one is the master |
 | `SLAVE_AFTER_MS` | 1000 | A slave says "I am slave" this long after the master has finished |
-| `GATE_DROP_AT_MS` | 360 | Time from the start of the "go" clip to the magnet's release. The light does not wait for it: it starts with the first beep. 360 = with the long tone and the green; 240 = with the second yellow; 0 = with the red. A magnet needs a few ms to let go: lower this a little if the gate has to be seen falling exactly with the green (film it in slow motion), and rebuild the gate controllers |
+| `GATE_DROP_AT_MS` | 320 | Time from the start of the "go" clip to the magnet's release. The light does not wait for it: it starts with the first beep. 360 = with the long tone and the green; 240 = with the second yellow; 0 = with the red. 320 allows 40 ms for the magnet to let go (not measured on a real gate): film the gate in slow motion, raise this if it falls before the green and lower it if after, then rebuild the gate controllers |
 | `GATE_DROP_MS` | 4000 | How long the magnet stays released |
 | `FOLLOW_TIMEOUT_MS` | 15000 | A slave gives up a run when the master's "go" never comes |
 | `GATE_WAIT_MIN_MS`, `GATE_WAIT_MAX_MS` (gate controller `config.h`) | 1200, 2700 | The random wait between the "ready" voice and "go", chosen by the master. Only for a program installed without the website: the website's two fields (0.5 to 8 s) win over it. The build refuses values outside 0.5 to 8 s, because the slaves give up after 15 s and the "ready" voice takes 5.5 s of it |

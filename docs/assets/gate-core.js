@@ -22,7 +22,7 @@
     FOOT_HOLD_MS: 500,         // the pedal must stay down this long to start a run
     MASTER_HOLD_MS: 3000,      // held this long with another controller connected: be the master
     SLAVE_AFTER_MS: 1000,      // a slave says so this long after the master has finished
-    GATE_DROP_AT_MS: 360,      // ms from the start of the "go" clip to the magnet: 360 = with the green and the long tone. The light starts at 0
+    GATE_DROP_AT_MS: 320,      // ms from the start of the "go" clip to the magnet: 240..360 = between the second yellow and the green (360). The light starts at 0
     FOLLOW_TIMEOUT_MS: 15000,  // a slave gives up a run when no "go" comes
     BUTTON_DEBOUNCE_MS: 30,
     PEER_GRACE_MS: 5000,       // after power-up "no other controller" is purple, not yellow

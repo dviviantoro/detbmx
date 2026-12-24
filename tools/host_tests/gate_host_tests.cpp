@@ -383,7 +383,7 @@ static void runAlone() {
         uint32_t go = a.heardAt(Sound::Go);
         w.run(900);
         assert(a.lights.size() == 1 && a.lights[0] - go <= 1);                        // the light starts with the first beep
-        assert(a.releases.size() == 1 && a.releases[0] - go == 360);                  // the magnet with the green and the long tone
+        assert(a.releases.size() == 1 && a.releases[0] - go == 320);                  // the magnet 40 ms before the green and the long tone
         assert(a.releases[0] - a.lights[0] >= 240 && a.releases[0] - a.lights[0] <= 360);   // between second yellow and green
         w.run(4100);
         assert(a.holds.size() == 1 && a.holds[0] == a.releases[0] + 4000 && a.held && a.ctl.phase() == RunPhase::Idle);
@@ -460,7 +460,7 @@ static void runTogether() {
             w.run(READY_MS + 4000 + 6000);
             for (Board *x : {&a, &b, &c}) {
                 assert(x->heard(Sound::Ready) == 1 && x->heard(Sound::Go) == 1);
-                assert(x->releases.size() == 1 && x->lights.size() == 1 && x->releases[0] - x->lights[0] == 360);
+                assert(x->releases.size() == 1 && x->lights.size() == 1 && x->releases[0] - x->lights[0] == 320);
                 assert(x->holds.size() == 1 && x->held && x->ctl.phase() == RunPhase::Idle);
                 assert(x->releases[0] - a.releases[0] <= WIRE_MS + 1);                // together
             }
@@ -523,7 +523,7 @@ static void runTogether() {
 static void runRelease() {
     using namespace gate;
     {   // the release is a setting of its own: the light and the sound start together, the magnet dropAtMs later
-        for (uint32_t dropAt : {0u, 240u, 300u, 360u}) {
+        for (uint32_t dropAt : {0u, 240u, 300u, 320u, 360u}) {
             World w(1, 1000, -1, dropAt); Board &a = w.b[0];
             w.run(10); w.hold(0, 600);
             w.run(READY_MS + 2700 + 900);
@@ -541,8 +541,8 @@ static void runRelease() {
         w.run(10); w.hold(0, 600);
         while (a.heard(Sound::Go) == 0) w.run(1);
         uint32_t go = a.heardAt(Sound::Go);
-        w.run(359 - (w.now - go));                                                    // 1 ms before the green
-        assert(w.now - go == 359 && a.lights.size() == 1 && a.releases.empty() && a.held && a.ctl.phase() == RunPhase::Go);
+        w.run(319 - (w.now - go));                                                    // 1 ms before the release
+        assert(w.now - go == 319 && a.lights.size() == 1 && a.releases.empty() && a.held && a.ctl.phase() == RunPhase::Go);
         w.run(2);
         assert(a.releases.size() == 1 && !a.held && a.ctl.phase() == RunPhase::Dropped);
     }
@@ -560,7 +560,7 @@ static void runRelease() {
         assert(b.ctl.phase() == RunPhase::Go && b.releases.empty());                  // not given up
         w.run(2000);
         assert(a.releases.size() == 1 && b.releases.size() == 1 && b.lights.size() == 1);
-        assert(b.releases[0] - b.lights[0] == 360);
+        assert(b.releases[0] - b.lights[0] == 320);
         assert(b.sounds.back().first != Sound::None || b.heard(Sound::Go) == 1);      // its sound was not cut
     }
     {   // before the go tones a master's new claim still stops a slave: the gate stays held
