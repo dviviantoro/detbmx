@@ -445,8 +445,8 @@ async function browser() {
   await home.ev('document.querySelector(".hw-teaser a.btn.ghost").click()');
   await home.until('document.getElementById("step-hardware").hidden===false', 'the cases link opens the page');
   await home.until('document.getElementById("hw-loading").hidden===true && /Outside/.test(document.getElementById("hw-side").textContent)', 'the case after the link');
-  await sleep(300);
-  ok(await home.ev('Math.abs(document.getElementById("hw-cases-sec").getBoundingClientRect().top)<200'), 'the cases link scrolls to the cases');
+  // the page scrolls smoothly: wait for it to arrive instead of guessing how long that takes (300 ms was not always enough)
+  ok(await home.until('Math.abs(document.getElementById("hw-cases-sec").getBoundingClientRect().top)<200', 'the cases link scrolls to the cases', 5000), 'the cases link scrolls to the cases');
   ok(await home.ev('document.title') === 'Hardware · Cases · DetBMX', 'the tab title');
   await home.ev('location.hash="#timer"');
   await home.until('document.getElementById("step-hardware").hidden===true', 'leaving the page hides it');
