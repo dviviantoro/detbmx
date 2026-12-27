@@ -20,7 +20,7 @@
     hw_title: ["Circuit boards and 3D cases", "Papan sirkuit dan casing 3D"],
     hw_intro: ["Circuit boards and printable cases for the gate set and the timer set. Look at them here, or download the files.", "Papan sirkuit dan casing cetak untuk set gerbang dan set timer. Lihat di sini, atau unduh filenya."],
     hw_statusTitle: ["Read this first.", "Baca ini dulu."],
-    hw_status: ["Nothing here has been built, powered or printed. A program laid out and checked the boards (the circuit matches the schematic, KiCad and JLCPCB rules pass). No person has reviewed a layout, and nothing was uploaded to JLCPCB. Measure every part you buy against the drawings before you order or print.", "Belum ada yang dirakit, dinyalakan, atau dicetak di sini. Sebuah program yang menata dan memeriksa papan (rangkaian sesuai skema, aturan KiCad dan JLCPCB lolos). Belum ada orang yang meninjau tata letak, dan belum ada yang diunggah ke JLCPCB. Ukur setiap komponen yang kamu beli terhadap gambar sebelum memesan atau mencetak."],
+    hw_status: ["Nothing here has been built, powered or printed. A program laid out and checked the boards; no person has reviewed a layout, and nothing was uploaded to JLCPCB. Measure every part you buy against the drawings before you order or print.", "Belum ada yang dirakit, dinyalakan, atau dicetak di sini. Sebuah program yang menata dan memeriksa papan; belum ada orang yang meninjau tata letak, dan belum ada yang diunggah ke JLCPCB. Ukur setiap komponen yang kamu beli terhadap gambar sebelum memesan atau mencetak."],
 
     hw_variantLabel: ["Which set", "Set yang mana"],
     hw_modular: ["Modular", "Modular"],

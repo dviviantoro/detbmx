@@ -41,7 +41,7 @@
     g_try2: ["Press pedal 1: both gates start. Pedal 2 does nothing.", "Tekan pedal 1: kedua gerbang mulai. Pedal 2 tidak berbuat apa-apa."],
     g_try3: ["Pull the orange cable. After a few seconds the slave works alone again.", "Cabut kabel oranye. Beberapa detik kemudian slave bekerja sendiri lagi."],
     g_try4: ["After a run the magnets come back on. Click a fallen gate to lift it.", "Setelah lari, magnet menyala lagi. Klik gerbang yang jatuh untuk mengangkatnya."],
-    g_try5: ["Break things in the box below: a flat battery, missing sounds, a silent light.", "Rusak-rusakkan di kotak bawah: baterai habis, suara hilang, lampu tak menjawab."],
+    g_try5: ["Break things in the box below: a flat battery, missing sounds, a silent light.", "Rusak sesuatu di kotak bawah: baterai habis, suara hilang, lampu tidak menjawab."],
     g_probHint: ["Same as clicking the 3D model, plus batteries, sound files, pairing and clock speed.", "Sama seperti mengeklik model 3D, ditambah baterai, file suara, pemasangan, dan kecepatan jam."],
     g_lightPower: ["Its light indicator on", "Indikator lampunya nyala"],
     g_lightBatt: ["Its light's battery", "Baterai lampunya"],
