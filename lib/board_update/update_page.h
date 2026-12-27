@@ -17,26 +17,26 @@
 static const char UPDATE_PAGE[] PROGMEM = R"HTML(<!doctype html><html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>DetBMX</title>
 <style>
-:root{color-scheme:dark}
+:root{color-scheme:light}
 *{box-sizing:border-box}
-body{font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#090a0e;color:#f5f4f0;margin:0 auto;padding:16px;max-width:640px;-webkit-font-smoothing:antialiased}
+body{font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#fff;color:#101318;margin:0 auto;padding:16px;max-width:640px;-webkit-font-smoothing:antialiased}
 .top{display:flex;align-items:center;justify-content:space-between;margin:0 0 20px}
-.brand{display:inline-flex;align-items:center;gap:10px;font-style:italic;font-weight:800;font-size:18px;letter-spacing:-.01em}.brand b{color:#ffd60a}
+.brand{display:inline-flex;align-items:center;gap:10px;font-style:italic;font-weight:800;font-size:18px;letter-spacing:-.01em}.brand b{box-shadow:inset 0 -.3em 0 #ffd60a}
 .logo{display:grid;place-items:center;width:32px;height:32px;border-radius:9px;background:#ffd60a}
 h1{font-style:italic;font-weight:800;font-size:26px;line-height:1.1;letter-spacing:-.02em;margin:0 0 10px;word-break:break-word}
-h2{font-size:11.5px;letter-spacing:.12em;text-transform:uppercase;color:#a4acb9;margin:0 0 10px}
-.card{border:1px solid rgba(255,255,255,.08);border-radius:18px;padding:16px 18px;margin:12px 0;background:#12151c}
-.sub{color:#a4acb9;margin:0 0 6px}
-.tag{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.08em;line-height:1;background:rgba(255,214,10,.12);color:#ffd60a;padding:5px 9px;border-radius:999px;box-shadow:inset 0 0 0 1px rgba(255,214,10,.35);margin-right:6px}
-dl{display:grid;grid-template-columns:7.5em 1fr;gap:6px 12px;margin:0}dt{color:#a4acb9}dd{margin:0;overflow-wrap:anywhere}
-a{color:#f5f4f0;text-decoration-color:#ffd60a;text-underline-offset:3px}
-button,.btn{font:inherit;font-weight:700;border:0;background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14);color:#f5f4f0;border-radius:12px;padding:12px 20px;cursor:pointer;display:inline-block}
+h2{font-size:11.5px;letter-spacing:.12em;text-transform:uppercase;color:#596273;margin:0 0 10px}
+.card{border:1px solid #e6e8ed;border-radius:18px;padding:16px 18px;margin:12px 0;background:#f6f7f9}
+.sub{color:#596273;margin:0 0 6px}
+.tag{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.08em;line-height:1;background:rgba(255,214,10,.22);color:#101318;padding:5px 9px;border-radius:999px;box-shadow:inset 0 0 0 1px #f0bf00;margin-right:6px}
+dl{display:grid;grid-template-columns:7.5em 1fr;gap:6px 12px;margin:0}dt{color:#596273}dd{margin:0;overflow-wrap:anywhere}
+a{color:#101318;text-decoration-color:#f0bf00;text-decoration-thickness:2px;text-underline-offset:3px}
+button,.btn{font:inherit;font-weight:700;border:0;background:#fff;box-shadow:inset 0 0 0 1px #d2d6de;color:#101318;border-radius:12px;padding:12px 20px;cursor:pointer;display:inline-block}
 button.pri,.btn.pri{background:#ffd60a;color:#0b0d11;box-shadow:none}button:disabled,.btn.off{opacity:.45;cursor:default}
-button.lnk{background:rgba(255,255,255,.06);box-shadow:none;color:#a4acb9;padding:7px 13px;border-radius:999px;font-size:12.5px;letter-spacing:.06em}
-.ok{color:#2ee59d}.bad{color:#ff6b57}.warn{color:#ffd60a}p{margin:6px 0}
-progress{-webkit-appearance:none;appearance:none;display:block;width:100%;height:8px;margin-top:12px;border:0;border-radius:99px;overflow:hidden;background:rgba(255,255,255,.1);color:#ffd60a}
-progress::-webkit-progress-bar{background:rgba(255,255,255,.1)}progress::-webkit-progress-value{background:#ffd60a}progress::-moz-progress-bar{background:#ffd60a}
-.small{font-size:13px;color:#a4acb9}
+button.lnk{background:#eceef2;box-shadow:none;color:#596273;padding:7px 13px;border-radius:999px;font-size:12.5px;letter-spacing:.06em}
+.ok{color:#0b7a4a}.bad{color:#c2321d}.warn{color:#8f6500}p{margin:6px 0}
+progress{-webkit-appearance:none;appearance:none;display:block;width:100%;height:8px;margin-top:12px;border:0;border-radius:99px;overflow:hidden;background:#e3e6eb;color:#ffd60a}
+progress::-webkit-progress-bar{background:#e3e6eb}progress::-webkit-progress-value{background:#ffd60a}progress::-moz-progress-bar{background:#ffd60a}
+.small{font-size:13px;color:#596273}
 #upd-res{white-space:pre-line}
 [hidden]{display:none!important}
 </style></head><body>
