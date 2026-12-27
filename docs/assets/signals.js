@@ -141,7 +141,7 @@
       var tint = level === Core.BAT_GOOD ? ['#2ee59d', 'sg_green'] : level === Core.BAT_MEDIUM ? ['#ffc414', 'sg_yellow'] :
                  level === Core.BAT_LOW ? ['#ff3b30', 'sg_red'] : ['#ff3b30', 'sg_redBlink'];
       var bar = '';
-      for (var i = 0; i < 12; i++) bar += '<i style="background:' + (i < n ? tint[0] : COLORS.off) + '"></i>';
+      for (var i = 0; i < 12; i++) bar += i < n ? '<i style="background:' + tint[0] + '"></i>' : '<i class="off"></i>';   // an unlit LED is drawn by the stylesheet
       return '<tr><td><span class="ledbar' + (level === Core.BAT_CRITICAL ? ' blink' : '') + '">' + bar + '</span> <b>' + n + '</b></td><td>' +
              (n === 12 ? t('sg_orMore') : n === 1 ? t('sg_below', { v: num(v) }) : t('sg_about', { v: num(v) })) + '</td><td>' + t(tint[1]) + '</td></tr>';
     });
