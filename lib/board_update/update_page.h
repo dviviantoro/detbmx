@@ -18,20 +18,29 @@ static const char UPDATE_PAGE[] PROGMEM = R"HTML(<!doctype html><html><head><met
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>DetBMX</title>
 <style>
 :root{color-scheme:dark}
-body{font:15px/1.45 system-ui,sans-serif;background:#0b0e13;color:#e8ecf2;margin:0 auto;padding:16px;max-width:660px}
-h1{font-size:21px;margin:0 0 2px}h2{font-size:12px;letter-spacing:.09em;text-transform:uppercase;color:#f5c400;margin:0 0 8px}
-.card{border:1px solid #2a3140;border-radius:10px;padding:12px 14px;margin:12px 0;background:#121722}
-.sub{color:#93a0b5;margin:0 0 8px}.tag{font-size:11px;background:#16365f;color:#7db7ff;padding:2px 7px;border-radius:5px;vertical-align:middle}
-dl{display:grid;grid-template-columns:7.5em 1fr;gap:3px 10px;margin:0}dt{color:#93a0b5}dd{margin:0;word-break:break-all}
-button,.btn{font:inherit;border:1px solid #394258;background:#1b2231;color:#e8ecf2;border-radius:8px;padding:8px 14px;cursor:pointer;display:inline-block}
-button.pri,.btn.pri{background:#f5c400;color:#1b1500;border-color:#f5c400;font-weight:700}button:disabled,.btn.off{opacity:.45;cursor:default}
-button.lnk{background:none;border:0;color:#7db7ff;padding:2px 6px}
-.ok{color:#43d9a0}.bad{color:#ff7b72}.warn{color:#f5c400}p{margin:6px 0}
-progress{width:100%;height:14px;margin-top:8px}.small{font-size:12.5px;color:#93a0b5}
+*{box-sizing:border-box}
+body{font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#090a0e;color:#f5f4f0;margin:0 auto;padding:16px;max-width:640px;-webkit-font-smoothing:antialiased}
+.top{display:flex;align-items:center;justify-content:space-between;margin:0 0 20px}
+.brand{display:inline-flex;align-items:center;gap:10px;font-style:italic;font-weight:800;font-size:18px;letter-spacing:-.01em}.brand b{color:#ffd60a}
+.logo{display:grid;place-items:center;width:32px;height:32px;border-radius:9px;background:#ffd60a}
+h1{font-style:italic;font-weight:800;font-size:26px;line-height:1.1;letter-spacing:-.02em;margin:0 0 10px;word-break:break-word}
+h2{font-size:11.5px;letter-spacing:.12em;text-transform:uppercase;color:#a4acb9;margin:0 0 10px}
+.card{border:1px solid rgba(255,255,255,.08);border-radius:18px;padding:16px 18px;margin:12px 0;background:#12151c}
+.sub{color:#a4acb9;margin:0 0 6px}
+.tag{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.08em;line-height:1;background:rgba(255,214,10,.12);color:#ffd60a;padding:5px 9px;border-radius:999px;box-shadow:inset 0 0 0 1px rgba(255,214,10,.35);margin-right:6px}
+dl{display:grid;grid-template-columns:7.5em 1fr;gap:6px 12px;margin:0}dt{color:#a4acb9}dd{margin:0;overflow-wrap:anywhere}
+a{color:#f5f4f0;text-decoration-color:#ffd60a;text-underline-offset:3px}
+button,.btn{font:inherit;font-weight:700;border:0;background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14);color:#f5f4f0;border-radius:12px;padding:12px 20px;cursor:pointer;display:inline-block}
+button.pri,.btn.pri{background:#ffd60a;color:#0b0d11;box-shadow:none}button:disabled,.btn.off{opacity:.45;cursor:default}
+button.lnk{background:rgba(255,255,255,.06);box-shadow:none;color:#a4acb9;padding:7px 13px;border-radius:999px;font-size:12.5px;letter-spacing:.06em}
+.ok{color:#2ee59d}.bad{color:#ff6b57}.warn{color:#ffd60a}p{margin:6px 0}
+progress{-webkit-appearance:none;appearance:none;display:block;width:100%;height:8px;margin-top:12px;border:0;border-radius:99px;overflow:hidden;background:rgba(255,255,255,.1);color:#ffd60a}
+progress::-webkit-progress-bar{background:rgba(255,255,255,.1)}progress::-webkit-progress-value{background:#ffd60a}progress::-moz-progress-bar{background:#ffd60a}
+.small{font-size:13px;color:#a4acb9}
 #upd-res{white-space:pre-line}
 [hidden]{display:none!important}
 </style></head><body>
-<div style="float:right"><button class="lnk" id="lang">ID</button></div>
+<div class="top"><span class="brand"><span class="logo"><svg width="20" height="20" viewBox="0 0 64 64" aria-hidden="true"><path d="M12 46 27 18h8L20 46zm19 0 15-28h8L39 46z" fill="#0b0d11"/></svg></span><span>DET<b>BMX</b></span></span><button class="lnk" id="lang">ID</button></div>
 <h1 id="nm">&hellip;</h1><p class="sub"><span class="tag" data-i="mode"></span> <span data-i="paused"></span></p>
 
 <div class="card"><h2 data-i="board"></h2><dl id="info"></dl></div>
@@ -41,7 +50,7 @@ progress{width:100%;height:14px;margin-top:8px}.small{font-size:12.5px;color:#93
 <label class="btn pri" id="b-file-l"><span data-i="chooseFile"></span><input type="file" id="file" hidden></label>
 <progress id="prog" max="100" value="0" hidden></progress><p id="upd-res"></p></div>
 
-<div class="card"><button class="pri" id="b-leave" data-i="leave"></button><p id="leave-msg"></p></div>
+<div class="card"><button id="b-leave" data-i="leave"></button><p id="leave-msg"></p></div>
 
 <script>
 (function(){
@@ -78,7 +87,7 @@ if(!r.ok||j.ok===false)throw new Error(j.error||('HTTP '+r.status));return j})})
 function row(k,v){return '<dt>'+t(k)+'</dt><dd>'+v+'</dd>'}
 function show(){
  $('nm').textContent=S.name;document.title=S.name;var b='';
- b+=row('kind',esc(S.label)+' · <a href="http://'+esc(S.name)+'.local" style="color:#7db7ff">'+esc(S.name)+'.local</a> · '+esc(S.ip));
+ b+=row('kind',esc(S.label)+' · <a href="http://'+esc(S.name)+'.local">'+esc(S.name)+'.local</a> · '+esc(S.ip));
  b+=row('mac',esc(S.mac));b+=row('prog',esc(S.version)+' <span class="small">('+t('slot')+' '+esc(S.slot)+')</span>');
  if(S.battery&&S.battery.mv>0)b+=row('bat',(S.battery.mv/1000).toFixed(1)+' V · '+(S.battery.low?'<span class="bad">'+t('batLow')+'</span>':'<span class="ok">OK</span>'));
  b+=row('hot',esc(S.ssid)+' · '+t('rssi',{q:S.rssi+' dBm'}));
