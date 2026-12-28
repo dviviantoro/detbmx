@@ -1,8 +1,8 @@
 {
   "kind": "light",
-  "version": "2026.12.28-4af85fd",
-  "build": 139,
+  "version": "2026.12.28-6f67aec",
+  "build": 141,
   "size": 1137600,
-  "sha256": "fe701ed18c3751e15b72a9e9f2774a1eb05c62a6b097e58d1701d2f298016933",
+  "sha256": "16cb8f5617d89431208bdc31e8a2711030215e9d5bbc0186b8de05275fc09ec0",
   "file": "light.bin"
 }
