@@ -37,7 +37,7 @@ PICTURES = {
     'pcb': ('{b}-pcb-top.png', 1800),
     'copper': ('{b}-pcb-copper.png', 1800),
 }
-DEVICES = ('gate_controller', 'light_indicator', 'display_unit', 'checkpoint')
+DEVICES = ('detbmx-gate', 'detbmx-light', 'detbmx-display', 'detbmx-checkpoint')
 
 
 def webp(src_png, dst, width):

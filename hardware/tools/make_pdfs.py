@@ -2,7 +2,7 @@
 import os, subprocess, tempfile
 from PIL import Image, ImageDraw, ImageFont
 HW = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
-ORDER = ['gate_controller', 'light_indicator', 'light_ring', 'display_unit', 'checkpoint']
+ORDER = ['detbmx-gate', 'detbmx-light', 'detbmx-light-ring', 'detbmx-display', 'detbmx-checkpoint']
 VIEWS = [('pcb-top', '2D PCB, top (F.Cu, silkscreen)'), ('pcb-bottom', '2D PCB, bottom'), ('3d-iso', '3D view'), ('3d-top', '3D view, top'), ('3d-bottom', '3D view, bottom')]
 def font(n):
     for f in ('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',):

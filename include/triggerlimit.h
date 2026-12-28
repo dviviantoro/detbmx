@@ -1,5 +1,5 @@
 #pragma once
-// How close something must come to count as a crossing, for the checkpoint (src/checkpoint/main.cpp).
+// How close something must come to count as a crossing, for the checkpoint (src/detbmx-checkpoint/main.cpp).
 //
 // The VL53L0X reading of the board is never steady: it jumps by a centimetre or two on a calm day and by many
 // more in daylight. A crossing is something closer than the normal distance by MORE than that jumping, or the

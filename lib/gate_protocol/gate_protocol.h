@@ -27,7 +27,7 @@ constexpr uint8_t  ESPNOW_CHANNEL = 1;        // both ends must be on the same W
 constexpr uint32_t RS485_BAUD     = 115200;
 constexpr size_t   MAX_MESSAGE    = 48;       // including the terminating NUL
 
-// The random wait between "ready" and "go": the defaults of RunTiming. src/gate_controller/config.h sets them for the
+// The random wait between "ready" and "go": the defaults of RunTiming. src/detbmx-gate/config.h sets them for the
 // real controller (GATE_WAIT_MIN_MS / GATE_WAIT_MAX_MS).
 constexpr uint32_t RANDOM_DELAY_MIN_MS = 1200;
 constexpr uint32_t RANDOM_DELAY_MAX_MS = 2700;

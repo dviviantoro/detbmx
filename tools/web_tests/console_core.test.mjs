@@ -104,8 +104,8 @@ test("gate lines that need explaining get a hint", () => {
 test("every hint looks for words the program of that board really prints", () => {
   const file = (name) => fs.readFileSync(new URL(`../../${name}`, import.meta.url), "utf8");
   const programs = {
-    display: source("display"), checkpoint: source("checkpoint"), light: source("light_indicator"),
-    controller: source("gate_controller") + file("lib/device_status/peer_pairing.cpp") + file("lib/gate_protocol/gate_run.h"),
+    display: source("detbmx-display"), checkpoint: source("detbmx-checkpoint"), light: source("detbmx-light"),
+    controller: source("detbmx-gate") + file("lib/device_status/peer_pairing.cpp") + file("lib/gate_protocol/gate_run.h"),
   };
   assert.ok(Console.HINTS.length >= 12);
   for (const hint of Console.HINTS) {

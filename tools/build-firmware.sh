@@ -13,12 +13,12 @@
 set -e
 cd "$(dirname "$0")/.."
 PIO=$(command -v pio || echo "$HOME/.platformio/penv/bin/pio")
-"$PIO" run -e display -e checkpoint
+"$PIO" run -e detbmx-display -e detbmx-checkpoint
 mkdir -p docs/firmware
 # The version and the build number were written by the build itself (tools/fw_version.py): the installer window shows the same.
 VERSION="$(sed -n 's/#define FW_VERSION "\(.*\)"/\1/p' lib/board_update/fw_version.h)"
 
-write_manifest() {  # env, name, chip family
+write_manifest() {  # env (= the file name), name shown in the installer, chip family
   cp ".pio/build/$1/firmware.factory.bin" "docs/firmware/$1.bin"
   cat > "docs/firmware/$1.json" <<JSON
 {
@@ -31,8 +31,8 @@ write_manifest() {  # env, name, chip family
 JSON
 }
 
-write_manifest display "detbmx-display" "ESP32-C3"
-write_manifest checkpoint "detbmx-checkpoint" "ESP32-C3"
-python3 tools/publish_ota.py display .pio/build/display/firmware.bin
-python3 tools/publish_ota.py checkpoint .pio/build/checkpoint/firmware.bin
+write_manifest detbmx-display "detbmx-display" "ESP32-C3"
+write_manifest detbmx-checkpoint "detbmx-checkpoint" "ESP32-C3"
+python3 tools/publish_ota.py display .pio/build/detbmx-display/firmware.bin
+python3 tools/publish_ota.py checkpoint .pio/build/detbmx-checkpoint/firmware.bin
 echo "Wrote docs/firmware/ (version $VERSION)"

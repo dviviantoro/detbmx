@@ -5,13 +5,13 @@ import design_raw, design_modular
 HW = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 
 BOARD_TEXT = {
-    'gate_controller': ('detbmx-gate', 2, 'ESP32-C3, RS-485 link, I2S amplifier and speaker, gate magnet driver, pedal and two volume inputs'),
-    'light_indicator': ('detbmx-light', 2, 'ESP32-C3 driving the WS2812-type ring stack over ESP-NOW'),
-    'light_ring': ('LED ring (12 x WS2812B)', 8, 'Four rings per light; stacked and daisy-chained'),
-    'display_unit': ('detbmx-display', 1, '4-digit 7-segment display with its controller'),
-    'checkpoint': ('detbmx-checkpoint', 2, 'ESP32-C3 with a VL53L0X distance sensor'),
+    'detbmx-gate': ('detbmx-gate', 2, 'ESP32-C3, RS-485 link, I2S amplifier and speaker, gate magnet driver, pedal and two volume inputs'),
+    'detbmx-light': ('detbmx-light', 2, 'ESP32-C3 driving the WS2812-type ring stack over ESP-NOW'),
+    'detbmx-light-ring': ('detbmx-light-ring (12 x WS2812B)', 8, 'Four rings per light; stacked and daisy-chained'),
+    'detbmx-display': ('detbmx-display', 1, '4-digit 7-segment display with its controller'),
+    'detbmx-checkpoint': ('detbmx-checkpoint', 2, 'ESP32-C3 with a VL53L0X distance sensor'),
 }
-ORDER = ['gate_controller', 'light_indicator', 'light_ring', 'display_unit', 'checkpoint']
+ORDER = ['detbmx-gate', 'detbmx-light', 'detbmx-light-ring', 'detbmx-display', 'detbmx-checkpoint']
 
 def summary(variant, name):
     p = f'{HW}/{variant}/{name}/.summary.json'
@@ -125,20 +125,20 @@ Each folder in [`fabrication/`](fabrication/) holds, for one board: `<board>-jlc
 | detbmx-display | 74HC595 data 4, clock 5, latch 6, button 0, battery 1 |
 | detbmx-checkpoint | I2C SDA 8 / SCL 9, battery 0 |
 
-The display hardware follows `src/display/main.cpp`: hardware bit 0 to 7 of each 74HC595 lights C, D, E, G, F, DP, A, B, the chain runs DATA to digit 4, 3, 2, 1, and the third digit is the one the firmware turns upside down. In the modular variant that digit module is mounted turned 180 degrees as in the original display; on the raw board all four digits are upright and the third digit is wired as if it were rotated, so the firmware needs no change. The DP of digits 2 and 3 form the colon.
+The display hardware follows `src/detbmx-display/main.cpp`: hardware bit 0 to 7 of each 74HC595 lights C, D, E, G, F, DP, A, B, the chain runs DATA to digit 4, 3, 2, 1, and the third digit is the one the firmware turns upside down. In the modular variant that digit module is mounted turned 180 degrees as in the original display; on the raw board all four digits are upright and the third digit is wired as if it were rotated, so the firmware needs no change. The DP of digits 2 and 3 form the colon.
 
 ## Regenerating
 
 `tools/` needs Python 3 with KiCad 7's `pcbnew` module, `kicad-cli`, numpy, scipy, Pillow and `rsvg-convert`:
 
 ```
-python3 tools/build_pcb.py raw gate_controller out/ --seed 5 --iters 40000 --passes 4   # schematic + placed and routed board
-python3 tools/finalize.py raw gate_controller out/raw/gate_controller   # copy into hardware/, DRC, PDFs, images, 3D
-python3 tools/jlc.py check raw/gate_controller/gate_controller.kicad_pcb   # the JLCPCB limits
-python3 tools/make_fab.py raw/gate_controller   # fabrication/: zip, parts, order sheet, Gerber read-back (KICAD_CLI, GERBER_PY)
+python3 tools/build_pcb.py raw detbmx-gate out/ --seed 5 --iters 40000 --passes 4   # schematic + placed and routed board
+python3 tools/finalize.py raw detbmx-gate out/raw/detbmx-gate   # copy into hardware/, DRC, PDFs, images, 3D
+python3 tools/jlc.py check raw/detbmx-gate/detbmx-gate.kicad_pcb   # the JLCPCB limits
+python3 tools/make_fab.py raw/detbmx-gate   # fabrication/: zip, parts, order sheet, Gerber read-back (KICAD_CLI, GERBER_PY)
 ```
 
-The boards in this folder were made with `--iters 40000 --passes 3` (`--passes 4` for the two large raw boards) and the default seed 1, except `raw gate_controller` (`--seed 5`). The placer is random: another seed gives another, equally unreviewed layout, and some seeds leave a net unrouted. `finalize.py` and `tools/drc.py` also need the environment variables `KICAD_CLI` (path of `kicad-cli`) and `VRML_CACHE` (a writable folder).
+The boards in this folder were made with `--iters 40000 --passes 3` (`--passes 4` for the two large raw boards) and the default seed 1, except `raw detbmx-gate` (`--seed 5`). The placer is random: another seed gives another, equally unreviewed layout, and some seeds leave a net unrouted. `finalize.py` and `tools/drc.py` also need the environment variables `KICAD_CLI` (path of `kicad-cli`) and `VRML_CACHE` (a writable folder).
 
 `design_raw.py` and `design_modular.py` hold the circuits; `blocks.py` the shared circuit blocks; `modfp.py` the module footprints and their 3D models.
 

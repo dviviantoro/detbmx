@@ -16,7 +16,7 @@
   var VERSION = 1;
   var MIN_ALLOWED_MS = 500;        // gate_wait.h: what the firmware accepts
   var MAX_ALLOWED_MS = 8000;
-  var DEFAULT_MIN_MS = 1200;       // src/gate_controller/config.h
+  var DEFAULT_MIN_MS = 1200;       // src/detbmx-gate/config.h
   var DEFAULT_MAX_MS = 2700;
 
   // Seconds as typed ("1.2", "1,2", 1.2) to whole milliseconds, or null when it is not a number with at most three decimals.

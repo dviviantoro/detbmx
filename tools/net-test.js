@@ -178,7 +178,7 @@ ok(table('partitions_gate.csv').find(r => r.name === 'spiffs').size >= 2 * clips
 // ---- platformio.ini ----
 const ini = file('platformio.ini');
 const section = env => (new RegExp('\\[env:' + env + '\\]([^\\[]*)').exec(ini) || [, ''])[1];
-const kinds = { display: 'display', checkpoint: 'checkpoint', gate_controller: 'gate', light_indicator: 'light' };
+const kinds = { 'detbmx-display': 'display', 'detbmx-checkpoint': 'checkpoint', 'detbmx-gate': 'gate', 'detbmx-light': 'light' };
 for (const env of Object.keys(kinds)) {
   ok(new RegExp('-DDETBMX_KIND=\\\\"' + kinds[env] + '\\\\"').test(section(env)), 'platformio.ini: ' + env + ' says it is a ' + kinds[env]);
   ok(/build_flags\s*=\s*\$\{esp32c3\.build_flags\}/.test(section(env)), 'platformio.ini: ' + env + ' keeps the shared build flags');
@@ -188,7 +188,7 @@ ok(file('.gitignore').includes('lib/board_update/fw_version.h'), 'fw_version.h i
 const marker = file('lib/board_update/board_update.cpp');
 ok(/"DETBMX-FW:" DETBMX_KIND ":" FW_VERSION/.test(marker) && file('lib/board_update/board_net.h').includes('"DETBMX-FW:"'), 'the text that tells the kind of a program is the one the checker looks for');
 ok(/extern "C" bool verifyRollbackLater\(\) \{ return true; \}/.test(marker), 'a new program is kept only after it has run (rollback is on)');
-for (const f of ['src/gate_controller/main.cpp', 'src/light_indicator/main.cpp', 'src/display/main.cpp', 'src/checkpoint/main.cpp']) {
+for (const f of ['src/detbmx-gate/main.cpp', 'src/detbmx-light/main.cpp', 'src/detbmx-display/main.cpp', 'src/detbmx-checkpoint/main.cpp']) {
   const code = file(f);
   ok(/boardupdate::begin\(updateHooks\);/.test(code) && /boardupdate::confirm\(\);/.test(code), f + ' starts update mode and keeps a new program');
   const setup = code.slice(code.indexOf('void setup()'));
@@ -206,7 +206,7 @@ function parseTable(bin, at) {
   return rows;
 }
 const firmware = path.join(root, 'docs', 'firmware');
-const images = [['gate-controller/partitions.bin', 0, 'partitions_gate.csv'], ['display.bin', 0x8000, 'partitions_idle.csv'], ['checkpoint.bin', 0x8000, 'partitions_checkpoint.csv'], ['light-indicator/firmware.bin', 0x8000, 'partitions_idle.csv']];
+const images = [['detbmx-gate/partitions.bin', 0, 'partitions_gate.csv'], ['detbmx-display.bin', 0x8000, 'partitions_idle.csv'], ['detbmx-checkpoint.bin', 0x8000, 'partitions_checkpoint.csv'], ['detbmx-light/firmware.bin', 0x8000, 'partitions_idle.csv']];
 const stale = [];
 for (const [name, at, csv] of images) {
   const f = path.join(firmware, name);
@@ -217,7 +217,7 @@ for (const [name, at, csv] of images) {
   else stale.push(name);
 }
 if (stale.length) note('the installer images in docs/firmware/ (' + stale.join(', ') + ') do not have the current partition table: run tools/build-firmware.sh and tools/build-gate-firmware.sh (they need PlatformIO) and commit docs/firmware/.');
-const gateParts = JSON.parse(file('docs/firmware/gate-controller.json')).builds[0].parts;
+const gateParts = JSON.parse(file('docs/firmware/detbmx-gate.json')).builds[0].parts;
 ok(gateParts.some(p => /littlefs\.bin$/.test(p.path) && p.offset === 0x320000) && gateParts.some(p => /firmware\.bin$/.test(p.path) && p.offset === 0x10000), 'the detbmx-gate installer writes the program at 0x10000 and the voice clips at 0x320000');
 ok(gateParts.every(p => p.offset + fs.statSync(path.join(firmware, p.path)).size <= 0x190000 || p.offset >= 0x320000), 'and nothing else reaches the second program slot or the small areas');
 

@@ -1,6 +1,6 @@
 // Tests for the browser simulator (docs/assets/sim-core.js), which is a hand port of the display firmware.
 // Run:  node tools/sim-test.js      (exit code 1 if anything fails)
-// If you change src/display/main.cpp, change sim-core.js to match and run this again.
+// If you change src/detbmx-display/main.cpp, change sim-core.js to match and run this again.
 const path = require('path').join(__dirname, '..', 'docs', 'assets', 'sim-core.js');
 const C = require(path);
 const { Sim, FONT, SEG, HW_BIT } = C;

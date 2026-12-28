@@ -12,7 +12,7 @@ import os, sys, subprocess, json
 import jlc, fabout
 
 HW = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
-BOARDS = [(v, b) for v in ('modular', 'raw') for b in ('gate_controller', 'light_indicator', 'light_ring', 'display_unit', 'checkpoint')
+BOARDS = [(v, b) for v in ('modular', 'raw') for b in ('detbmx-gate', 'detbmx-light', 'detbmx-light-ring', 'detbmx-display', 'detbmx-checkpoint')
           if os.path.exists(f'{HW}/{v}/{b}/{b}.kicad_pcb')]
 
 def main(only):

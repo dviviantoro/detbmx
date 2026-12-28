@@ -1,4 +1,4 @@
-// Runs the REAL timer programs (src/display and two copies of src/checkpoint) on a computer. Each board has
+// Runs the REAL timer programs (src/detbmx-display and two copies of src/detbmx-checkpoint) on a computer. Each board has
 // its own clock, the sensors are scripted and the radio delivers packets late, so the question "does the
 // display show the time the rider really took?" can be asked without hardware.
 #include <algorithm>
@@ -34,14 +34,14 @@ bool writeArea(const char *, int, const uint8_t *, size_t) { return true; }
 }
 
 namespace display {
-#include "../../../src/display/main.cpp"
+#include "../../../src/detbmx-display/main.cpp"
 }
 #undef BATTERY_ADC_PIN   // each board has its own
 namespace first {
-#include "../../../src/checkpoint/main.cpp"
+#include "../../../src/detbmx-checkpoint/main.cpp"
 }
 namespace second {
-#include "../../../src/checkpoint/main.cpp"
+#include "../../../src/detbmx-checkpoint/main.cpp"
 }
 
 // ======================= the world =======================

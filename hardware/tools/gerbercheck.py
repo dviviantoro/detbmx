@@ -36,7 +36,7 @@ def run(zpath, jpath, png=None):
         zipfile.ZipFile(zpath).extractall(d)
         files = sorted(os.listdir(d))
         name = order['board']
-        g = {f.split('-', 1)[1][:-4]: GerberFile.open(f'{d}/{f}') for f in files if f.endswith('.gbr')}
+        g = {f[len(name) + 1:-4]: GerberFile.open(f'{d}/{f}') for f in files if f.endswith('.gbr') and f.startswith(name + '-')}   # <board>-<layer>.gbr; the board's name has hyphens itself
         expect = ['F_Cu', 'B_Cu', 'F_Mask', 'B_Mask', 'F_Silkscreen', 'B_Silkscreen', 'Edge_Cuts'] + (['In1_Cu', 'In2_Cu'] if order['layers'] == 4 else [])
         check(all(k in g for k in expect), f'layers present: {", ".join(k for k in expect if k in g)}')
         check(all(g[k].unit.name == 'millimeter' if hasattr(g[k].unit, 'name') else True for k in g), 'all files are in millimetres')

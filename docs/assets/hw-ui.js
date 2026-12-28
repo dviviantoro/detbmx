@@ -102,7 +102,7 @@
   }
 
   // ======================================================================= the cases
-  var DEVICES = ['gate_controller', 'light_indicator', 'display_unit', 'checkpoint'];
+  var DEVICES = ['detbmx-gate', 'detbmx-light', 'detbmx-display', 'detbmx-checkpoint'];
 
   function renderDevices() {
     var host = $('hw-devices');
@@ -140,7 +140,7 @@
       return '<li>' + esc(t(key, b)) + '</li>';
     }).join('');
     var notes = [];
-    var devNote = { gate_controller: 'hw_n_gate', light_indicator: 'hw_n_light', display_unit: 'hw_n_display', checkpoint: 'hw_n_checkpoint' }[info.device];
+    var devNote = { 'detbmx-gate': 'hw_n_gate', 'detbmx-light': 'hw_n_light', 'detbmx-display': 'hw_n_display', 'detbmx-checkpoint': 'hw_n_checkpoint' }[info.device];
     if (devNote) notes.push(t(devNote));
     if (info.pinholes && info.pinholes.length) notes.push(t('hw_n_reset'));
     info.notes.forEach(function (n) {

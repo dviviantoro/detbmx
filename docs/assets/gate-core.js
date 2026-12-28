@@ -1,9 +1,9 @@
 /*
  * detbmx-gate set simulator core.
  *
- * A hand port of what the two detbmx-gate (src/gate_controller/main.cpp, lib/gate_protocol/gate_run.h and
+ * A hand port of what the two detbmx-gate (src/detbmx-gate/main.cpp, lib/gate_protocol/gate_run.h and
  * gate_role.h) and the two light
- * indicators (src/light_indicator) do, plus a small model of the world around them: the RS-485 cable between the
+ * indicators (src/detbmx-light) do, plus a small model of the world around them: the RS-485 cable between the
  * gates, the radio link from each gate to its light, the pedals, the magnets and the speakers. It runs on a virtual
  * clock in whole milliseconds, like the chips do, and has no DOM: the page uses it, and so does a test under Node
  * (tools/gate-test.js), which also compares it with the real C++ headers.
@@ -16,7 +16,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  // ---- numbers copied from src/gate_controller/config.h, lib/gate_protocol and src/light_indicator/config.h ----
+  // ---- numbers copied from src/detbmx-gate/config.h, lib/gate_protocol and src/detbmx-light/config.h ----
   var CFG = {
     GATE_DROP_MS: 4000,        // the magnet stays released this long after "go"
     FOOT_HOLD_MS: 500,         // the pedal must stay down this long to start a run
@@ -44,7 +44,7 @@
     SETUP_REST_MS: 60,                                 // boot: setup() of a controller
     // detbmx-light
     LIGHT_STEP_MS: 120, LIGHT_HOLD_MS: 5000, LIGHT_BOOT_MS: 400, RING_TEST_STEP_MS: 300,
-    // battery view on the rings (lib/gate_protocol/light_view.h, src/light_indicator/config.h)
+    // battery view on the rings (lib/gate_protocol/light_view.h, src/detbmx-light/config.h)
     RING_LEDS: 12, CONTROLLER_RING: 3, OWN_RING: 2,
     STATUS_RING: 0, READY_RING: 1, STATUS_LEDS: 3, STATUS_BLINK_MS: 250,   // role on the top ring, ready below it
     CHECK_MS: 5000, CONTROLLER_STALE_MS: 3500, CRITICAL_BLINK_MS: 250, UNKNOWN_LEDS: 3,
@@ -835,7 +835,7 @@
     return f.state;
   };
 
-  // ---- what this controller is doing (src/gate_controller/main.cpp) ----
+  // ---- what this controller is doing (src/detbmx-gate/main.cpp) ----
   Gate.prototype.peerPresent = function (now) { return this.ctrl.roles.connected(now); };
   Gate.prototype.gateState = function (now) {
     if (!this.audioOk) return GS_AUDIO_FAULT;

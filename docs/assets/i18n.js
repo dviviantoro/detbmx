@@ -272,7 +272,7 @@
     workedTitle: ["Did it work?", "Berhasil?"],
     worked1: ["detbmx-display: all segments light up, then blink until both detbmx-checkpoint are ready.", "detbmx-display: semua segmen menyala, lalu berkedip sampai kedua detbmx-checkpoint siap."],
     worked2: ["detbmx-checkpoint: aim it at a target 30 cm to 1.8 m away. Its half of the display stops blinking after 5 seconds.", "detbmx-checkpoint: arahkan ke target sejauh 30 cm sampai 1,8 m. Separuh layarnya berhenti berkedip setelah 5 detik."],
-    installTech: ["PlatformIO: pio run -e display -t upload and pio run -e checkpoint -t upload. Not found? Hold BOOT, press RESET, release BOOT.", "PlatformIO: pio run -e display -t upload dan pio run -e checkpoint -t upload. Tidak ditemukan? Tahan BOOT, tekan RESET, lepas BOOT."],
+    installTech: ["PlatformIO: pio run -e detbmx-display -t upload and pio run -e detbmx-checkpoint -t upload. Not found? Hold BOOT, press RESET, release BOOT.", "PlatformIO: pio run -e detbmx-display -t upload dan pio run -e detbmx-checkpoint -t upload. Tidak ditemukan? Tahan BOOT, tekan RESET, lepas BOOT."],
     pairTech: ["The page writes the address of detbmx-display into a reserved area of detbmx-checkpoint (peer, at 0x310000). Without the installer: type p 7C:DF:A1:00:42:18 in the serial monitor, or build with -DTIMER_MAC.", "Halaman menulis alamat detbmx-display ke area khusus di detbmx-checkpoint (peer, di 0x310000). Tanpa installer: ketik p 7C:DF:A1:00:42:18 di serial monitor, atau build dengan -DTIMER_MAC."],
 
     // ---- 3. set up ----

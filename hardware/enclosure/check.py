@@ -95,7 +95,7 @@ def check_case(folder):
 
 def selftest():
     """The check must see a collision and must not invent one: a box pushed into a wall, a box in the free air above the board."""
-    folder = os.path.join(HERE, 'modular', 'gate_controller')
+    folder = os.path.join(HERE, 'modular', 'detbmx-gate')
     info = json.load(open(os.path.join(folder, 'case.json')))
     tray_part = next(p for p in info['parts'] if p['name'] == 'tray')
     tray = placed(trimesh.load(os.path.join(folder, tray_part['file'])), tray_part)

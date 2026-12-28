@@ -91,11 +91,11 @@ test("the display and the light get an installer with the 15 minute default", as
   const display = await flashed(els["display-install"]);
   assert.equal(minutesOf(display), 15);
   assert.equal(display.parts[0].offset, 0);
-  assert.equal(display.parts[0].path, BASE + "firmware/display.bin", "the program file keeps its own address");
+  assert.equal(display.parts[0].path, BASE + "firmware/detbmx-display.bin", "the program file keeps its own address");
   assert.match(display.version, /sleep 15 min$/);
   const light = await flashed(els["light-install"]);
   assert.equal(minutesOf(light), 15);
-  assert.equal(light.parts[0].path, BASE + "firmware/light-indicator/firmware.bin");
+  assert.equal(light.parts[0].path, BASE + "firmware/detbmx-light/firmware.bin");
 });
 
 test("choosing another time changes the files of that set, and is remembered", async () => {

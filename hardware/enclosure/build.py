@@ -1,7 +1,7 @@
 """3D-printable cases for the DetBMX boards, made to fit the boards of ../modular and ../raw.
 
     python3 build.py                       # every device of both variants
-    python3 build.py raw gate_controller   # one
+    python3 build.py raw detbmx-gate   # one
 
 Needs CadQuery (pip install cadquery). Writes, per device, the printable parts as STL and STEP, plus case.json
 (sizes, screws, the place of every part in the assembled case, the board and its tall parts) which the website
@@ -37,7 +37,7 @@ THRU = 3.4            # M3 clearance hole
 CBORE_D, CBORE_H = 6.4, 2.4     # recess for the screw head
 LIP_W, LIP_H, LIP_GAP = 1.6, 3.0, 0.25   # the rim of the lid that sits inside the walls
 HEAD_ROOM = 2.0       # air above the tallest part
-SPEAKER_D, SPEAKER_T = 40.0, 6.0   # round speaker of the gate controller (change to your speaker)
+SPEAKER_D, SPEAKER_T = 40.0, 6.0   # round speaker of the detbmx-gate (change to your speaker)
 RING_D = {'modular': 37.0, 'raw': 60.0}   # LED ring: the raw ring board is 60 mm round, a 12 LED ring module is about 37 mm
 TIER_H = 30.0
 SCREWS = [6, 8, 10, 12, 16, 20, 25, 30, 35, 40, 45, 50, 60]
@@ -46,10 +46,10 @@ SCREWS = [6, 8, 10, 12, 16, 20, 25, 30, 35, 40, 45, 50, 60]
 PORT_Z = {'terminal': (0.3, 10.8), 'jst': (1.5, 14.0), 'usb_board': (-2.5, 6.5), 'usb_module': (7.2, 15.8)}
 
 DEVICES = {
-    'gate_controller': dict(title='GATE CONTROLLER', speaker=True),
-    'light_indicator': dict(title='LIGHT INDICATOR', tower=True),
-    'display_unit': dict(title='TIMER DISPLAY', digits=True),
-    'checkpoint': dict(title='CHECKPOINT', tof=True, tripod=True),
+    'detbmx-gate': dict(title='DETBMX-GATE', speaker=True),
+    'detbmx-light': dict(title='DETBMX-LIGHT', tower=True),
+    'detbmx-display': dict(title='DETBMX-DISPLAY', digits=True),
+    'detbmx-checkpoint': dict(title='DETBMX-CHECKPOINT', tof=True, tripod=True),
 }
 BOARD_DIR = {'modular': 'modular', 'raw': 'raw'}
 # what is engraved under each opening (the board's own names, shortened to fit)
@@ -321,7 +321,7 @@ class Case:
             lid = self.add_tower_base(lid)
         lid = self.cut_buttons(lid)
         if not self.dev.get('tower'):
-            lid = text_cut(lid, self.dev['title'] + '  ·  DETBMX', 5.0, (0, -self.ed / 2 + 8.0, self.lid_top), (1, 0, 0), (0, 0, 1), 0.6)
+            lid = text_cut(lid, self.dev['title'], 5.0, (0, -self.ed / 2 + 8.0, self.lid_top), (1, 0, 0), (0, 0, 1), 0.6)
         return lid
 
     def window(self, lid, x1, y1, x2, y2, r=1.5):
@@ -419,7 +419,7 @@ class Case:
         c = c.union(cyl(0, 0, plunger + 1.2, LID_T + 1.5, 5.8))
         return c, plunger
 
-    # ---- the light indicator: the tower of four rings sits on the lid
+    # ---- the detbmx-light: the tower of four rings sits on the lid
     def tower_pillar_xy(self, k):
         r = (self.ring_d + 12) / 2 - 3.1
         a = math.radians(120 * k)
@@ -555,7 +555,7 @@ def main(argv):
     variants = [a for a in args if a in ('modular', 'raw')]
     devices = [a for a in args if a in DEVICES]
     if len(variants) + len(devices) != len(args):
-        sys.exit('usage: build.py [modular|raw] [gate_controller|light_indicator|display_unit|checkpoint]')
+        sys.exit('usage: build.py [modular|raw] [detbmx-gate|detbmx-light|detbmx-display|detbmx-checkpoint]')
     for variant in ('modular', 'raw'):
         for device in DEVICES:
             if (variants and variant not in variants) or (devices and device not in devices):

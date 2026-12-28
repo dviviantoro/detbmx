@@ -44,8 +44,8 @@ def common_mod(b, fuse, gpio, mcu_note=''):
 
 # ------------------------------------------------------------------------------------------ checkpoint
 def checkpoint():
-    b = Board('checkpoint', 'DetBMX - Timer checkpoint (modular)', 'modular', (92, 62))
-    b.notes = ['Pins follow src/checkpoint/main.cpp', 'ESP32-C3 Super Mini, LM2596 5 V module, VL53L0X breakout', 'Build two identical boards']
+    b = Board('detbmx-checkpoint', 'detbmx-checkpoint (modular)', 'modular', (92, 62))
+    b.notes = ['Pins follow src/detbmx-checkpoint/main.cpp', 'ESP32-C3 Super Mini, LM2596 5 V module, VL53L0X breakout', 'Build two identical boards']
     common_mod(b, '1.5A', {8: 'I2C_SDA', 9: 'I2C_SCL', 0: 'BAT_SENSE'})
     g = b.group('DISTANCE SENSOR (VL53L0X MODULE)', 'The breakout has its own regulator and pull-ups. I2C address 0x29.\nThe sensor looks up: point the board at the track.')
     b.add('M', 'detbmx:VL53L0X_Module', 'VL53L0X breakout', FPM['tof'], {'1': '+3V3', '2': 'GND', '3': 'I2C_SCL', '4': 'I2C_SDA', '6': 'TOF_XSHUT'}, g)
@@ -59,10 +59,10 @@ def checkpoint():
     b.fix(b.find('VL53L0X breakout'), 80, 36, 0)
     return b
 
-# ------------------------------------------------------------------------------------------ light indicator
+# ------------------------------------------------------------------------------------------ detbmx-light
 def light_indicator():
-    b = Board('light_indicator', 'DetBMX - Light indicator (modular)', 'modular', (96, 66))
-    b.notes = ['Pins follow src/light_indicator/config.h', 'ESP32-C3 Super Mini, LM2596 5 V module, 4-channel level converter module',
+    b = Board('detbmx-light', 'detbmx-light (modular)', 'modular', (96, 66))
+    b.notes = ['Pins follow src/detbmx-light/config.h', 'ESP32-C3 Super Mini, LM2596 5 V module, 4-channel level converter module',
                'Four 12-LED WS2812 ring modules hang on the connector (off the shelf, daisy chained)', 'Build two identical boards']
     common_mod(b, '3A', {4: 'LED_DATA', 0: 'BAT_SENSE'})
     g = b.group('RING DATA (LEVEL CONVERTER MODULE)', 'Channel 1: 3.3 V data in, 5 V data out. The 330R in series and 1000 uF on 5 V are for the rings.\nIf the rings flicker, use the raw variant (74AHCT125).')
@@ -81,10 +81,10 @@ def light_indicator():
     layout.edge(b, b.find('RINGS'), 'bottom', 82, ov=-0.3)
     return b
 
-# ------------------------------------------------------------------------------------------ gate controller
+# ------------------------------------------------------------------------------------------ detbmx-gate
 def gate_controller():
-    b = Board('gate_controller', 'DetBMX - Gate controller (modular)', 'modular', (130, 92))
-    b.notes = ['Pins follow src/gate_controller/config.h', 'ESP32-C3 Super Mini, LM2596 5 V module, MAX98357A, TTL-RS485 and MOSFET modules', 'Build two identical boards']
+    b = Board('detbmx-gate', 'detbmx-gate (modular)', 'modular', (130, 92))
+    b.notes = ['Pins follow src/detbmx-gate/config.h', 'ESP32-C3 Super Mini, LM2596 5 V module, MAX98357A, TTL-RS485 and MOSFET modules', 'Build two identical boards']
     common_mod(b, '3A', {1: 'PEDAL', 4: 'MAG_CTRL', 3: 'VOL_UP', 2: 'VOL_DOWN', 20: 'RS485_RO', 21: 'RS485_TX', 0: 'BAT_SENSE',
                          5: 'I2S_BCLK', 6: 'I2S_DIN', 7: 'I2S_LRC'},
                'GPIO2 (volume down) is a boot pin: 10k pull-down as on the bench board.')
@@ -130,8 +130,8 @@ def gate_controller():
 # ------------------------------------------------------------------------------------------ display unit
 def display_unit():
     W, H = 188.0, 114.0
-    b = Board('display_unit', 'DetBMX - Timer display, 4 digits (modular)', 'modular', (W, H))
-    b.notes = ['Pins follow src/display/main.cpp: DATA 4, CLK 5, LATCH 6, BUTTON 0, BAT 1',
+    b = Board('detbmx-display', 'detbmx-display, 4 digits (modular)', 'modular', (W, H))
+    b.notes = ['Pins follow src/detbmx-display/main.cpp: DATA 4, CLK 5, LATCH 6, BUTTON 0, BAT 1',
                'Four 12 V 7-segment digit modules plug into the carrier; 74HC595 + ULN2803A in DIP sockets',
                'The third digit module is turned 180 degrees, as in the original display']
     common_mod(b, '1.5A', {4: 'DATA', 5: 'CLK', 6: 'LATCH', 0: 'BUTTON', 1: 'BAT_SENSE'}, 'GPIO0 is the button input.')
@@ -175,4 +175,4 @@ def display_unit():
     b.fix(b.find('MODE'), 156, 101, 0)
     return b
 
-BOARDS = {'checkpoint': checkpoint, 'light_indicator': light_indicator, 'gate_controller': gate_controller, 'display_unit': display_unit}
+BOARDS = {'detbmx-checkpoint': checkpoint, 'detbmx-light': light_indicator, 'detbmx-gate': gate_controller, 'detbmx-display': display_unit}

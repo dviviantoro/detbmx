@@ -16,8 +16,8 @@ def power_layout(b, t_batt=17, t_sw=34, t_usb=14):
 
 # ------------------------------------------------------------------------------------------ checkpoint
 def checkpoint():
-    b = Board('checkpoint', 'DetBMX - Timer checkpoint (raw components)', 'raw', (72, 52))
-    b.notes = ['Pins follow src/checkpoint/main.cpp', 'ESP32-C3-MINI-1 module, VL53L0X chip, AP63205 buck, AP2112K LDO', 'Build two identical boards']
+    b = Board('detbmx-checkpoint', 'detbmx-checkpoint (raw components)', 'raw', (72, 52))
+    b.notes = ['Pins follow src/detbmx-checkpoint/main.cpp', 'ESP32-C3-MINI-1 module, VL53L0X chip, AP63205 buck, AP2112K LDO', 'Build two identical boards']
     common_power(b, '1.5A', '1 A')
     blk_mcu(b, {8: 'I2C_SDA', 9: 'I2C_SCL', 0: 'BAT_SENSE'},
             note='GPIO8 and GPIO9 are boot pins: the I2C pull-ups keep both high at power-up.')
@@ -37,10 +37,10 @@ def checkpoint():
     b.fix(u, 40, 40, 0)
     return b
 
-# ------------------------------------------------------------------------------------------ gate controller
+# ------------------------------------------------------------------------------------------ detbmx-gate
 def gate_controller():
-    b = Board('gate_controller', 'DetBMX - Gate controller (raw components)', 'raw', tuple(float(v) for v in os.environ.get('GATE_SIZE', '112x84').split('x')))
-    b.notes = ['Pins follow src/gate_controller/config.h', 'ESP32-C3-MINI-1, MAX98357A, MAX3485, AP63205 buck', 'Build two identical boards']
+    b = Board('detbmx-gate', 'detbmx-gate (raw components)', 'raw', tuple(float(v) for v in os.environ.get('GATE_SIZE', '112x84').split('x')))
+    b.notes = ['Pins follow src/detbmx-gate/config.h', 'ESP32-C3-MINI-1, MAX98357A, MAX3485, AP63205 buck', 'Build two identical boards']
     b.extra['plane_last'] = True          # this board routes better with the ground stubs added after the signals
     common_power(b, '3A', '2 A')
     # The 5 V rail feeds the amplifier (about 0.7 A at the loudest into 4 ohm, far less in use) and the 3.3 V regulator of the
@@ -101,10 +101,10 @@ def gate_controller():
     layout.edge(b, b.find('A / B / GND'), 'right', 54)
     return b
 
-# ------------------------------------------------------------------------------------------ light indicator
+# ------------------------------------------------------------------------------------------ detbmx-light
 def light_indicator():
-    b = Board('light_indicator', 'DetBMX - Light indicator (raw components)', 'raw', (84, 58))
-    b.notes = ['Pins follow src/light_indicator/config.h', 'ESP32-C3-MINI-1, 74AHCT125 data buffer, AP63205 buck', 'Four LED rings hang on the connector: see light_ring', 'Build two identical boards']
+    b = Board('detbmx-light', 'detbmx-light (raw components)', 'raw', (84, 58))
+    b.notes = ['Pins follow src/detbmx-light/config.h', 'ESP32-C3-MINI-1, 74AHCT125 data buffer, AP63205 buck', 'Four LED rings hang on the connector: see detbmx-light-ring', 'Build two identical boards']
     common_power(b, '3A', '2 A')
     blk_mcu(b, {4: 'LED_DATA', 0: 'BAT_SENSE'})
     blk_batt_sense(b)
@@ -124,14 +124,14 @@ def light_indicator():
     layout.edge(b, b.find('RINGS'), 'bottom', 60, ov=-0.3)
     return b
 
-BOARDS = {'checkpoint': checkpoint, 'gate_controller': gate_controller, 'light_indicator': light_indicator}
+BOARDS = {'detbmx-checkpoint': checkpoint, 'detbmx-gate': gate_controller, 'detbmx-light': light_indicator}
 
 # ------------------------------------------------------------------------------------------ LED ring (x4 per light)
 def light_ring():
     import math
-    b = Board('light_ring', 'DetBMX - LED ring, 12 x WS2812B (raw components)', 'raw', (60, 60))
+    b = Board('detbmx-light-ring', 'detbmx-light-ring, 12 x WS2812B (raw components)', 'raw', (60, 60))
     b.round_outline = True
-    b.notes = ['One ring = 12 LEDs. A light indicator uses 4 rings stacked, wired in series by the in/out connectors', 'Build eight rings for two lights']
+    b.notes = ['One ring = 12 LEDs. A detbmx-light uses 4 rings stacked, wired in series by the in/out connectors', 'Build eight rings for two lights']
     g = b.group('RING', 'Data goes in at IN, through the 12 LEDs in order, and out at OUT for the next ring.\n+5 V and GND pass straight through.')
     leds = []
     for i in range(12):
@@ -161,10 +161,10 @@ def light_ring():
     b.holes = []
     return b
 
-BOARDS['light_ring'] = light_ring
+BOARDS['detbmx-light-ring'] = light_ring
 
 # ------------------------------------------------------------------------------------------ display unit
-# firmware order: hardware bit 0..7 of each 74HC595 (QA..QH) lights C D E G F DP A B (src/display/main.cpp HW_BIT)
+# firmware order: hardware bit 0..7 of each 74HC595 (QA..QH) lights C D E G F DP A B (src/detbmx-display/main.cpp HW_BIT)
 HW_BIT = {'a': 6, 'b': 7, 'c': 0, 'd': 1, 'e': 2, 'f': 4, 'g': 3, 'dp': 5}
 ROT180 = {'a': 'd', 'b': 'e', 'c': 'f', 'd': 'a', 'e': 'b', 'f': 'c', 'g': 'g', 'dp': 'dp'}
 QPIN = ['15', '1', '2', '3', '4', '5', '6', '7']          # QA..QH on the 74HC595
@@ -172,8 +172,8 @@ OPIN = ['18', '17', '16', '15', '14', '13', '12', '11']   # O1..O8 on the ULN280
 
 def display_unit():
     W, H = 164.0, 92.0
-    b = Board('display_unit', 'DetBMX - Timer display, 4 digits (raw components)', 'raw', (W, H), layers=4)
-    b.notes = ['Pins follow src/display/main.cpp: DATA 4, CLK 5, LATCH 6, BUTTON 0, BAT 1',
+    b = Board('detbmx-display', 'detbmx-display, 4 digits (raw components)', 'raw', (W, H), layers=4)
+    b.notes = ['Pins follow src/detbmx-display/main.cpp: DATA 4, CLK 5, LATCH 6, BUTTON 0, BAT 1',
                '92 red 1206 LEDs on the front, 74HC595 + ULN2803A on the back of every digit',
                'Third digit is wired as the firmware expects (it was mounted upside down in the old display): all digits are upright here']
     common_power(b, '1.5A', '1 A')
@@ -261,4 +261,4 @@ def display_unit():
     b.fix(b.find('MODE'), W - 40, 60, 0)
     return b
 
-BOARDS['display_unit'] = display_unit
+BOARDS['detbmx-display'] = display_unit

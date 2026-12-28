@@ -52,15 +52,15 @@
 
   function revokeOld() { urls.forEach(function (u) { URL.revokeObjectURL(u); }); urls = []; }
 
-  // The controller's manifest = gate-controller.json + a 4 KB file with the light's address, as blob: addresses.
+  // The detbmx-gate's manifest = detbmx-gate.json + a 4 KB file with the light's address, as blob: addresses.
   function buildManifest() {
     var token = ++buildToken;
     manifestReady = false;
     render();
     if (!mac || waitBad() || netBad()) return Promise.resolve();   // no address, a wrong wait or a wrong hotspot: the install stays locked
-    var base = new URL('firmware/gate-controller.json', document.baseURI).href;
+    var base = new URL('firmware/detbmx-gate.json', document.baseURI).href;
     var bytes = mac.slice(), sleepMin = Idle && App.IdleChoice ? App.IdleChoice.get('gate') : null;
-    return fetch(base).then(function (r) { if (!r.ok) throw new Error('gate-controller.json ' + r.status); return r.json(); }).then(function (json) {
+    return fetch(base).then(function (r) { if (!r.ok) throw new Error('detbmx-gate.json ' + r.status); return r.json(); }).then(function (json) {
       if (token !== buildToken) return;
       revokeOld();
       var img = URL.createObjectURL(new Blob([Peer.buildLightImage(bytes)], { type: 'application/octet-stream' }));

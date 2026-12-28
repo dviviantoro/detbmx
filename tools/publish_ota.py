@@ -8,7 +8,7 @@ docs/firmware/ota/<kind>.bin and writes docs/firmware/ota/<kind>.json, which the
 and the build come from lib/board_update/fw_version.h, which the build wrote (tools/fw_version.py), and are checked
 against the text inside the image, so the manifest can never describe another program than the file next to it.
 
-usage: tools/publish_ota.py <kind> <program-only image, e.g. .pio/build/display/firmware.bin>
+usage: tools/publish_ota.py <kind> <program-only image, e.g. .pio/build/detbmx-display/firmware.bin>
 """
 import hashlib
 import json

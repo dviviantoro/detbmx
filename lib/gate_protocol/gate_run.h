@@ -1,6 +1,6 @@
 #pragma once
 // Everything a detbmx-gate decides: what the pedal means, who is master, and a start from "ready"
-// to the gate being held again. It touches no hardware: the firmware (src/gate_controller) does what it
+// to the gate being held again. It touches no hardware: the firmware (src/detbmx-gate) does what it
 // is told through RunIo, the host tests do the same on a computer, and the website's simulator
 // (docs/assets/gate-core.js) is checked line by line against this file.
 //

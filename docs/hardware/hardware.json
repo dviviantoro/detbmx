@@ -3,7 +3,7 @@
   "modular": {
    "boards": [
     {
-     "id": "gate_controller",
+     "id": "detbmx-gate",
      "name": "detbmx-gate",
      "qty": 2,
      "size": "130 x 92",
@@ -13,24 +13,24 @@
      "drc": "clean",
      "netlist": "matches",
      "files": {
-      "iso": "modular/gate_controller/iso.webp",
-      "top": "modular/gate_controller/top.webp",
-      "bottom": "modular/gate_controller/bottom.webp",
-      "pcb": "modular/gate_controller/pcb.webp",
-      "copper": "modular/gate_controller/copper.webp",
-      "schematic": "modular/gate_controller/schematic.webp",
-      "schematic_pdf": "modular/gate_controller/schematic.pdf",
-      "layers_pdf": "modular/gate_controller/layers.pdf",
-      "fab_zip": "modular/gate_controller/gate_controller-jlcpcb.zip",
-      "fab_parts": "modular/gate_controller/gate_controller-parts.csv",
-      "fab_checks": "modular/gate_controller/gate_controller-checks.txt"
+      "iso": "modular/detbmx-gate/iso.webp",
+      "top": "modular/detbmx-gate/top.webp",
+      "bottom": "modular/detbmx-gate/bottom.webp",
+      "pcb": "modular/detbmx-gate/pcb.webp",
+      "copper": "modular/detbmx-gate/copper.webp",
+      "schematic": "modular/detbmx-gate/schematic.webp",
+      "schematic_pdf": "modular/detbmx-gate/schematic.pdf",
+      "layers_pdf": "modular/detbmx-gate/layers.pdf",
+      "fab_zip": "modular/detbmx-gate/detbmx-gate-jlcpcb.zip",
+      "fab_parts": "modular/detbmx-gate/detbmx-gate-parts.csv",
+      "fab_checks": "modular/detbmx-gate/detbmx-gate-checks.txt"
      },
      "fab": {
       "finish": "hasl",
       "pitch": 1.27,
       "layers": 2,
       "thickness": 1.6,
-      "zip_kb": 115,
+      "zip_kb": 114,
       "warnings": 0,
       "holes": {
        "via": 285,
@@ -40,7 +40,7 @@
      }
     },
     {
-     "id": "light_indicator",
+     "id": "detbmx-light",
      "name": "detbmx-light",
      "qty": 2,
      "size": "96 x 66",
@@ -50,17 +50,17 @@
      "drc": "clean",
      "netlist": "matches",
      "files": {
-      "iso": "modular/light_indicator/iso.webp",
-      "top": "modular/light_indicator/top.webp",
-      "bottom": "modular/light_indicator/bottom.webp",
-      "pcb": "modular/light_indicator/pcb.webp",
-      "copper": "modular/light_indicator/copper.webp",
-      "schematic": "modular/light_indicator/schematic.webp",
-      "schematic_pdf": "modular/light_indicator/schematic.pdf",
-      "layers_pdf": "modular/light_indicator/layers.pdf",
-      "fab_zip": "modular/light_indicator/light_indicator-jlcpcb.zip",
-      "fab_parts": "modular/light_indicator/light_indicator-parts.csv",
-      "fab_checks": "modular/light_indicator/light_indicator-checks.txt"
+      "iso": "modular/detbmx-light/iso.webp",
+      "top": "modular/detbmx-light/top.webp",
+      "bottom": "modular/detbmx-light/bottom.webp",
+      "pcb": "modular/detbmx-light/pcb.webp",
+      "copper": "modular/detbmx-light/copper.webp",
+      "schematic": "modular/detbmx-light/schematic.webp",
+      "schematic_pdf": "modular/detbmx-light/schematic.pdf",
+      "layers_pdf": "modular/detbmx-light/layers.pdf",
+      "fab_zip": "modular/detbmx-light/detbmx-light-jlcpcb.zip",
+      "fab_parts": "modular/detbmx-light/detbmx-light-parts.csv",
+      "fab_checks": "modular/detbmx-light/detbmx-light-checks.txt"
      },
      "fab": {
       "finish": "hasl",
@@ -77,7 +77,7 @@
      }
     },
     {
-     "id": "display_unit",
+     "id": "detbmx-display",
      "name": "detbmx-display",
      "qty": 1,
      "size": "188 x 114",
@@ -87,17 +87,17 @@
      "drc": "clean",
      "netlist": "matches",
      "files": {
-      "iso": "modular/display_unit/iso.webp",
-      "top": "modular/display_unit/top.webp",
-      "bottom": "modular/display_unit/bottom.webp",
-      "pcb": "modular/display_unit/pcb.webp",
-      "copper": "modular/display_unit/copper.webp",
-      "schematic": "modular/display_unit/schematic.webp",
-      "schematic_pdf": "modular/display_unit/schematic.pdf",
-      "layers_pdf": "modular/display_unit/layers.pdf",
-      "fab_zip": "modular/display_unit/display_unit-jlcpcb.zip",
-      "fab_parts": "modular/display_unit/display_unit-parts.csv",
-      "fab_checks": "modular/display_unit/display_unit-checks.txt"
+      "iso": "modular/detbmx-display/iso.webp",
+      "top": "modular/detbmx-display/top.webp",
+      "bottom": "modular/detbmx-display/bottom.webp",
+      "pcb": "modular/detbmx-display/pcb.webp",
+      "copper": "modular/detbmx-display/copper.webp",
+      "schematic": "modular/detbmx-display/schematic.webp",
+      "schematic_pdf": "modular/detbmx-display/schematic.pdf",
+      "layers_pdf": "modular/detbmx-display/layers.pdf",
+      "fab_zip": "modular/detbmx-display/detbmx-display-jlcpcb.zip",
+      "fab_parts": "modular/detbmx-display/detbmx-display-parts.csv",
+      "fab_checks": "modular/detbmx-display/detbmx-display-checks.txt"
      },
      "fab": {
       "finish": "hasl",
@@ -114,7 +114,7 @@
      }
     },
     {
-     "id": "checkpoint",
+     "id": "detbmx-checkpoint",
      "name": "detbmx-checkpoint",
      "qty": 2,
      "size": "92 x 62",
@@ -124,17 +124,17 @@
      "drc": "clean",
      "netlist": "matches",
      "files": {
-      "iso": "modular/checkpoint/iso.webp",
-      "top": "modular/checkpoint/top.webp",
-      "bottom": "modular/checkpoint/bottom.webp",
-      "pcb": "modular/checkpoint/pcb.webp",
-      "copper": "modular/checkpoint/copper.webp",
-      "schematic": "modular/checkpoint/schematic.webp",
-      "schematic_pdf": "modular/checkpoint/schematic.pdf",
-      "layers_pdf": "modular/checkpoint/layers.pdf",
-      "fab_zip": "modular/checkpoint/checkpoint-jlcpcb.zip",
-      "fab_parts": "modular/checkpoint/checkpoint-parts.csv",
-      "fab_checks": "modular/checkpoint/checkpoint-checks.txt"
+      "iso": "modular/detbmx-checkpoint/iso.webp",
+      "top": "modular/detbmx-checkpoint/top.webp",
+      "bottom": "modular/detbmx-checkpoint/bottom.webp",
+      "pcb": "modular/detbmx-checkpoint/pcb.webp",
+      "copper": "modular/detbmx-checkpoint/copper.webp",
+      "schematic": "modular/detbmx-checkpoint/schematic.webp",
+      "schematic_pdf": "modular/detbmx-checkpoint/schematic.pdf",
+      "layers_pdf": "modular/detbmx-checkpoint/layers.pdf",
+      "fab_zip": "modular/detbmx-checkpoint/detbmx-checkpoint-jlcpcb.zip",
+      "fab_parts": "modular/detbmx-checkpoint/detbmx-checkpoint-parts.csv",
+      "fab_checks": "modular/detbmx-checkpoint/detbmx-checkpoint-checks.txt"
      },
      "fab": {
       "finish": "hasl",
@@ -155,19 +155,19 @@
     {
      "kind": "complete",
      "file": "pdf/detbmx-modular-complete.pdf",
-     "kb": 5368
+     "kb": 5390
     },
     {
      "kind": "schematics",
      "file": "pdf/detbmx-modular-schematics.pdf",
-     "kb": 1226
+     "kb": 1225
     }
    ]
   },
   "raw": {
    "boards": [
     {
-     "id": "gate_controller",
+     "id": "detbmx-gate",
      "name": "detbmx-gate",
      "qty": 2,
      "size": "112 x 84",
@@ -177,17 +177,17 @@
      "drc": "clean",
      "netlist": "matches",
      "files": {
-      "iso": "raw/gate_controller/iso.webp",
-      "top": "raw/gate_controller/top.webp",
-      "bottom": "raw/gate_controller/bottom.webp",
-      "pcb": "raw/gate_controller/pcb.webp",
-      "copper": "raw/gate_controller/copper.webp",
-      "schematic": "raw/gate_controller/schematic.webp",
-      "schematic_pdf": "raw/gate_controller/schematic.pdf",
-      "layers_pdf": "raw/gate_controller/layers.pdf",
-      "fab_zip": "raw/gate_controller/gate_controller-jlcpcb.zip",
-      "fab_parts": "raw/gate_controller/gate_controller-parts.csv",
-      "fab_checks": "raw/gate_controller/gate_controller-checks.txt"
+      "iso": "raw/detbmx-gate/iso.webp",
+      "top": "raw/detbmx-gate/top.webp",
+      "bottom": "raw/detbmx-gate/bottom.webp",
+      "pcb": "raw/detbmx-gate/pcb.webp",
+      "copper": "raw/detbmx-gate/copper.webp",
+      "schematic": "raw/detbmx-gate/schematic.webp",
+      "schematic_pdf": "raw/detbmx-gate/schematic.pdf",
+      "layers_pdf": "raw/detbmx-gate/layers.pdf",
+      "fab_zip": "raw/detbmx-gate/detbmx-gate-jlcpcb.zip",
+      "fab_parts": "raw/detbmx-gate/detbmx-gate-parts.csv",
+      "fab_checks": "raw/detbmx-gate/detbmx-gate-checks.txt"
      },
      "fab": {
       "finish": "enig",
@@ -204,7 +204,7 @@
      }
     },
     {
-     "id": "light_indicator",
+     "id": "detbmx-light",
      "name": "detbmx-light",
      "qty": 2,
      "size": "84 x 58",
@@ -214,17 +214,17 @@
      "drc": "clean",
      "netlist": "matches",
      "files": {
-      "iso": "raw/light_indicator/iso.webp",
-      "top": "raw/light_indicator/top.webp",
-      "bottom": "raw/light_indicator/bottom.webp",
-      "pcb": "raw/light_indicator/pcb.webp",
-      "copper": "raw/light_indicator/copper.webp",
-      "schematic": "raw/light_indicator/schematic.webp",
-      "schematic_pdf": "raw/light_indicator/schematic.pdf",
-      "layers_pdf": "raw/light_indicator/layers.pdf",
-      "fab_zip": "raw/light_indicator/light_indicator-jlcpcb.zip",
-      "fab_parts": "raw/light_indicator/light_indicator-parts.csv",
-      "fab_checks": "raw/light_indicator/light_indicator-checks.txt"
+      "iso": "raw/detbmx-light/iso.webp",
+      "top": "raw/detbmx-light/top.webp",
+      "bottom": "raw/detbmx-light/bottom.webp",
+      "pcb": "raw/detbmx-light/pcb.webp",
+      "copper": "raw/detbmx-light/copper.webp",
+      "schematic": "raw/detbmx-light/schematic.webp",
+      "schematic_pdf": "raw/detbmx-light/schematic.pdf",
+      "layers_pdf": "raw/detbmx-light/layers.pdf",
+      "fab_zip": "raw/detbmx-light/detbmx-light-jlcpcb.zip",
+      "fab_parts": "raw/detbmx-light/detbmx-light-parts.csv",
+      "fab_checks": "raw/detbmx-light/detbmx-light-checks.txt"
      },
      "fab": {
       "finish": "enig",
@@ -241,8 +241,8 @@
      }
     },
     {
-     "id": "light_ring",
-     "name": "LED ring (12 x WS2812B)",
+     "id": "detbmx-light-ring",
+     "name": "detbmx-light-ring (12 x WS2812B)",
      "qty": 8,
      "size": "60 round",
      "layers": 2,
@@ -251,17 +251,17 @@
      "drc": "clean",
      "netlist": "matches",
      "files": {
-      "iso": "raw/light_ring/iso.webp",
-      "top": "raw/light_ring/top.webp",
-      "bottom": "raw/light_ring/bottom.webp",
-      "pcb": "raw/light_ring/pcb.webp",
-      "copper": "raw/light_ring/copper.webp",
-      "schematic": "raw/light_ring/schematic.webp",
-      "schematic_pdf": "raw/light_ring/schematic.pdf",
-      "layers_pdf": "raw/light_ring/layers.pdf",
-      "fab_zip": "raw/light_ring/light_ring-jlcpcb.zip",
-      "fab_parts": "raw/light_ring/light_ring-parts.csv",
-      "fab_checks": "raw/light_ring/light_ring-checks.txt"
+      "iso": "raw/detbmx-light-ring/iso.webp",
+      "top": "raw/detbmx-light-ring/top.webp",
+      "bottom": "raw/detbmx-light-ring/bottom.webp",
+      "pcb": "raw/detbmx-light-ring/pcb.webp",
+      "copper": "raw/detbmx-light-ring/copper.webp",
+      "schematic": "raw/detbmx-light-ring/schematic.webp",
+      "schematic_pdf": "raw/detbmx-light-ring/schematic.pdf",
+      "layers_pdf": "raw/detbmx-light-ring/layers.pdf",
+      "fab_zip": "raw/detbmx-light-ring/detbmx-light-ring-jlcpcb.zip",
+      "fab_parts": "raw/detbmx-light-ring/detbmx-light-ring-parts.csv",
+      "fab_checks": "raw/detbmx-light-ring/detbmx-light-ring-checks.txt"
      },
      "fab": {
       "finish": "hasl",
@@ -277,7 +277,7 @@
      }
     },
     {
-     "id": "display_unit",
+     "id": "detbmx-display",
      "name": "detbmx-display",
      "qty": 1,
      "size": "164 x 92",
@@ -287,17 +287,17 @@
      "drc": "clean",
      "netlist": "matches",
      "files": {
-      "iso": "raw/display_unit/iso.webp",
-      "top": "raw/display_unit/top.webp",
-      "bottom": "raw/display_unit/bottom.webp",
-      "pcb": "raw/display_unit/pcb.webp",
-      "copper": "raw/display_unit/copper.webp",
-      "schematic": "raw/display_unit/schematic.webp",
-      "schematic_pdf": "raw/display_unit/schematic.pdf",
-      "layers_pdf": "raw/display_unit/layers.pdf",
-      "fab_zip": "raw/display_unit/display_unit-jlcpcb.zip",
-      "fab_parts": "raw/display_unit/display_unit-parts.csv",
-      "fab_checks": "raw/display_unit/display_unit-checks.txt"
+      "iso": "raw/detbmx-display/iso.webp",
+      "top": "raw/detbmx-display/top.webp",
+      "bottom": "raw/detbmx-display/bottom.webp",
+      "pcb": "raw/detbmx-display/pcb.webp",
+      "copper": "raw/detbmx-display/copper.webp",
+      "schematic": "raw/detbmx-display/schematic.webp",
+      "schematic_pdf": "raw/detbmx-display/schematic.pdf",
+      "layers_pdf": "raw/detbmx-display/layers.pdf",
+      "fab_zip": "raw/detbmx-display/detbmx-display-jlcpcb.zip",
+      "fab_parts": "raw/detbmx-display/detbmx-display-parts.csv",
+      "fab_checks": "raw/detbmx-display/detbmx-display-checks.txt"
      },
      "fab": {
       "finish": "enig",
@@ -314,7 +314,7 @@
      }
     },
     {
-     "id": "checkpoint",
+     "id": "detbmx-checkpoint",
      "name": "detbmx-checkpoint",
      "qty": 2,
      "size": "72 x 52",
@@ -324,17 +324,17 @@
      "drc": "clean",
      "netlist": "matches",
      "files": {
-      "iso": "raw/checkpoint/iso.webp",
-      "top": "raw/checkpoint/top.webp",
-      "bottom": "raw/checkpoint/bottom.webp",
-      "pcb": "raw/checkpoint/pcb.webp",
-      "copper": "raw/checkpoint/copper.webp",
-      "schematic": "raw/checkpoint/schematic.webp",
-      "schematic_pdf": "raw/checkpoint/schematic.pdf",
-      "layers_pdf": "raw/checkpoint/layers.pdf",
-      "fab_zip": "raw/checkpoint/checkpoint-jlcpcb.zip",
-      "fab_parts": "raw/checkpoint/checkpoint-parts.csv",
-      "fab_checks": "raw/checkpoint/checkpoint-checks.txt"
+      "iso": "raw/detbmx-checkpoint/iso.webp",
+      "top": "raw/detbmx-checkpoint/top.webp",
+      "bottom": "raw/detbmx-checkpoint/bottom.webp",
+      "pcb": "raw/detbmx-checkpoint/pcb.webp",
+      "copper": "raw/detbmx-checkpoint/copper.webp",
+      "schematic": "raw/detbmx-checkpoint/schematic.webp",
+      "schematic_pdf": "raw/detbmx-checkpoint/schematic.pdf",
+      "layers_pdf": "raw/detbmx-checkpoint/layers.pdf",
+      "fab_zip": "raw/detbmx-checkpoint/detbmx-checkpoint-jlcpcb.zip",
+      "fab_parts": "raw/detbmx-checkpoint/detbmx-checkpoint-parts.csv",
+      "fab_checks": "raw/detbmx-checkpoint/detbmx-checkpoint-checks.txt"
      },
      "fab": {
       "finish": "enig",
@@ -355,7 +355,7 @@
     {
      "kind": "complete",
      "file": "pdf/detbmx-raw-complete.pdf",
-     "kb": 8560
+     "kb": 8603
     },
     {
      "kind": "schematics",
@@ -367,16 +367,16 @@
  },
  "cases": {
   "modular": [
-   "gate_controller",
-   "light_indicator",
-   "display_unit",
-   "checkpoint"
+   "detbmx-gate",
+   "detbmx-light",
+   "detbmx-display",
+   "detbmx-checkpoint"
   ],
   "raw": [
-   "gate_controller",
-   "light_indicator",
-   "display_unit",
-   "checkpoint"
+   "detbmx-gate",
+   "detbmx-light",
+   "detbmx-display",
+   "detbmx-checkpoint"
   ]
  }
 }

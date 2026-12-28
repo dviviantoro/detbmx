@@ -44,20 +44,20 @@ Two complete PCB sets for the DetBMX kits, both drawn for KiCad 7: a schematic, 
 
 | Board | Qty | Size (mm) | Layers | Parts | Nets | KiCad DRC | Netlist check |
 |---|---|---|---|---|---|---|---|
-| [detbmx-gate](modular/gate_controller/) | 2 | 130 x 92 | 2 | 41 | 28 | clean | matches |
-| [detbmx-light](modular/light_indicator/) | 2 | 96 x 66 | 2 | 21 | 13 | clean | matches |
-| [detbmx-display](modular/display_unit/) | 1 | 188 x 114 | 2 | 37 | 82 | clean | matches |
-| [detbmx-checkpoint](modular/checkpoint/) | 2 | 92 x 62 | 2 | 19 | 13 | clean | matches |
+| [detbmx-gate](modular/detbmx-gate/) | 2 | 130 x 92 | 2 | 41 | 28 | clean | matches |
+| [detbmx-light](modular/detbmx-light/) | 2 | 96 x 66 | 2 | 21 | 13 | clean | matches |
+| [detbmx-display](modular/detbmx-display/) | 1 | 188 x 114 | 2 | 37 | 82 | clean | matches |
+| [detbmx-checkpoint](modular/detbmx-checkpoint/) | 2 | 92 x 62 | 2 | 19 | 13 | clean | matches |
 
 ### Raw components
 
 | Board | Qty | Size (mm) | Layers | Parts | Nets | KiCad DRC | Netlist check |
 |---|---|---|---|---|---|---|---|
-| [detbmx-gate](raw/gate_controller/) | 2 | 112 x 84 | 2 | 72 | 41 | clean | matches |
-| [detbmx-light](raw/light_indicator/) | 2 | 84 x 58 | 2 | 43 | 24 | clean | matches |
-| [LED ring (12 x WS2812B)](raw/light_ring/) | 8 | 60 round | 2 | 26 | 15 | clean | matches |
-| [detbmx-display](raw/display_unit/) | 1 | 164 x 92 | 4 | 177 | 184 | clean | matches |
-| [detbmx-checkpoint](raw/checkpoint/) | 2 | 72 x 52 | 2 | 41 | 21 | clean | matches |
+| [detbmx-gate](raw/detbmx-gate/) | 2 | 112 x 84 | 2 | 72 | 41 | clean | matches |
+| [detbmx-light](raw/detbmx-light/) | 2 | 84 x 58 | 2 | 43 | 24 | clean | matches |
+| [detbmx-light-ring (12 x WS2812B)](raw/detbmx-light-ring/) | 8 | 60 round | 2 | 26 | 15 | clean | matches |
+| [detbmx-display](raw/detbmx-display/) | 1 | 164 x 92 | 4 | 177 | 184 | clean | matches |
+| [detbmx-checkpoint](raw/detbmx-checkpoint/) | 2 | 72 x 52 | 2 | 41 | 21 | clean | matches |
 
 Every board folder holds: the KiCad project (`.kicad_pro`, `.kicad_sch`, `.kicad_pcb`), `*-schematic.pdf`, `*-pcb-top.png`, `*-pcb-bottom.png`, `*-pcb-copper.png`, `*-pcb-layers.pdf`, `*-3d-top.png`, `*-3d-iso.png`, `*-3d-bottom.png` and `*-drc.rpt`. **One PDF per variant with everything (schematics, 2D, 3D), no app needed: [detbmx-modular-complete.pdf](detbmx-modular-complete.pdf), [detbmx-raw-complete.pdf](detbmx-raw-complete.pdf)** (made by `tools/make_pdfs.py`). Schematics only: [detbmx-modular-schematics.pdf](detbmx-modular-schematics.pdf), [detbmx-raw-schematics.pdf](detbmx-raw-schematics.pdf).
 
@@ -67,15 +67,15 @@ The 3D pictures are drawn by `tools/render3d.py` from the footprints' own 3D mod
 
 | Board | Qty | Layers | Size (mm) | Surface finish | Upload |
 |---|---|---|---|---|---|
-| modular: detbmx-gate | 2 | 2 | 130.1 x 92.1 | HASL, lead-free | [gate_controller-jlcpcb.zip](fabrication/modular/gate_controller/gate_controller-jlcpcb.zip) (115 KB) |
-| modular: detbmx-light | 2 | 2 | 96.1 x 66.1 | HASL, lead-free | [light_indicator-jlcpcb.zip](fabrication/modular/light_indicator/light_indicator-jlcpcb.zip) (68 KB) |
-| modular: detbmx-display | 1 | 2 | 188.1 x 114.1 | HASL, lead-free | [display_unit-jlcpcb.zip](fabrication/modular/display_unit/display_unit-jlcpcb.zip) (204 KB) |
-| modular: detbmx-checkpoint | 2 | 2 | 92.1 x 62.1 | HASL, lead-free | [checkpoint-jlcpcb.zip](fabrication/modular/checkpoint/checkpoint-jlcpcb.zip) (55 KB) |
-| raw: detbmx-gate | 2 | 2 | 112.1 x 84.1 | ENIG | [gate_controller-jlcpcb.zip](fabrication/raw/gate_controller/gate_controller-jlcpcb.zip) (159 KB) |
-| raw: detbmx-light | 2 | 2 | 84.1 x 58.1 | ENIG | [light_indicator-jlcpcb.zip](fabrication/raw/light_indicator/light_indicator-jlcpcb.zip) (112 KB) |
-| raw: LED ring (12 x WS2812B) | 8 | 2 | 60.1 x 60.1 | HASL, lead-free | [light_ring-jlcpcb.zip](fabrication/raw/light_ring/light_ring-jlcpcb.zip) (56 KB) |
-| raw: detbmx-display | 1 | 4 | 164.1 x 92.1 | ENIG | [display_unit-jlcpcb.zip](fabrication/raw/display_unit/display_unit-jlcpcb.zip) (166 KB) |
-| raw: detbmx-checkpoint | 2 | 2 | 72.1 x 52.1 | ENIG | [checkpoint-jlcpcb.zip](fabrication/raw/checkpoint/checkpoint-jlcpcb.zip) (100 KB) |
+| modular: detbmx-gate | 2 | 2 | 130.1 x 92.1 | HASL, lead-free | [detbmx-gate-jlcpcb.zip](fabrication/modular/detbmx-gate/detbmx-gate-jlcpcb.zip) (114 KB) |
+| modular: detbmx-light | 2 | 2 | 96.1 x 66.1 | HASL, lead-free | [detbmx-light-jlcpcb.zip](fabrication/modular/detbmx-light/detbmx-light-jlcpcb.zip) (68 KB) |
+| modular: detbmx-display | 1 | 2 | 188.1 x 114.1 | HASL, lead-free | [detbmx-display-jlcpcb.zip](fabrication/modular/detbmx-display/detbmx-display-jlcpcb.zip) (204 KB) |
+| modular: detbmx-checkpoint | 2 | 2 | 92.1 x 62.1 | HASL, lead-free | [detbmx-checkpoint-jlcpcb.zip](fabrication/modular/detbmx-checkpoint/detbmx-checkpoint-jlcpcb.zip) (55 KB) |
+| raw: detbmx-gate | 2 | 2 | 112.1 x 84.1 | ENIG | [detbmx-gate-jlcpcb.zip](fabrication/raw/detbmx-gate/detbmx-gate-jlcpcb.zip) (159 KB) |
+| raw: detbmx-light | 2 | 2 | 84.1 x 58.1 | ENIG | [detbmx-light-jlcpcb.zip](fabrication/raw/detbmx-light/detbmx-light-jlcpcb.zip) (112 KB) |
+| raw: detbmx-light-ring (12 x WS2812B) | 8 | 2 | 60.1 x 60.1 | HASL, lead-free | [detbmx-light-ring-jlcpcb.zip](fabrication/raw/detbmx-light-ring/detbmx-light-ring-jlcpcb.zip) (56 KB) |
+| raw: detbmx-display | 1 | 4 | 164.1 x 92.1 | ENIG | [detbmx-display-jlcpcb.zip](fabrication/raw/detbmx-display/detbmx-display-jlcpcb.zip) (166 KB) |
+| raw: detbmx-checkpoint | 2 | 2 | 72.1 x 52.1 | ENIG | [detbmx-checkpoint-jlcpcb.zip](fabrication/raw/detbmx-checkpoint/detbmx-checkpoint-jlcpcb.zip) (100 KB) |
 
 Each folder in [`fabrication/`](fabrication/) holds, for one board: `<board>-jlcpcb.zip` (Gerber and drill files, in one flat zip: upload this), `<board>-order.json` and `<board>-checks.txt` (what was checked and the warnings), and `<board>-parts.csv` (the parts, grouped, for buying them).
 
@@ -95,20 +95,20 @@ Each folder in [`fabrication/`](fabrication/) holds, for one board: `<board>-jlc
 | detbmx-display | 74HC595 data 4, clock 5, latch 6, button 0, battery 1 |
 | detbmx-checkpoint | I2C SDA 8 / SCL 9, battery 0 |
 
-The display hardware follows `src/display/main.cpp`: hardware bit 0 to 7 of each 74HC595 lights C, D, E, G, F, DP, A, B, the chain runs DATA to digit 4, 3, 2, 1, and the third digit is the one the firmware turns upside down. In the modular variant that digit module is mounted turned 180 degrees as in the original display; on the raw board all four digits are upright and the third digit is wired as if it were rotated, so the firmware needs no change. The DP of digits 2 and 3 form the colon.
+The display hardware follows `src/detbmx-display/main.cpp`: hardware bit 0 to 7 of each 74HC595 lights C, D, E, G, F, DP, A, B, the chain runs DATA to digit 4, 3, 2, 1, and the third digit is the one the firmware turns upside down. In the modular variant that digit module is mounted turned 180 degrees as in the original display; on the raw board all four digits are upright and the third digit is wired as if it were rotated, so the firmware needs no change. The DP of digits 2 and 3 form the colon.
 
 ## Regenerating
 
 `tools/` needs Python 3 with KiCad 7's `pcbnew` module, `kicad-cli`, numpy, scipy, Pillow and `rsvg-convert`:
 
 ```
-python3 tools/build_pcb.py raw gate_controller out/ --seed 5 --iters 40000 --passes 4   # schematic + placed and routed board
-python3 tools/finalize.py raw gate_controller out/raw/gate_controller   # copy into hardware/, DRC, PDFs, images, 3D
-python3 tools/jlc.py check raw/gate_controller/gate_controller.kicad_pcb   # the JLCPCB limits
-python3 tools/make_fab.py raw/gate_controller   # fabrication/: zip, parts, order sheet, Gerber read-back (KICAD_CLI, GERBER_PY)
+python3 tools/build_pcb.py raw detbmx-gate out/ --seed 5 --iters 40000 --passes 4   # schematic + placed and routed board
+python3 tools/finalize.py raw detbmx-gate out/raw/detbmx-gate   # copy into hardware/, DRC, PDFs, images, 3D
+python3 tools/jlc.py check raw/detbmx-gate/detbmx-gate.kicad_pcb   # the JLCPCB limits
+python3 tools/make_fab.py raw/detbmx-gate   # fabrication/: zip, parts, order sheet, Gerber read-back (KICAD_CLI, GERBER_PY)
 ```
 
-The boards in this folder were made with `--iters 40000 --passes 3` (`--passes 4` for the two large raw boards) and the default seed 1, except `raw gate_controller` (`--seed 5`). The placer is random: another seed gives another, equally unreviewed layout, and some seeds leave a net unrouted. `finalize.py` and `tools/drc.py` also need the environment variables `KICAD_CLI` (path of `kicad-cli`) and `VRML_CACHE` (a writable folder).
+The boards in this folder were made with `--iters 40000 --passes 3` (`--passes 4` for the two large raw boards) and the default seed 1, except `raw detbmx-gate` (`--seed 5`). The placer is random: another seed gives another, equally unreviewed layout, and some seeds leave a net unrouted. `finalize.py` and `tools/drc.py` also need the environment variables `KICAD_CLI` (path of `kicad-cli`) and `VRML_CACHE` (a writable folder).
 
 `design_raw.py` and `design_modular.py` hold the circuits; `blocks.py` the shared circuit blocks; `modfp.py` the module footprints and their 3D models.
 

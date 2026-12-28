@@ -234,7 +234,7 @@
             <a class="btn ghost" href="#hardware-cases" data-t="hw_homeCta2"></a>
           </div>
         </div>
-        <a class="hw-teaser-art" href="#hardware" aria-hidden="true" tabindex="-1"><img src="hardware/modular/gate_controller/iso.webp" alt="" loading="lazy" decoding="async"></a>
+        <a class="hw-teaser-art" href="#hardware" aria-hidden="true" tabindex="-1"><img src="hardware/modular/detbmx-gate/iso.webp" alt="" loading="lazy" decoding="async"></a>
       </div>
     </section>
 
@@ -490,7 +490,7 @@
           <label class="field name" id="net-name-display-box"><span><span data-t="net_nameLabel"></span> <code class="prefix">detbmx-display-</code></span>
             <input type="text" id="net-name-display" maxlength="8" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="001"></label>
           <p class="msg" id="net-name-display-msg" aria-live="polite"></p>
-          <esp-web-install-button id="display-install" manifest="firmware/display.json">
+          <esp-web-install-button id="display-install" manifest="firmware/detbmx-display.json">
             <button slot="activate" type="button" class="btn primary wide" id="display-btn" data-t="installDisplay"></button>
             <span slot="unsupported" class="msg bad" data-t="unsupported"></span>
             <span slot="not-allowed" class="msg bad" data-t="needHttps"></span>
@@ -524,7 +524,7 @@
           <label class="field name" id="net-name-checkpoint-box"><span><span data-t="net_nameLabel"></span> <code class="prefix">detbmx-checkpoint-</code></span>
             <input type="text" id="net-name-checkpoint" maxlength="8" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="001"></label>
           <p class="msg" id="net-name-checkpoint-msg" aria-live="polite"></p>
-          <esp-web-install-button id="cp-install" manifest="firmware/checkpoint.json">
+          <esp-web-install-button id="cp-install" manifest="firmware/detbmx-checkpoint.json">
             <button slot="activate" type="button" class="btn primary wide" id="cp-btn" data-t="installCp" disabled></button>
             <span slot="unsupported" class="msg bad" data-t="unsupported"></span>
             <span slot="not-allowed" class="msg bad" data-t="needHttps"></span>
@@ -1170,7 +1170,7 @@
           <label class="field name" id="net-name-light-box"><span><span data-t="net_nameLabel"></span> <code class="prefix">detbmx-light-</code></span>
             <input type="text" id="net-name-light" maxlength="8" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="001"></label>
           <p class="msg" id="net-name-light-msg" aria-live="polite"></p>
-          <esp-web-install-button id="light-install" manifest="firmware/light-indicator.json">
+          <esp-web-install-button id="light-install" manifest="firmware/detbmx-light.json">
             <button slot="activate" type="button" class="btn primary wide" id="light-btn" data-t="g_installLight"></button>
             <span slot="unsupported" class="msg bad" data-t="unsupported"></span>
             <span slot="not-allowed" class="msg bad" data-t="needHttps"></span>
@@ -1202,7 +1202,7 @@
           <label class="field name" id="net-name-gate-box"><span><span data-t="net_nameLabel"></span> <code class="prefix">detbmx-gate-</code></span>
             <input type="text" id="net-name-gate" maxlength="8" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="001"></label>
           <p class="msg" id="net-name-gate-msg" aria-live="polite"></p>
-          <esp-web-install-button id="ctrl-install" manifest="firmware/gate-controller.json">
+          <esp-web-install-button id="ctrl-install" manifest="firmware/detbmx-gate.json">
             <button slot="activate" type="button" class="btn primary wide" id="ctrl-btn" data-t="g_installCtrl" disabled></button>
             <span slot="unsupported" class="msg bad" data-t="unsupported"></span>
             <span slot="not-allowed" class="msg bad" data-t="needHttps"></span>

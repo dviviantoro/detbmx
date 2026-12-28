@@ -13,7 +13,7 @@ const throws = (fn) => { try { fn(); return false; } catch (e) { return true; } 
 
 // ---- what the page accepts ----
 ok(GW.DEFAULT_MIN_MS === 1200 && GW.DEFAULT_MAX_MS === 2700, 'the defaults are 1.2 and 2.7 seconds');
-ok(/GATE_WAIT_MIN_MS\s+1200/.test(file('src/gate_controller/config.h')) && /GATE_WAIT_MAX_MS\s+2700/.test(file('src/gate_controller/config.h')),
+ok(/GATE_WAIT_MIN_MS\s+1200/.test(file('src/detbmx-gate/config.h')) && /GATE_WAIT_MAX_MS\s+2700/.test(file('src/detbmx-gate/config.h')),
    'config.h has the same defaults');
 ok(GW.check('1.2', '2.7') && GW.check('1.2', '2.7').minMs === 1200 && GW.check('1.2', '2.7').maxMs === 2700, 'text from the fields is accepted');
 ok(GW.check('1,2', '2,7') && GW.check('1,2', '2,7').maxMs === 2700, 'a comma as the decimal mark too');
@@ -70,15 +70,15 @@ const sorted = rows.slice().sort((a, b) => a.offset - b.offset);
 ok(sorted.every((r, i) => i === 0 || sorted[i - 1].offset + sorted[i - 1].size <= r.offset), 'no two areas of the detbmx-gate overlap');
 const app = rows.find((r) => r.name === 'app0');
 ok(app && app.offset + app.size <= GW.FLASH_OFFSET, 'the program area ends before the wait area');
-const bin = fs.readFileSync(path.join(__dirname, '..', 'docs/firmware/gate-controller/partitions.bin'));
+const bin = fs.readFileSync(path.join(__dirname, '..', 'docs/firmware/detbmx-gate/partitions.bin'));
 let found = false;
 for (let o = 0; o + 32 <= bin.length && bin[o] === 0xAA && bin[o + 1] === 0x50; o += 32) {
   if (bin.slice(o + 12, o + 28).toString().replace(/\0.*$/, '') === 'wait') found = bin.readUInt32LE(o + 4) === GW.FLASH_OFFSET && bin[o + 2] === 1 && bin[o + 3] === 0x42;
 }
-ok(found, 'docs/firmware/gate-controller/partitions.bin has the wait area (rebuild with tools/build-gate-firmware.sh if not)');
+ok(found, 'docs/firmware/detbmx-gate/partitions.bin has the wait area (rebuild with tools/build-gate-firmware.sh if not)');
 
 // ---- the manifest ----
-const base = JSON.parse(file('docs/firmware/gate-controller.json'));
+const base = JSON.parse(file('docs/firmware/detbmx-gate.json'));
 const man = GW.addPart(JSON.parse(JSON.stringify(base)), 'blob:https://example.org/wait');
 const wp = man.builds[0].parts.filter((p) => p.offset === GW.FLASH_OFFSET);
 ok(wp.length === 1 && wp[0].path === 'blob:https://example.org/wait', 'detbmx-gate manifest: one wait file at the wait offset');

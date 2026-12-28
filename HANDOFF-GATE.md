@@ -2,7 +2,7 @@
 
 State on 2026-12-13, after the end-to-end test of two detbmx-gate and two detbmx-light (branch `test/gate-set-e2e`). The timer set was not part of this work.
 
-[README.md](README.md#gate-controller) stays the reference for wiring, settings and safety. This file says what changed, how the set behaves now, and what is still open.
+[README.md](README.md#detbmx-gate) stays the reference for wiring, settings and safety. This file says what changed, how the set behaves now, and what is still open.
 
 ## In short
 
@@ -115,8 +115,8 @@ Gauge colour: green from 11.4 V, yellow from 10.8 V, red from 10.2 V, blinking r
 | [lib/gate_protocol/gate_role.h](lib/gate_protocol/gate_role.h) | Master and slave on the cable |
 | [lib/gate_protocol/gate_protocol.h](lib/gate_protocol/gate_protocol.h) | Message formats, states, random wait range |
 | [lib/gate_protocol/light_view.h](lib/gate_protocol/light_view.h) | What the four rings show between starts |
-| `src/gate_controller/` | Pins, audio, radio; timings in `config.h` |
-| `src/light_indicator/` | Rings, battery, radio; settings in `config.h` |
+| `src/detbmx-gate/` | Pins, audio, radio; timings in `config.h` |
+| `src/detbmx-light/` | Rings, battery, radio; settings in `config.h` |
 | [docs/assets/gate-core.js](docs/assets/gate-core.js) | The simulator's copy of the rules |
 
 **When you change a rule**, change the C++ header and `gate-core.js`, then run `node tools/gate-test.js`, which compares the two.
@@ -129,9 +129,9 @@ node tools/gate-test.js                       # simulator against the C++ header
 node tools/radio-test.js                      # radio power is lowered
 node --test tools/web_tests/serial_helper.test.mjs   # fails to load on Node 18: use a newer one
 
-pio run -e light_indicator -t upload          # each light
-pio run -e gate_controller -t uploadfs        # voice clips, once per detbmx-gate
-pio run -e gate_controller -t upload          # each detbmx-gate
+pio run -e detbmx-light -t upload          # each light
+pio run -e detbmx-gate -t uploadfs        # voice clips, once per detbmx-gate
+pio run -e detbmx-gate -t upload          # each detbmx-gate
 ./tools/build-gate-firmware.sh                # installer images, then commit docs/firmware/
 ```
 
@@ -159,7 +159,7 @@ Seen working: pairing, choosing the master, starts on both gates together, the i
 | One detbmx-gate's pedal stopped registering once; it worked in later tests | Possible board or wiring fault | Watch it; the `[INPUT]` lines show the pin level |
 | Holding both volume buttons, not exactly together | Volume moves one step before the battery check | Minor |
 
-**Never tried:** a real gate on the magnets, radio range, the browser installer on real hardware, and the latest change to `gate_controller_test` (builds, not run on a board). The bench test also releases with the first beep.
+**Never tried:** a real gate on the magnets, radio range, the browser installer on real hardware, and the latest change to `detbmx-gate-test` (builds, not run on a board). The bench test also releases with the first beep.
 
 **Optional clean-up:** remove the `[INPUT]` logging once the wiring is trusted.
 

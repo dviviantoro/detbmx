@@ -93,26 +93,26 @@ const envPartitions = env => {
   const p = m && /^board_build\.partitions\s*=\s*(\S+)/m.exec(m[1]);
   return p ? p[1] : null;
 };
-ok(envPartitions('display') === 'partitions_idle.csv', 'platformio.ini: the display uses partitions_idle.csv');
-ok(envPartitions('light_indicator') === 'partitions_idle.csv', 'platformio.ini: the detbmx-light uses partitions_idle.csv');
-ok(envPartitions('checkpoint') === 'partitions_checkpoint.csv', 'platformio.ini: the checkpoint uses partitions_checkpoint.csv');
-ok(envPartitions('gate_controller') === 'partitions_gate.csv', 'platformio.ini: the detbmx-gate uses partitions_gate.csv');
+ok(envPartitions('detbmx-display') === 'partitions_idle.csv', 'platformio.ini: the detbmx-display uses partitions_idle.csv');
+ok(envPartitions('detbmx-light') === 'partitions_idle.csv', 'platformio.ini: the detbmx-light uses partitions_idle.csv');
+ok(envPartitions('detbmx-checkpoint') === 'partitions_checkpoint.csv', 'platformio.ini: the detbmx-checkpoint uses partitions_checkpoint.csv');
+ok(envPartitions('detbmx-gate') === 'partitions_gate.csv', 'platformio.ini: the detbmx-gate uses partitions_gate.csv');
 
 // ---- manifests ----
-const plain = { name: 'DetBMX display unit', version: '1', builds: [{ chipFamily: 'ESP32-C3', parts: [{ path: 'display.bin', offset: 0 }] }] };
-const man = Idle.buildManifest(plain, 'https://example.org/detbmx/firmware/display.json', 'blob:https://example.org/abc');
+const plain = { name: 'DetBMX display unit', version: '1', builds: [{ chipFamily: 'ESP32-C3', parts: [{ path: 'detbmx-display.bin', offset: 0 }] }] };
+const man = Idle.buildManifest(plain, 'https://example.org/detbmx/firmware/detbmx-display.json', 'blob:https://example.org/abc');
 ok(man.builds[0].parts.length === 2, 'display / light manifest: the program and the idle file');
-ok(man.builds[0].parts[0].path === 'https://example.org/detbmx/firmware/display.bin' && man.builds[0].parts[0].offset === 0, 'program part, absolute path');
+ok(man.builds[0].parts[0].path === 'https://example.org/detbmx/firmware/detbmx-display.bin' && man.builds[0].parts[0].offset === 0, 'program part, absolute path');
 ok(man.builds[0].parts[1].path === 'blob:https://example.org/abc' && man.builds[0].parts[1].offset === 0x311000, 'idle part at the idle offset');
-ok(plain.builds[0].parts.length === 1 && plain.builds[0].parts[0].path === 'display.bin', 'the plain manifest is not modified');
+ok(plain.builds[0].parts.length === 1 && plain.builds[0].parts[0].path === 'detbmx-display.bin', 'the plain manifest is not modified');
 
-const cpBase = { name: 'DetBMX checkpoint', version: '1', builds: [{ chipFamily: 'ESP32-C3', parts: [{ path: 'checkpoint.bin', offset: 0 }] }] };
-const cpMan = Peer.buildManifest(cpBase, 'https://example.org/detbmx/firmware/checkpoint.json', 'blob:https://example.org/peer');
+const cpBase = { name: 'DetBMX checkpoint', version: '1', builds: [{ chipFamily: 'ESP32-C3', parts: [{ path: 'detbmx-checkpoint.bin', offset: 0 }] }] };
+const cpMan = Peer.buildManifest(cpBase, 'https://example.org/detbmx/firmware/detbmx-checkpoint.json', 'blob:https://example.org/peer');
 Idle.addPart(cpMan, 'blob:https://example.org/idle');
 const offsets = cpMan.builds[0].parts.map(p => p.offset);
 ok(JSON.stringify(offsets) === '[0,3211264,3215360]', 'checkpoint manifest: program, then the peer file at 0x310000, then the idle file at 0x311000 (' + offsets + ')');
-const gateBase = JSON.parse(file('docs/firmware/gate-controller.json'));
-const gateMan = Peer.buildManifest(gateBase, 'https://example.org/detbmx/firmware/gate-controller.json', 'blob:https://example.org/peer');
+const gateBase = JSON.parse(file('docs/firmware/detbmx-gate.json'));
+const gateMan = Peer.buildManifest(gateBase, 'https://example.org/detbmx/firmware/detbmx-gate.json', 'blob:https://example.org/peer');
 Idle.addPart(gateMan, 'blob:https://example.org/idle');
 const gp = gateMan.builds[0].parts;
 ok(gp.some(p => p.offset === 0x310000) && gp.some(p => p.offset === 0x311000), 'detbmx-gate manifest: peer and idle files');
@@ -150,7 +150,7 @@ function hasIdleArea(bin) {
   return false;
 }
 const firmware = path.join(root, 'docs', 'firmware');
-const shipped = [['display.bin', null], ['checkpoint.bin', null], ['light-indicator/firmware.bin', null], ['gate-controller/partitions.bin', 'table']];
+const shipped = [['detbmx-display.bin', null], ['detbmx-checkpoint.bin', null], ['detbmx-light/firmware.bin', null], ['detbmx-gate/partitions.bin', 'table']];
 const stale = [];
 for (const [name, kind] of shipped) {
   const f = path.join(firmware, name);

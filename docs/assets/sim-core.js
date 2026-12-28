@@ -1,7 +1,7 @@
 /*
  * Race timer simulator core.
  *
- * A hand port of src/display/main.cpp (state machine, status screens, rendering, segment
+ * A hand port of src/detbmx-display/main.cpp (state machine, status screens, rendering, segment
  * mapping) plus a small model of the two checkpoints. It runs on a virtual clock so the page
  * can fast-forward a 5 minute countdown. No DOM in here: it is also run under Node by a test.
  *

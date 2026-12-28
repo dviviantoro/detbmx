@@ -96,8 +96,8 @@
     return img;
   }
 
-  // The installer manifest = the plain one (checkpoint.json, gate-controller.json) plus the image as one more part.
-  // `base` is the parsed checkpoint.json, `baseUrl` where the program file lives, `imageUrl` the address image.
+  // The installer manifest = the plain one (detbmx-checkpoint.json, detbmx-gate.json) plus the image as one more part.
+  // `base` is the parsed detbmx-checkpoint.json, `baseUrl` where the program file lives, `imageUrl` the address image.
   function buildManifest(base, baseUrl, imageUrl) {
     var m = JSON.parse(JSON.stringify(base));
     m.builds.forEach(function (b) {

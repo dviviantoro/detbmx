@@ -89,15 +89,15 @@
   function netChoice() { return App.NetChoice ? App.NetChoice.get('checkpoint') : undefined; }
   function netBad() { return netChoice() === null; }
 
-  // The checkpoint's manifest = checkpoint.json + a 4 KB file with address and settings, as blob: addresses.
+  // The checkpoint's manifest = detbmx-checkpoint.json + a 4 KB file with address and settings, as blob: addresses.
   function buildManifest() {
     var token = ++buildToken;
     manifestReady = false;
     render();
     if (!mac || !settings || netBad()) return Promise.resolve();
-    var base = new URL('firmware/checkpoint.json', document.baseURI).href;
+    var base = new URL('firmware/detbmx-checkpoint.json', document.baseURI).href;
     var bytes = mac.slice(), chosen = settings, sleepMin = Idle && App.IdleChoice ? App.IdleChoice.get('timer') : null, net = netChoice();
-    return fetch(base).then(function (r) { if (!r.ok) throw new Error('checkpoint.json ' + r.status); return r.json(); }).then(function (json) {
+    return fetch(base).then(function (r) { if (!r.ok) throw new Error('detbmx-checkpoint.json ' + r.status); return r.json(); }).then(function (json) {
       if (token !== buildToken) return;
       revokeOld();
       var img = URL.createObjectURL(new Blob([Peer.buildImage(bytes, chosen)], { type: 'application/octet-stream' }));

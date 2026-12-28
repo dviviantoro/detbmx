@@ -42,11 +42,11 @@ const zipNames = buf => {
 
 // ============================================================ the files
 const data = JSON.parse(fs.readFileSync(path.join(hwdir, 'hardware.json'), 'utf8'));
-const DEVICES = ['gate_controller', 'light_indicator', 'display_unit', 'checkpoint'];
+const DEVICES = ['detbmx-gate', 'detbmx-light', 'detbmx-display', 'detbmx-checkpoint'];
 const VIEWS = ['iso', 'top', 'bottom', 'pcb', 'copper', 'schematic'];
 ok(JSON.stringify(Object.keys(data.variants)) === '["modular","raw"]', 'two sets of boards: modular and raw');
-ok(data.variants.modular.boards.map(b => b.id).join() === 'gate_controller,light_indicator,display_unit,checkpoint', 'the modular set has the four boards');
-ok(data.variants.raw.boards.map(b => b.id).join() === 'gate_controller,light_indicator,light_ring,display_unit,checkpoint', 'the raw set has the five boards, with the LED ring');
+ok(data.variants.modular.boards.map(b => b.id).join() === 'detbmx-gate,detbmx-light,detbmx-display,detbmx-checkpoint', 'the modular set has the four boards');
+ok(data.variants.raw.boards.map(b => b.id).join() === 'detbmx-gate,detbmx-light,detbmx-light-ring,detbmx-display,detbmx-checkpoint', 'the raw set has the five boards, with the LED ring');
 let imgBytes = 0;
 for (const [v, set] of Object.entries(data.variants)) {
   for (const b of set.boards) {
@@ -106,9 +106,9 @@ for (const [v, list] of Object.entries(data.cases)) {
     ok(info.openings.length >= 3 && info.openings.every(o => ['+x', '-x', '+y', '-y'].includes(o.wall) && o.width > 5), `${v}/${dev}: openings in the walls`);
     ok(info.openings.some(o => o.kind === 'usb'), `${v}/${dev}: an opening for the USB-C cable`);
     ok(info.openings.some(o => o.label === 'BAT'), `${v}/${dev}: an opening for the battery`);
-    if (dev === 'light_indicator') ok(info.parts.filter(p => p.name === 'tier').length === 4 && info.parts.some(p => p.name === 'cap'), `${v}/${dev}: four tiers and a cap`);
-    if (dev === 'display_unit') ok(info.parts.some(p => p.name === 'button') && info.windows.length >= 4, `${v}/${dev}: a button and a window for every digit`);
-    if (dev === 'gate_controller') ok(info.speaker && info.speaker.d >= 30, `${v}/${dev}: a place for the speaker`);
+    if (dev === 'detbmx-light') ok(info.parts.filter(p => p.name === 'tier').length === 4 && info.parts.some(p => p.name === 'cap'), `${v}/${dev}: four tiers and a cap`);
+    if (dev === 'detbmx-display') ok(info.parts.some(p => p.name === 'button') && info.windows.length >= 4, `${v}/${dev}: a button and a window for every digit`);
+    if (dev === 'detbmx-gate') ok(info.speaker && info.speaker.d >= 30, `${v}/${dev}: a place for the speaker`);
     for (const b of info.bom) bomKeys.add(b.k === 'ring' ? 'ring_' + b.variant : b.k);
     for (const n of info.notes) noteKeys.add(n.k);
     ok(!info.notes.some(n => n.k === 'text'), `${v}/${dev}: no label had to be left out`);
@@ -152,20 +152,20 @@ const holes = s => (s.match(/\{[a-z]+\}/g) || []).sort().join();
 for (const k of hwKeys) {
   ok(Array.isArray(T[k]) && T[k].length === 2 && T[k][0].trim() && T[k][1].trim(), `${k}: both languages are filled`);
   ok(holes(T[k][0]) === holes(T[k][1]), `${k}: the same {placeholders} in both languages (${holes(T[k][0])} / ${holes(T[k][1])})`);
-  ok(T[k][0] !== T[k][1] || /^(hw_v_iso|hw_size|hw_mb|hw_modular|hw_downloadStl|hw_downloadStep|hw_kicker|hw_homeKicker|hw_v_pcb|hw_oBoard|hw_[bd]_(gate_controller|light_indicator|display_unit|checkpoint))$/.test(k), `${k}: the Indonesian differs from the English`);
+  ok(T[k][0] !== T[k][1] || /^(hw_v_iso|hw_size|hw_mb|hw_modular|hw_downloadStl|hw_downloadStep|hw_kicker|hw_homeKicker|hw_v_pcb|hw_oBoard|hw_[bd]_(detbmx-gate|detbmx-light|detbmx-display|detbmx-light-ring|detbmx-checkpoint))$/.test(k), `${k}: the Indonesian differs from the English`);
 }
 // every key the html asks for
 const used = new Set();
 for (const m of html.matchAll(/data-t(?:-aria|-alt)?="([^"]+)"/g)) used.add(m[1]);
 for (const k of used) ok(T[k], `index.html asks for the word ${k} and it exists`);
 // every key hw-ui.js asks for, written out in full or built from a prefix
-const dyn = { 'hw_b_': ['gate_controller', 'light_indicator', 'display_unit', 'checkpoint', 'light_ring'], 'hw_v_': VIEWS, 'hw_d_': DEVICES, 'hw_p_': [...partNames],
+const dyn = { 'hw_b_': ['detbmx-gate', 'detbmx-light', 'detbmx-display', 'detbmx-checkpoint', 'detbmx-light-ring'], 'hw_v_': VIEWS, 'hw_d_': DEVICES, 'hw_p_': [...partNames],
   'hw_k_': [...bomKeys].filter(k => !k.startsWith('ring_')).concat(['ring_raw', 'ring_modular']), 'hw_n_': [...noteKeys, 'gate', 'light', 'display', 'checkpoint', 'reset'] };
 const keysInJs = new Set();
 for (const m of hwjs.matchAll(/'((?:hw_|nav)[A-Za-z_]*[A-Za-z])'/g)) keysInJs.add(m[1]);
 for (const m of hwjs.matchAll(/'(hw_[a-z]+_)'/g)) if (!dyn[m[1]]) ok(false, `hw-ui.js builds keys from the prefix ${m[1]}, which this test does not know`);
 for (const m of hwjs.matchAll(/'(hw_n_(?:gate|light|display|checkpoint|reset))'/g)) keysInJs.add(m[1]);
-for (const m of hwjs.matchAll(/(gate_controller|light_indicator|display_unit|checkpoint): '(hw_n_[a-z]+)'/g)) keysInJs.add(m[2]);
+for (const m of hwjs.matchAll(/'(detbmx-gate|detbmx-light|detbmx-display|detbmx-checkpoint)': '(hw_n_[a-z]+)'/g)) keysInJs.add(m[2]);
 for (const k of keysInJs) ok(T[k], `hw-ui.js asks for the word ${k} and it exists`);
 for (const [pre, names] of Object.entries(dyn)) for (const n of names) ok(T[pre + n], `the word ${pre}${n} exists (built from the case and board data)`);
 // and no word is left over
@@ -323,7 +323,7 @@ async function browser() {
   await h.until('document.querySelectorAll(".hw-board").length===5', 'the boards of the raw set');
   ok(await h.ev('document.querySelectorAll("#hw-order tbody tr").length') === 5 && /ENIG/.test(await h.ev('document.getElementById("hw-order").textContent')) && /0\.50 mm between pads/.test(await h.ev('document.getElementById("hw-finnote").textContent')), 'raw: five rows, ENIG for the fine-pitch boards, and the note says why');
   ok(await h.ev('document.querySelector("#hw-order tbody tr:nth-child(4) td:nth-child(3)").textContent') === '4' && /164 × 92/.test(await h.ev('document.querySelector("#hw-order tbody tr:nth-child(4)").textContent')), 'raw: the display is the four-layer board, 164 × 92');
-  ok(await h.ev('Array.from(document.querySelectorAll(".hw-board h4")).map(function(e){return e.textContent}).join("|")') === 'detbmx-gate|detbmx-light|LED ring (12 × WS2812B)|detbmx-display|detbmx-checkpoint', 'raw: five boards, with the ring');
+  ok(await h.ev('Array.from(document.querySelectorAll(".hw-board h4")).map(function(e){return e.textContent}).join("|")') === 'detbmx-gate|detbmx-light|detbmx-light-ring (12 × WS2812B)|detbmx-display|detbmx-checkpoint', 'raw: five boards, with the ring');
   ok(await h.ev('document.querySelector("[data-hw-variant=raw]").getAttribute("aria-pressed")') === 'true' && await h.ev('document.querySelector("[data-hw-variant=modular]").getAttribute("aria-pressed")') === 'false', 'the set switch shows which set');
   await h.ev('document.querySelector("[data-hw-variant=modular]").click()');
   await h.until('document.querySelectorAll(".hw-board").length===4', 'back to the modular set');
@@ -337,7 +337,7 @@ async function browser() {
   ok(await h.ev('document.querySelectorAll("#hw-side .hw-dl a[download]").length') === 2, 'two STL downloads');
   const stl = await h.ev('document.querySelector("#hw-side .hw-dl a[download]").getAttribute("href")');
   ok((await h.ev(`fetch(${JSON.stringify(stl)}).then(function(r){return r.arrayBuffer().then(function(b){return r.status+":"+b.byteLength})})`)).startsWith('200:'), 'an STL link opens');
-  ok(/github\.com\/dviviantoro\/detbmx\/blob\/master\/hardware\/enclosure\/modular\/gate_controller\/gate_controller-tray\.step$/.test(await h.ev('document.querySelectorAll("#hw-side .hw-dl a")[1].href')), 'the STEP link points at the repository');
+  ok(/github\.com\/dviviantoro\/detbmx\/blob\/master\/hardware\/enclosure\/modular\/detbmx-gate\/detbmx-gate-tray\.step$/.test(await h.ev('document.querySelectorAll("#hw-side .hw-dl a")[1].href')), 'the STEP link points at the repository');
   await sleep(700);
   const px = await countPixels(await h.stage());
   ok(px.n > 100000 && px.bg < px.n * 0.97, `the 3D view is drawn, not empty (${px.bg} of ${px.n} pixels are background)`);
@@ -365,7 +365,7 @@ async function browser() {
   await sleep(500);
   ok(before !== await h.stage(), 'dragging turns the model');
   // each device
-  for (const [dev, want] of [['light_indicator', /Ring tier/], ['display_unit', /MODE button/], ['checkpoint', /1\/4"-20/]]) {
+  for (const [dev, want] of [['detbmx-light', /Ring tier/], ['detbmx-display', /MODE button/], ['detbmx-checkpoint', /1\/4"-20/]]) {
     await h.ev(`document.querySelector("#hw-devices button[data-device=${dev}]").click()`);
     await h.until(`document.getElementById("hw-loading").hidden===true && ${want}.test(document.getElementById("hw-side").textContent)`, 'the ' + dev + ' case');
     await h.ev('document.querySelector("#hw-views button[data-view=closed]").click()');
@@ -373,7 +373,7 @@ async function browser() {
     const p = await countPixels(await h.stage());
     ok(p.bg < p.n * 0.985 && p.other > 3000, `${dev}: the model is drawn (${p.other} lit pixels)`);
     await h.shot('hw-' + dev);
-    if (dev === 'display_unit') {
+    if (dev === 'detbmx-display') {
       await h.ev('document.querySelector("#hw-views button[data-view=open]").click()');
       await sleep(1000);
       await h.shot('hw-display-open');
@@ -383,9 +383,9 @@ async function browser() {
   // the raw set's cases
   await h.ev('document.querySelector("[data-hw-variant=raw]").click()');
   await h.until('document.querySelectorAll(".hw-board").length===5 && document.getElementById("hw-loading").hidden===true && /Outside/.test(document.getElementById("hw-side").textContent)', 'the raw set and a case');
-  ok(await h.ev('document.querySelector("#hw-devices button[aria-pressed=true]").getAttribute("data-device")') === 'checkpoint', 'the device stays when the set changes');
+  ok(await h.ev('document.querySelector("#hw-devices button[aria-pressed=true]").getAttribute("data-device")') === 'detbmx-checkpoint', 'the device stays when the set changes');
   ok(/60 mm round LED ring|RESET and BOOT/.test(await h.ev('document.getElementById("hw-side").textContent')), 'the raw case says its own things');
-  for (const dev of ['gate_controller', 'display_unit', 'checkpoint']) {
+  for (const dev of ['detbmx-gate', 'detbmx-display', 'detbmx-checkpoint']) {
     await h.ev(`document.querySelector("#hw-devices button[data-device=${dev}]").click()`);
     await h.until(`document.querySelector("#hw-devices button[aria-pressed=true]").getAttribute("data-device")==="${dev}" && document.getElementById("hw-loading").hidden===true`, 'the raw ' + dev + ' case');
     await h.ev('document.querySelector("#hw-views button[data-view=closed]").click()');
@@ -393,14 +393,14 @@ async function browser() {
     const p = await countPixels(await h.stage());
     ok(p.bg < p.n * 0.985 && p.other > 3000, `raw ${dev}: the model is drawn (${p.other} lit pixels)`);
     await h.shot('hw-raw-' + dev);
-    if (dev === 'display_unit') {
+    if (dev === 'detbmx-display') {
       await h.ev('document.querySelector("#hw-views button[data-view=open]").click()');
       await sleep(1000);
       await h.shot('hw-raw-display-open');
       await h.ev('document.querySelector("#hw-views button[data-view=closed]").click()');
     }
   }
-  await h.ev('document.querySelector("#hw-devices button[data-device=light_indicator]").click()');
+  await h.ev('document.querySelector("#hw-devices button[data-device=detbmx-light]").click()');
   await h.until('/Ring tier/.test(document.getElementById("hw-side").textContent) && document.getElementById("hw-loading").hidden', 'the raw light case');
   await h.ev('document.querySelector("#hw-views button[data-view=exploded]").click()');
   await sleep(1000);

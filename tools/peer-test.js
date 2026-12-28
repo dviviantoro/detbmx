@@ -128,25 +128,25 @@ const app = csv.split('\n').find(l => /^app0\s*,/.test(l)).split(',').map(s => s
 ok(parseInt(app[3], 16) + parseInt(app[4], 16) <= Peer.PEER_FLASH_OFFSET, 'the program area ends before the peer area');
 
 // ---- manifest ----
-const base = { name: 'DetBMX checkpoint', version: '1', builds: [{ chipFamily: 'ESP32', parts: [{ path: 'checkpoint.bin', offset: 0 }] }] };
-const man = Peer.buildManifest(base, 'https://example.org/detbmx/firmware/checkpoint.json', 'blob:https://example.org/abc');
+const base = { name: 'DetBMX checkpoint', version: '1', builds: [{ chipFamily: 'ESP32', parts: [{ path: 'detbmx-checkpoint.bin', offset: 0 }] }] };
+const man = Peer.buildManifest(base, 'https://example.org/detbmx/firmware/detbmx-checkpoint.json', 'blob:https://example.org/abc');
 ok(man.builds[0].parts.length === 2, 'manifest has two parts');
-ok(man.builds[0].parts[0].path === 'https://example.org/detbmx/firmware/checkpoint.bin' && man.builds[0].parts[0].offset === 0, 'program part, absolute path');
+ok(man.builds[0].parts[0].path === 'https://example.org/detbmx/firmware/detbmx-checkpoint.bin' && man.builds[0].parts[0].offset === 0, 'program part, absolute path');
 ok(man.builds[0].parts[1].path === 'blob:https://example.org/abc' && man.builds[0].parts[1].offset === 0x310000, 'address part at the peer offset');
 ok(base.builds[0].parts.length === 1, 'the base manifest is not modified');
 
 // ---- the shipped checkpoint image is laid out for it ----
-const imgFile = path.join(__dirname, '..', 'docs', 'firmware', 'checkpoint.bin');
+const imgFile = path.join(__dirname, '..', 'docs', 'firmware', 'detbmx-checkpoint.bin');
 if (fs.existsSync(imgFile)) {
   const bin = fs.readFileSync(imgFile);
-  ok(bin.length <= Peer.PEER_FLASH_OFFSET, 'docs/firmware/checkpoint.bin ends before the peer area (' + bin.length + ' bytes)');
+  ok(bin.length <= Peer.PEER_FLASH_OFFSET, 'docs/firmware/detbmx-checkpoint.bin ends before the peer area (' + bin.length + ' bytes)');
   let found = false;
   for (let o = 0x8000; o + 32 <= 0x8000 + 0xC00; o += 32) {
     if (bin[o] !== 0xAA || bin[o + 1] !== 0x50) break;
     const name = bin.slice(o + 12, o + 28).toString().replace(/\0.*$/, '');
     if (name === 'peer') found = bin.readUInt32LE(o + 4) === Peer.PEER_FLASH_OFFSET && bin[o + 3] === 0x40 && bin[o + 2] === 1;
   }
-  ok(found, 'docs/firmware/checkpoint.bin contains the peer partition (data, 0x40, 0x310000)');
+  ok(found, 'docs/firmware/detbmx-checkpoint.bin contains the peer partition (data, 0x40, 0x310000)');
 }
 
 // ---- detbmx-gate: the light's address, written with its program ----
@@ -182,7 +182,7 @@ if (typeof Peer.buildLightImage === 'function') {
      'partitions_gate.csv: saved settings and voice clips stay where they were');
 
   const gateDir = path.join(__dirname, '..', 'docs', 'firmware');
-  const table = fs.readFileSync(path.join(gateDir, 'gate-controller', 'partitions.bin'));
+  const table = fs.readFileSync(path.join(gateDir, 'detbmx-gate', 'partitions.bin'));
   let found = false;
   for (let o = 0; o + 32 <= table.length; o += 32) {
     if (table[o] !== 0xAA || table[o + 1] !== 0x50) break;
@@ -191,7 +191,7 @@ if (typeof Peer.buildLightImage === 'function') {
     }
   }
   ok(found, 'the shipped detbmx-gate partition table has the peer area');
-  const gateMan = JSON.parse(fs.readFileSync(path.join(gateDir, 'gate-controller.json'), 'utf8'));
+  const gateMan = JSON.parse(fs.readFileSync(path.join(gateDir, 'detbmx-gate.json'), 'utf8'));
   ok(gateMan.builds[0].parts.every(p => {
     const end = p.offset + fs.statSync(path.join(gateDir, p.path)).size;
     return p.offset >= Peer.PEER_FLASH_OFFSET + Peer.PEER_SIZE || end <= Peer.PEER_FLASH_OFFSET;

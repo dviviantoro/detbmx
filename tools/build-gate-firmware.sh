@@ -7,8 +7,8 @@
 #
 # Run it again after every firmware change, then commit docs/firmware/.
 # Needs PlatformIO (pio) and python3. Writes:
-#   docs/firmware/light-indicator.json        detbmx-light  (ESP32-C3)
-#   docs/firmware/gate-controller.json        detbmx-gate  (ESP32-C3)
+#   docs/firmware/detbmx-light.json           detbmx-light  (ESP32-C3), its program in docs/firmware/detbmx-light/
+#   docs/firmware/detbmx-gate.json            detbmx-gate  (ESP32-C3), its files in docs/firmware/detbmx-gate/
 # The page adds up to four 4 KB parts to the detbmx-gate (0x310000: the light's address, 0x311000: the auto sleep
 # time, 0x312000: the random wait, 0x313000: its name and hotspot) and up to two to the detbmx-light (0x311000: the
 # auto sleep time; 0x313000: its name and hotspot; partitions_idle.csv). Nothing written here may reach the second
@@ -22,11 +22,11 @@ PIO="$(command -v pio || true)"
 [ -n "$PIO" ] || PIO="$HOME/.platformio/penv/bin/pio"
 [ -x "$PIO" ] || { echo "PlatformIO (pio) not found" >&2; exit 1; }
 
-for env in light_indicator gate_controller; do
+for env in detbmx-light detbmx-gate; do
     "$PIO" run -e "$env"
 done
-"$PIO" run -e gate_controller -t buildfs
-"$PIO" run -e gate_controller -t idedata > /dev/null     # flash offsets, read below
+"$PIO" run -e detbmx-gate -t buildfs
+"$PIO" run -e detbmx-gate -t idedata > /dev/null     # flash offsets, read below
 
 # Date and commit the build was made from, written by the build itself (tools/fw_version.py); shown in the installer window.
 VERSION="$(sed -n 's/#define FW_VERSION "\(.*\)"/\1/p' lib/board_update/fw_version.h)"
@@ -84,16 +84,16 @@ def manifest(slug, title, chip, parts):
 
 
 # ---- detbmx-light: one merged image at 0x0 ---------------------------
-light = os.path.join(build, "light_indicator", "firmware.factory.bin")
-manifest("light-indicator", "detbmx-light", "ESP32-C3",
-         [(put(light, "light-indicator", "firmware.bin"), 0)])
+light = os.path.join(build, "detbmx-light", "firmware.factory.bin")
+manifest("detbmx-light", "detbmx-light", "ESP32-C3",
+         [(put(light, "detbmx-light", "firmware.bin"), 0)])
 
 # ---- detbmx-gate: boot files, partition table, program, sound files ---
-gate = "gate_controller"
+gate = "detbmx-gate"
 parts = []
 for image in idedata(gate):
     name = os.path.basename(image["path"])
-    parts.append((put(image["path"], "gate-controller", name),
+    parts.append((put(image["path"], "detbmx-gate", name),
                   int(image["offset"], 16)))
 
 layout = partitions(os.path.join(build, gate, "partitions.bin"))
@@ -108,16 +108,16 @@ if app_size > layout["app0"][1]:
     sys.exit("firmware does not fit the app0 partition")
 
 gate_app = put(os.path.join(build, gate, "firmware.bin"),
-               "gate-controller", "firmware.bin")
-fs = put(fs_image, "gate-controller", "littlefs.bin")
+               "detbmx-gate", "firmware.bin")
+fs = put(fs_image, "detbmx-gate", "littlefs.bin")
 
-manifest("gate-controller", "detbmx-gate", "ESP32-C3",
+manifest("detbmx-gate", "detbmx-gate", "ESP32-C3",
          parts + [(gate_app, app_offset), (fs, fs_offset)])
 
 print("wrote docs/firmware, version", version)
 PY
 
-python3 tools/publish_ota.py gate .pio/build/gate_controller/firmware.bin
-python3 tools/publish_ota.py light .pio/build/light_indicator/firmware.bin
+python3 tools/publish_ota.py gate .pio/build/detbmx-gate/firmware.bin
+python3 tools/publish_ota.py light .pio/build/detbmx-light/firmware.bin
 
 ls -l docs/firmware docs/firmware/*/

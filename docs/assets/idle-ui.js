@@ -10,8 +10,8 @@
   var $ = function (id) { return document.getElementById(id); };
 
   var SETS = {
-    timer: { selectId: 'idle-timer', key: 'detbmx-idle-timer', installs: [{ id: 'display-install', button: 'display-btn', kind: 'display', manifest: 'firmware/display.json' }] },
-    gate:  { selectId: 'idle-gate',  key: 'detbmx-idle-gate',  installs: [{ id: 'light-install', button: 'light-btn', kind: 'light', manifest: 'firmware/light-indicator.json' }] }
+    timer: { selectId: 'idle-timer', key: 'detbmx-idle-timer', installs: [{ id: 'display-install', button: 'display-btn', kind: 'display', manifest: 'firmware/detbmx-display.json' }] },
+    gate:  { selectId: 'idle-gate',  key: 'detbmx-idle-gate',  installs: [{ id: 'light-install', button: 'light-btn', kind: 'light', manifest: 'firmware/detbmx-light.json' }] }
   };
   var listeners = { timer: [], gate: [] };
 

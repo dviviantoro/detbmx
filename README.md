@@ -24,12 +24,12 @@ Two products that work on their own and fit together on a BMX start hill:
 
 | Path | What is in it |
 |---|---|
-| `src/gate_controller/`, `src/light_indicator/` | Gate firmware: detbmx-gate and detbmx-light |
-| `src/gate_controller_test/` | Bench test of the detbmx-gate: pedal, volume buttons, magnet, DAC, battery and master/slave over RS-485 |
-| `src/light_indicator_test/` | Bench test of the four LED rings (counted from the bottom) and the battery reading, on an ESP32-C3 |
-| `src/display/`, `src/checkpoint/`, `src/bittest/` | Timer set firmware: detbmx-display, detbmx-checkpoint and a segment-bit wiring check |
-| `src/display_test/` | Bench test of the detbmx-display on its own: the 7-segment digits, the button and the battery |
-| `src/checkpoint_test/` | Bench test of one detbmx-checkpoint on an ESP32-C3: the VL53L0X distance and the battery, no ESP-NOW |
+| `src/detbmx-gate/`, `src/detbmx-light/` | Gate firmware: detbmx-gate and detbmx-light |
+| `src/detbmx-gate-test/` | Bench test of the detbmx-gate: pedal, volume buttons, magnet, DAC, battery and master/slave over RS-485 |
+| `src/detbmx-light-test/` | Bench test of the four LED rings (counted from the bottom) and the battery reading, on an ESP32-C3 |
+| `src/detbmx-display/`, `src/detbmx-checkpoint/`, `src/detbmx-display-bittest/` | Timer set firmware: detbmx-display, detbmx-checkpoint and a segment-bit wiring check |
+| `src/detbmx-display-test/` | Bench test of the detbmx-display on its own: the 7-segment digits, the button and the battery |
+| `src/detbmx-checkpoint-test/` | Bench test of one detbmx-checkpoint on an ESP32-C3: the VL53L0X distance and the battery, no ESP-NOW |
 | `lib/gate_protocol/`, `lib/device_status/`, `lib/wav_file/` | Gate code shared by the detbmx-gate, the detbmx-light and the host tests: messages, the run controller with master and slave, battery levels, the battery gauges, LEDs, the address of the light |
 | `include/` | Timer set protocol, clock sync and battery code; the radio settings both sets share; auto sleep (`idle_sleep.h`, `deep_sleep.h`) |
 | `lib/board_update/` | Update over Wi-Fi, for all four programs: the board's name and hotspot record, the update file (program with settings), the page the board serves, the upload check ([Update without a cable](#update-without-a-cable)) |
@@ -249,11 +249,11 @@ Every ring is dark from the "ready" voice until the start lights go out, so ride
 
 ### The batteries on the detbmx-light
 
-Rings 3 and 4 show how full each battery is: the more of the 12 LEDs are lit, the fuller it is, one LED at 10.2 V and all twelve (100%) at 12.6 V. The number comes from the voltage alone, so treat it as a guide, not a meter; a charging pack reads high. The colour is the level: green good, yellow medium, red low, blinking red nearly empty, with the limits at 11.4 V, 10.8 V and 10.2 V. They suit a 3S lithium-ion pack (12.6 V full); change `BAT_*` in [src/gate_controller/config.h](src/gate_controller/config.h) and [src/light_indicator/config.h](src/light_indicator/config.h) for another type.
+Rings 3 and 4 show how full each battery is: the more of the 12 LEDs are lit, the fuller it is, one LED at 10.2 V and all twelve (100%) at 12.6 V. The number comes from the voltage alone, so treat it as a guide, not a meter; a charging pack reads high. The colour is the level: green good, yellow medium, red low, blinking red nearly empty, with the limits at 11.4 V, 10.8 V and 10.2 V. They suit a 3S lithium-ion pack (12.6 V full); change `BAT_*` in [src/detbmx-gate/config.h](src/detbmx-gate/config.h) and [src/detbmx-light/config.h](src/detbmx-light/config.h) for another type.
 
 If a battery cannot be read, its ring shows **3 purple LEDs**. The light drops the detbmx-gate's ring when it has not heard the detbmx-gate for 3.5 s, so an old reading never lingers; just after switching on, and while both volume buttons of a detbmx-gate are held for 1 s, the dropped ring shows purple instead. A start always wins: every ring is dark then.
 
-To read its own battery the light needs a **100 kΩ + 18 kΩ divider** (100 nF across the 18 kΩ) from its 3S pack to **GPIO0**, the same as the detbmx-gate: 1.92 V at 12.6 V. Never use two equal resistors with this pack. Without the divider the light shows "no reading" for itself and everything else keeps working. After building it, compare the `[BATTERY]` line in the light's serial log with a multimeter once and adjust `BAT_CALIBRATION` in [src/light_indicator/config.h](src/light_indicator/config.h).
+To read its own battery the light needs a **100 kΩ + 18 kΩ divider** (100 nF across the 18 kΩ) from its 3S pack to **GPIO0**, the same as the detbmx-gate: 1.92 V at 12.6 V. Never use two equal resistors with this pack. Without the divider the light shows "no reading" for itself and everything else keeps working. After building it, compare the `[BATTERY]` line in the light's serial log with a multimeter once and adjust `BAT_CALIBRATION` in [src/detbmx-light/config.h](src/detbmx-light/config.h).
 
 The code for this lives in [lib/gate_protocol/light_view.h](lib/gate_protocol/light_view.h), shared by the light's firmware, the host tests and the website's simulator (which are checked against each other by `node tools/gate-test.js`).
 
@@ -274,7 +274,7 @@ Signals marked (LS) go through the 4-channel logic level converter (the board is
 | GPIO20 | RS-485 RO, data out of the module (LS channel 3) |
 | GPIO21 | RS-485 DI, data into the module (LS channel 2) |
 
-The pedal and both volume buttons are pull-down: LOW at rest, HIGH when pressed. The pins are the ones of [the bench test](#bench-test-of-one-detbmx-gate-gate_controller_test), which has been tried on hardware. The RS-485 module has to switch direction by itself (only TX and RX). A detbmx-gate wired for an earlier version of this program sends on GPIO10: move that wire to GPIO21.
+The pedal and both volume buttons are pull-down: LOW at rest, HIGH when pressed. The pins are the ones of [the bench test](#bench-test-of-one-detbmx-gate-detbmx-gate-test), which has been tried on hardware. The RS-485 module has to switch direction by itself (only TX and RX). A detbmx-gate wired for an earlier version of this program sends on GPIO10: move that wire to GPIO21.
 
 **GPIO2 is a boot pin.** The ESP32-C3 datasheet says it does not decide the boot mode, but recommends pulling it up because of glitches. The volume down pull-down holds it LOW, and the board it was tried on starts normally. If a board does not start, disconnect the volume down wire and try again.
 
@@ -287,7 +287,7 @@ The pedal and both volume buttons are pull-down: LOW at rest, HIGH when pressed.
 | 5V | the 5 V supply that also feeds the rings. Unplug it before connecting USB-C |
 | Rings | 4 × 12 LED WS2818 in a chain from the top of the lamp (ring 1) down to ring 4, 1000 µF across the 5 V close to ring 1. They light from the top down, like a traffic light: red, yellow, yellow, green |
 
-GPIO4 and GPIO0 are the pins of [the bench test](#bench-test-of-the-detbmx-light-light_indicator_test).
+GPIO4 and GPIO0 are the pins of [the bench test](#bench-test-of-the-detbmx-light-detbmx-light-test).
 
 The data line of the converter's fast channel is marginal for WS2818 LEDs. The 2.2 kΩ pull-up helps; if the rings still flicker or show wrong colours, a 74AHCT125 buffer on 5 V is the usual fix. Neither has been tried on this hardware.
 
@@ -306,20 +306,20 @@ Do A, B and C once for every gate: the programs are identical, only the address 
 **With PlatformIO:**
 
 ```bash
-pio run -e light_indicator -t upload                 # each detbmx-light
-pio run -e gate_controller -t uploadfs               # voice clips, once per detbmx-gate
-pio run -e gate_controller -t upload                 # each detbmx-gate
+pio run -e detbmx-light -t upload                 # each detbmx-light
+pio run -e detbmx-gate -t uploadfs               # voice clips, once per detbmx-gate
+pio run -e detbmx-gate -t upload                 # each detbmx-gate
 pio device monitor -b 115200 --port <port>
 ```
 
-### Bench test of one detbmx-gate (`gate_controller_test`)
+### Bench test of one detbmx-gate (`detbmx-gate-test`)
 
 A single program to try the pedal, the volume buttons, the magnet, the sound, the battery reading and the RS-485 link between detbmx-gate. No detbmx-light or ESP-NOW.
 
 ```bash
-pio run -e gate_controller_test -t uploadfs   # voice clips, once
-pio run -e gate_controller_test -t upload
-pio device monitor -e gate_controller_test    # every press and magnet change is printed
+pio run -e detbmx-gate-test -t uploadfs   # voice clips, once
+pio run -e detbmx-gate-test -t upload
+pio device monitor -e detbmx-gate-test    # every press and magnet change is printed
 ```
 
 | Do this | What happens |
@@ -361,13 +361,13 @@ All three buttons are pull-down: the pin is LOW at rest and HIGH when pressed.
 
 If the DAC board is a PCM5102A, connect its SCK pin to GND, and put an amplifier between it and the speaker. The magnet is powered as soon as the program starts: keep riders off the gate, and remember that the master's pedal drops every connected gate.
 
-### Bench test of the detbmx-light (`light_indicator_test`)
+### Bench test of the detbmx-light (`detbmx-light-test`)
 
-Drives the four rings and reads the battery on an ESP32-C3, with no ESP-NOW. It is not the real detbmx-light program (`src/light_indicator`), which uses the same pins. Both light the start from the top ring down.
+Drives the four rings and reads the battery on an ESP32-C3, with no ESP-NOW. It is not the real detbmx-light program (`src/detbmx-light`), which uses the same pins. Both light the start from the top ring down.
 
 ```bash
-pio run -e light_indicator_test -t upload
-pio device monitor -e light_indicator_test
+pio run -e detbmx-light-test -t upload
+pio device monitor -e detbmx-light-test
 ```
 
 | ESP32-C3 pin | Connects to |
@@ -403,7 +403,7 @@ After a PlatformIO upload, or to change the light without installing again, type
 
 ### Configuration
 
-Set in [src/gate_controller/config.h](src/gate_controller/config.h), [src/light_indicator/config.h](src/light_indicator/config.h) and [lib/gate_protocol/gate_protocol.h](lib/gate_protocol/gate_protocol.h). The browser installer flashes the defaults: for anything else, build with PlatformIO.
+Set in [src/detbmx-gate/config.h](src/detbmx-gate/config.h), [src/detbmx-light/config.h](src/detbmx-light/config.h) and [lib/gate_protocol/gate_protocol.h](lib/gate_protocol/gate_protocol.h). The browser installer flashes the defaults: for anything else, build with PlatformIO.
 
 | Setting | Default | Meaning |
 |---|---|---|
@@ -678,10 +678,10 @@ The packet grew when fields were added, so **flash detbmx-display and both detbm
 - detbmx-display needs its **own power supply**. A display this large cannot be powered from the ESP32. Check the voltage printed on the driver board.
 - The **grounds must be connected** between the ESP32 and the display board.
 - Signal pin labels vary between boards, so match by function (data, clock, latch), not by name.
-- GPIO 0 is used for the button. You can change `BUTTON_PIN` in [src/display/main.cpp](src/display/main.cpp).
+- GPIO 0 is used for the button. You can change `BUTTON_PIN` in [src/detbmx-display/main.cpp](src/detbmx-display/main.cpp).
 - A push button with 4 legs has them joined in pairs. Wire two **diagonally opposite** legs: two legs of the same pair are always connected, and detbmx-display then sees the button held down all the time.
 
-#### Bench test of the detbmx-display (`display_test`)
+#### Bench test of the detbmx-display (`detbmx-display-test`)
 
 Checks the display board, the button and the battery divider without any detbmx-checkpoint or ESP-NOW. The wiring is that of the detbmx-display above, battery on GPIO1 included:
 
@@ -692,7 +692,7 @@ Checks the display board, the button and the battery divider without any detbmx-
 | GPIO1 | battery divider for the 3S pack: battery + → 100 kΩ → this pin → 18 kΩ → GND, with 100 nF across the 18 kΩ (1.92 V at 12.6 V) |
 
 ```bash
-pio run -e display_test -t upload --upload-port <port>
+pio run -e detbmx-display-test -t upload --upload-port <port>
 pio device monitor -b 115200 --port <port>
 ```
 
@@ -727,9 +727,9 @@ GPIO8 and GPIO9 are read by the chip while it starts. The pull-ups on the sensor
 - Point the sensor across the path at a wall, post or reflector on the opposite side, **30 cm to 1.8 m away**: the detbmx-checkpoint becomes ready once the target has stood still there for 5 s. The runner breaks the beam and the reading drops.
 - The VL53L0X reads up to about 1.2 m in its standard mode. The detbmx-checkpoint firmware switches it to the long-range profile, which can reach about 2 m **only with a light, flat target facing the sensor and not in direct sunlight**. If a detbmx-checkpoint shows `r` although the target really is at 1.5 - 1.8 m and stands still, read `idle=... mm` on its serial port; a VL53L1X (up to about 4 m) is the usual upgrade, but it needs a different library and firmware.
 - **Battery monitor:** connect the battery through a voltage divider to GPIO 0 (see [Battery monitoring](#battery-monitoring)).
-- For another ESP32-C3 board layout, adjust `SDA_PIN` / `SCL_PIN` in [src/checkpoint/main.cpp](src/checkpoint/main.cpp).
+- For another ESP32-C3 board layout, adjust `SDA_PIN` / `SCL_PIN` in [src/detbmx-checkpoint/main.cpp](src/detbmx-checkpoint/main.cpp).
 
-#### Bench test of one detbmx-checkpoint (`checkpoint_test`)
+#### Bench test of one detbmx-checkpoint (`detbmx-checkpoint-test`)
 
 Checks a distance sensor and a battery divider on their own, without a detbmx-display or ESP-NOW. It runs on an ESP32-C3 (`lolin_c3_mini`) and sets the VL53L0X up exactly like the real detbmx-checkpoint (long-range profile, 33 ms per reading), so the distances are the ones the detbmx-checkpoint would see.
 
@@ -743,7 +743,7 @@ Checks a distance sensor and a battery divider on their own, without a detbmx-di
 The divider is the one every device of the timer set uses, see [Battery monitoring](#battery-monitoring).
 
 ```bash
-pio run -e checkpoint_test -t upload --upload-port <port>
+pio run -e detbmx-checkpoint-test -t upload --upload-port <port>
 pio device monitor -b 115200 --port <port>
 ```
 
@@ -845,10 +845,10 @@ To build and flash by hand, install [PlatformIO](https://platformio.org/):
 
 ```bash
 # detbmx-display (ESP32-C3)
-pio run -e display -t upload --upload-port <port>
+pio run -e detbmx-display -t upload --upload-port <port>
 
 # detbmx-checkpoint: flash the same firmware to both devices, then register the timer
-pio run -e checkpoint -t upload --upload-port <port>
+pio run -e detbmx-checkpoint -t upload --upload-port <port>
 #   then in the serial monitor:  p <timer address>     (see "Registering the timer")
 
 # Serial monitor

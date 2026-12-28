@@ -32,7 +32,7 @@ You can turn them on the website (Hardware page, "3D cases"). The files are in t
 |---|---|---|
 | detbmx-gate | Hole pattern (hex grille) in the lid over the speaker, placed where the parts under the lid are lowest | 4 × M3, a 40 mm speaker |
 | detbmx-light | The case is the **foot of a tower**. Four identical **ring tiers** (30 mm each) and a cap stack on the lid and hold the four LED rings; three M3 threaded rods through hex nut pockets clamp the lid, the tiers and the cap. Each tier has pillars for the rods, lugs for the ring board and three cable holes. Print four tiers | 4 × M3, 3 × M3 threaded rod 127 mm, 6 × M3 nut, 4 LED rings |
-| Timer display | A lid window above every digit (and the small ones for the dot and colon LEDs on the raw board), a printed **MODE button cap** over the switch, and on the raw board two small holes for RESET and BOOT | 4 × M3 (25 mm raw, 30 mm modular) |
+| detbmx-display | A lid window above every digit (and the small ones for the dot and colon LEDs on the raw board), a printed **MODE button cap** over the switch, and on the raw board two small holes for RESET and BOOT | 4 × M3 (25 mm raw, 30 mm modular) |
 | detbmx-checkpoint | A 9 mm window in the lid for the distance sensor, and a **tripod foot**: a hex pocket for a 1/4"-20 nut in the base, with four feet that keep it level | 4 × M3, 1 × 1/4"-20 nut |
 
 Sizes (outside, millimetres):
@@ -41,7 +41,7 @@ Sizes (outside, millimetres):
 |---|---|---|
 | detbmx-gate | 138.8 × 100.8 × 30.2 | 120.8 × 92.8 × 30.2 |
 | detbmx-light (foot, without the tower) | 104.8 × 74.8 × 30.2 | 92.8 × 76.2 × 30.2 |
-| Timer display | 196.8 × 122.8 × 28.2 | 172.8 × 100.8 × 24.2 |
+| detbmx-display | 196.8 × 122.8 × 28.2 | 172.8 × 100.8 × 24.2 |
 | detbmx-checkpoint | 100.8 × 70.8 × 32.6 | 80.8 × 60.8 × 28.6 |
 
 The modular display needs one more thing: its ESP32 Super Mini is mounted with its USB-C port pointing into the board, 90 mm from the wall it faces, so a straight opening is not possible. The case has an opening in the nearest wall instead, for a USB-C extension cable (a panel-mount socket on a short lead) that plugs into the module. `case.json` says so in `notes`.
@@ -53,7 +53,7 @@ Needs Python 3 and [CadQuery](https://cadquery.readthedocs.io/) (`pip install ca
 ```bash
 python3 -m venv cadenv && cadenv/bin/pip install cadquery trimesh manifold3d numpy
 cadenv/bin/python hardware/enclosure/build.py                     # all 8 cases (about two minutes)
-cadenv/bin/python hardware/enclosure/build.py raw checkpoint      # one case: set and device
+cadenv/bin/python hardware/enclosure/build.py raw detbmx-checkpoint      # one case: set and device
 cadenv/bin/python hardware/enclosure/check.py                     # fit and closed-solid checks of every case
 cadenv/bin/python hardware/enclosure/check.py --selftest          # proves the check sees a collision
 python3 tools/build-hardware-site.py                              # copy the cases and pictures to docs/hardware/ for the website
