@@ -1,8 +1,8 @@
 {
   "kind": "checkpoint",
-  "version": "2026.12.28-9fcc602",
-  "build": 129,
-  "size": 1206864,
-  "sha256": "be4312cb990937c49cc31dd0d79c8dbe8623e6c2b05cabd59e060f6356d51f7c",
+  "version": "2026.12.28-56f5aae",
+  "build": 131,
+  "size": 1206880,
+  "sha256": "1f1442307cfa7b7e7851dd2599f87561367b580deaf70f033a0a0c00c6979a7c",
   "file": "checkpoint.bin"
 }
