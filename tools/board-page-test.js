@@ -129,7 +129,7 @@ async function main() {
     const info = await h.text('info');
     ok(/detbmx_gate/.test(info) && /A4:CF:12:9B:7E:01/.test(info) && /2026\.12\.19-168ec18/.test(info) && /11\.8 V/.test(info) && /DetBMX-Hotspot/.test(info) && /172\.20\.10\.4/.test(info), 'it shows kind, address, program, battery, hotspot and IP');
     ok(/detbmx-gate-001\.local/.test(info), 'and the .local address');
-    ok(/Choose the update file you downloaded/.test(await h.text('upd-msg')) && /Choose the update file/.test(await h.text('b-file-l')), 'it asks for the update file');
+    ok(/Choose the update file from the DetBMX website/.test(await h.text('upd-msg')) && /Choose the update file/.test(await h.text('b-file-l')), 'it asks for the update file');
     // nothing else: no settings, no name and hotspot, no website, no search for other boards
     ok(await h.ev('document.querySelectorAll("input:not([type=file]),select,textarea").length') === 0, 'there is no field to type in');
     ok(JSON.stringify(await h.ev('Array.from(document.querySelectorAll("button")).map(function(b){return b.id})')) === '["lang","b-leave"]', 'the only buttons are the language and Finish');
@@ -145,7 +145,7 @@ async function main() {
     // both languages
     await h.click('lang');
     ok(/MODE UPDATE/.test(await h.ev('document.body.innerText')) && await h.text('lang') === 'EN', 'Indonesian after the toggle');
-    ok(/Pilih file update yang kamu unduh/.test(await h.text('upd-msg')) && /Pilih file update/.test(await h.text('b-file-l')), 'the file prompt is in Indonesian');
+    ok(/Pilih file update dari website DetBMX/.test(await h.text('upd-msg')) && /Pilih file update/.test(await h.text('b-file-l')), 'the file prompt is in Indonesian');
     await h.shot('gate-page-id');
     await h.click('lang');
     ok(/UPDATE MODE/.test(await h.ev('document.body.innerText')), 'and back to English');
@@ -189,10 +189,10 @@ async function main() {
     await h.until('/Updated/.test(document.getElementById("upd-res").textContent)', 'the update from an update file', 15000);
     const st = h.board.state, res = await h.text('upd-res');
     ok(st.updated && st.updated.bundle && st.updated.checked && st.updated.sha256 === u.sha && st.updated.size === u.image.length, 'the board got exactly the program in the file, checked against the checksum in its header');
-    ok(/Update file: the program is checked/.test(await h.text('upd-msg')), 'the page says it is checked against the checksum inside the file');
+    ok(/Update file: checked against its checksum/.test(await h.text('upd-msg')), 'the page says it is checked against the checksum inside the file');
     ok(st.idle === 60 && st.wait.min === 1500 && st.wait.max === 3000, 'the technical settings of the file are in the board (sleep 60 min, wait 1.5 to 3 s)');
     ok(st.partner.mac === 'A4:CF:12:9B:7E:99' && st.name === 'detbmx-gate-001' && st.ssid === 'DetBMX-Hotspot' && !st.ssid2, 'the basic settings are not touched: partner, name, hotspot');
-    ok(/Settings saved from the file: sleep time, random wait\./.test(res) && /All other settings are kept/.test(res) && !/NOT saved/.test(res) && !/is at http/.test(res), 'the page says what was saved and that the rest is kept (' + res.replace(/\n/g, ' / ') + ')');
+    ok(/Saved from the file: sleep time, random wait\./.test(res) && /Other settings are kept/.test(res) && !/NOT saved/.test(res) && !/New address/.test(res), 'the page says what was saved and that the rest is kept (' + res.replace(/\n/g, ' / ') + ')');
     await h.shot('gate-updated-with-settings');
   });
   await scenario('gate', { partnerMac: 'A4:CF:12:9B:7E:99' }, async h => {
@@ -201,7 +201,7 @@ async function main() {
     await h.until('/Updated/.test(document.getElementById("upd-res").textContent)', 'the update with the basic settings', 15000);
     const st = h.board.state, res = await h.text('upd-res');
     ok(st.partner.mac === 'A4:CF:12:9B:7E:03' && st.name === 'detbmx-gate-005' && st.ssid === 'NewPhone' && st.pass === 'newpass123' && st.ssid2 === 'DetBMX-Hotspot' && st.pass2 === 'race2026', 'asked for: the partner, the name and the hotspot change, and the old hotspot stays as a backup');
-    ok(/sleep time, random wait, partner address, name and hotspot/.test(res) && /http:\/\/detbmx-gate-005\.local/.test(res), 'the page lists them and says the new address (' + res.replace(/\n/g, ' / ') + ')');
+    ok(/sleep time, random wait, partner address, name and hotspot/.test(res) && /New address: http:\/\/detbmx-gate-005\.local/.test(res), 'the page lists them and says the new address (' + res.replace(/\n/g, ' / ') + ')');
     await h.until('document.getElementById("nm").textContent==="detbmx-gate-005"', 'the page to ask the board for its new name');
     ok(/detbmx-gate-005\.local/.test(await h.text('info')) && /DetBMX-Hotspot/.test(await h.text('info')), 'the page then shows the new name; the hotspot it is on now is still the old one until the restart');
     await h.shot('gate-updated-with-basic');
