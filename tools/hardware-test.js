@@ -290,7 +290,7 @@ async function browser() {
   const countPixels = async b64 => counter.ev(`(function(){return new Promise(function(res){var im=new Image();im.onload=function(){var c=document.createElement('canvas');c.width=im.width;c.height=im.height;var g=c.getContext('2d');g.drawImage(im,0,0);var d=g.getImageData(0,0,c.width,c.height).data,n=0,bg=0,yel=0,blue=0,green=0,other=0;for(var i=0;i<d.length;i+=4){n++;var r=d[i],gg=d[i+1],b=d[i+2];if(r<24&&gg<28&&b<36)bg++;else if(r>170&&gg>140&&b<90)yel++;else if(b>150&&r<140&&gg>90)blue++;else if(gg>r+20&&gg>b&&r<60)green++;else other++}res({n:n,bg:bg,yel:yel,blue:blue,green:green,other:other})};im.src='data:image/png;base64,${b64}'})})()`);
 
   // ---- the page, wide
-  const h = await open('index.html#hardware', 1400, 1000);
+  const h = await open('index.html?lang=en#hardware', 1400, 1000);
   await h.until('document.querySelectorAll(".hw-board").length>0', 'the boards of the first set');
   ok(await h.ev('document.querySelectorAll(".hw-board").length') === 4, 'modular: four board cards');
   ok(await h.ev('document.getElementById("step-hardware").hidden') === false && await h.ev('document.getElementById("step-home").hidden') === true, 'only the hardware page is open');
@@ -452,6 +452,55 @@ async function browser() {
   await home.until('document.getElementById("step-hardware").hidden===true', 'leaving the page hides it');
   ok(home.problems.length === 0, 'home: no error: ' + JSON.stringify(home.problems.slice(0, 3)));
   await home.close();
+
+  // ---- the whole site: Indonesian first, light and dark
+  await counter.ev('localStorage.clear()');                       // a browser that has never been here
+  const site = await open('index.html', 1200, 800);
+  await site.s('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }] });
+  await site.s('Page.reload');
+  await site.until('document.querySelector("[data-t=heroH1a]") && document.querySelector("[data-t=heroH1a]").textContent.length>0', 'the home page words');
+  ok(await site.ev('document.documentElement.lang') === 'id' && await site.ev('document.querySelector("[data-lang=id]").getAttribute("aria-pressed")') === 'true' && await site.ev('document.querySelector("[data-lang=en]").getAttribute("aria-pressed")') === 'false', 'a new visitor gets Indonesian (the ID button is on)');
+  ok(/Mulai setiap lari/.test(await site.ev('document.querySelector("[data-t=heroH1a]").textContent')), 'and the headline is Indonesian');
+  ok(await site.ev('localStorage.getItem("detbmx-lang")') === null, 'the default is not stored as a choice');
+  const lum = c => { const v = c.match(/[\d.]+/g).slice(0, 3).map(n => { n /= 255; return n <= .03928 ? n / 12.92 : Math.pow((n + .055) / 1.055, 2.4); }); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; };
+  const ratio = async (sel, bg) => { const f = lum(await site.ev(`getComputedStyle(document.querySelector(${JSON.stringify(sel)})).color`)), b = lum(await site.ev(`getComputedStyle(document.querySelector(${JSON.stringify(bg)})).backgroundColor`)); return (Math.max(f, b) + .05) / (Math.min(f, b) + .05); };
+  const readable = async mode => {
+    ok(await ratio('.hero h1 .l1', 'body') >= 7, mode + ': the headline is easy to read (' + (await ratio('.hero h1 .l1', 'body')).toFixed(1) + ':1)');
+    ok(await ratio('.hero .lead', 'body') >= 4.5, mode + ': the intro text has enough contrast (' + (await ratio('.hero .lead', 'body')).toFixed(1) + ':1)');
+    ok(await ratio('.hero h1 .l2', 'body') >= 3, mode + ': the second headline line has enough contrast for large type (' + (await ratio('.hero h1 .l2', 'body')).toFixed(1) + ':1)');
+    ok(await ratio('.kicker', 'body') >= 4.5, mode + ': the small caps label has enough contrast (' + (await ratio('.kicker', 'body')).toFixed(1) + ':1)');
+  };
+  ok(await site.ev('document.documentElement.getAttribute("data-theme")') === 'light', 'a light device gets the light look');
+  ok(await site.ev('document.querySelectorAll("[data-theme-btn]").length') === 1 && await site.ev('document.querySelector("[data-theme-btn]").getAttribute("aria-label")') === 'Mode gelap' && await site.ev('document.querySelector("[data-theme-btn]").getAttribute("aria-pressed")') === 'false', 'one toggle button, named in Indonesian, not pressed');
+  await readable('light');
+  await site.ev('document.querySelector("[data-theme-btn]").click()');
+  ok(await site.ev('document.documentElement.getAttribute("data-theme")') === 'dark' && await site.ev('document.querySelector("[data-theme-btn]").getAttribute("aria-pressed")') === 'true', 'the toggle switches to dark');
+  ok(await site.ev('localStorage.getItem("detbmx-theme")') === 'dark', 'and the choice is kept');
+  await sleep(500);
+  ok(lum(await site.ev('getComputedStyle(document.body).backgroundColor')) < .05 && lum(await site.ev('getComputedStyle(document.body).color')) > .5, 'dark: a dark page with light text');
+  await readable('dark');
+  await site.shot('site-dark');
+  await site.s('Page.reload');
+  await site.until('document.querySelector("[data-t=heroH1a]") && document.querySelector("[data-t=heroH1a]").textContent.length>0', 'the page after a reload');
+  ok(await site.ev('document.documentElement.getAttribute("data-theme")') === 'dark' && await site.ev('document.querySelector("[data-theme-btn]").getAttribute("aria-pressed")') === 'true', 'a reload keeps dark');
+  await site.ev('document.querySelector("[data-lang=en]").click()');
+  ok(await site.ev('document.querySelector("[data-theme-btn]").getAttribute("aria-label")') === 'Dark mode' && await site.ev('document.documentElement.getAttribute("data-theme")') === 'dark', 'English: the toggle is named in English and the look stays dark');
+  await site.s('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }] });
+  await sleep(200);
+  ok(await site.ev('document.documentElement.getAttribute("data-theme")') === 'dark', 'a chosen look is not changed by the device');
+  await site.ev('document.querySelector("[data-theme-btn]").click()');
+  ok(await site.ev('document.documentElement.getAttribute("data-theme")') === 'light' && await site.ev('localStorage.getItem("detbmx-theme")') === 'light', 'the toggle goes back to light');
+  await site.ev('localStorage.removeItem("detbmx-theme")');
+  await site.s('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }] });
+  await site.s('Page.reload');
+  await site.until('document.querySelector("[data-t=heroH1a]") && document.querySelector("[data-t=heroH1a]").textContent.length>0', 'the page on a dark device');
+  ok(await site.ev('document.documentElement.getAttribute("data-theme")') === 'dark', 'with no choice made, a dark device gets the dark look');
+  await site.s('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }] });
+  await site.until('document.documentElement.getAttribute("data-theme")==="light"', 'the page follows the device back to light');
+  ok(await site.ev('document.documentElement.scrollWidth<=window.innerWidth+1'), 'the header does not push the page sideways');
+  ok(site.problems.length === 0, 'the site: no error: ' + JSON.stringify(site.problems.slice(0, 3)));
+  await site.close();
+  await counter.ev('localStorage.clear()');
   await counter.close();
   ws.close(); server.close();
   await new Promise(r => { proc.once('exit', r); proc.kill(); });          // only the browser started here

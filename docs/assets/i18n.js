@@ -9,6 +9,7 @@
     homeLink: ["Home page", "Halaman awal"],
     menuLabel: ["Main menu", "Menu utama"],
     langLabel: ["Language", "Bahasa"],
+    themeLabel: ["Dark mode", "Mode gelap"],
     navHome: ["Home", "Beranda"], navTimer: ["Timer set", "Set timer"], navGate: ["Gate controller", "Pengendali gerbang"],
     mTry: ["Try it in 3D", "Coba dalam 3D"],
     m1: ["Build", "Rakit"], m2: ["Load programs", "Isi program"], m3: ["Set up", "Pasang"], m4: ["Race", "Balapan"],
@@ -360,7 +361,7 @@
     footRepo: ["Source code, wiring details and all settings are on GitHub.", "Kode sumber, rincian kabel, dan semua pengaturan ada di GitHub."]
   };
 
-  var lang = 'en';
+  var lang = 'id';
   var listeners = [];
 
   function t(key, vars) {
@@ -390,7 +391,7 @@
     var q = /[?&]lang=(id|en)\b/.exec(location.search);
     if (q) return q[1];
     try { var s = localStorage.getItem('detbmx-lang'); if (s === 'id' || s === 'en') return s; } catch (e) {}
-    return /^id\b/i.test(navigator.language || '') ? 'id' : 'en';
+    return 'id';                                     // Bahasa Indonesia unless the visitor chose English
   }
 
   window.DetBMX = window.DetBMX || {};

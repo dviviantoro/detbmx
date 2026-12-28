@@ -1,15 +1,17 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="id">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>DetBMX · race kit for BMX tracks</title>
-<meta name="description" content="DetBMX: build-it-yourself race kit for BMX tracks. The gate controller starts the race and the timer set times it. Both are ready to build, with a 3D model you can play with.">
-<meta name="theme-color" content="#ffffff">
+<title>DetBMX · perlengkapan balap untuk lintasan BMX</title>
+<meta name="description" content="DetBMX: perlengkapan balap BMX yang kamu rakit sendiri. Pengendali gerbang memulai balapan dan set timer mencatat waktunya. Keduanya siap dirakit, lengkap dengan model 3D yang bisa kamu mainkan.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f6f6f3">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='3' y='9' width='58' height='46' rx='9' fill='%23ffd60a'/%3E%3Cpath d='M15 44 28 20h6L21 44zm17 0 13-24h6L38 44z' fill='%230b0d11'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,100..900;1,62..125,100..900&family=Big+Shoulders+Display:wght@600;800;900&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+<script src="assets/theme.js"></script>
 <link rel="stylesheet" href="assets/style.css">
 </head>
 <body>
@@ -52,9 +54,15 @@
       <a href="#timer" data-route="timer build install place race update signals-timer" data-t="navTimer"></a>
       <a href="#hardware" data-route="hardware hardware-cases" data-t="navHardware"></a>
     </nav>
-    <div class="lang" role="group" data-t-aria="langLabel">
-      <button type="button" data-lang="id">ID</button>
-      <button type="button" data-lang="en">EN</button>
+    <div class="tools">
+      <div class="lang" role="group" data-t-aria="langLabel">
+        <button type="button" data-lang="id">ID</button>
+        <button type="button" data-lang="en">EN</button>
+      </div>
+      <button type="button" class="theme-btn" data-theme-btn aria-pressed="false" data-t-aria="themeLabel">
+        <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.6A8.6 8.6 0 0 1 9.4 3.5a8.6 8.6 0 1 0 11.1 11.1z"/></svg>
+        <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>
+      </button>
     </div>
   </div>
   <div class="stepper" id="stepper-gate" hidden>
@@ -103,7 +111,7 @@
           <ul class="facts">
             <li><b>2</b><span data-t="fact1"></span></li>
             <li><b>3D</b><span data-t="fact2"></span></li>
-            <li><b>EN·ID</b><span data-t="fact3"></span></li>
+            <li><b>ID·EN</b><span data-t="fact3"></span></li>
           </ul>
         </div>
         <div class="hero-art" aria-hidden="true">
