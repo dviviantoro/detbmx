@@ -487,7 +487,7 @@ int updBatteryMv() {
 }
 bool updBatteryLow() { return idle::onBattery(batteryMv) && batteryPct < 10; }
 const boardupdate::Hooks updateHooks = {
-  "display", "display", updPartnerGet, updPartnerSet,
+  "detbmx_timer", "display", updPartnerGet, updPartnerSet,
   nullptr, nullptr,
   updRangeGet, updRangeSet,
   updBatteryMv, updBatteryLow, nullptr, nullptr, nullptr,

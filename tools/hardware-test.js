@@ -152,7 +152,7 @@ const holes = s => (s.match(/\{[a-z]+\}/g) || []).sort().join();
 for (const k of hwKeys) {
   ok(Array.isArray(T[k]) && T[k].length === 2 && T[k][0].trim() && T[k][1].trim(), `${k}: both languages are filled`);
   ok(holes(T[k][0]) === holes(T[k][1]), `${k}: the same {placeholders} in both languages (${holes(T[k][0])} / ${holes(T[k][1])})`);
-  ok(T[k][0] !== T[k][1] || /^(hw_v_iso|hw_size|hw_mb|hw_modular|hw_downloadStl|hw_downloadStep|hw_kicker|hw_homeKicker|hw_v_pcb|hw_oBoard)$/.test(k), `${k}: the Indonesian differs from the English`);
+  ok(T[k][0] !== T[k][1] || /^(hw_v_iso|hw_size|hw_mb|hw_modular|hw_downloadStl|hw_downloadStep|hw_kicker|hw_homeKicker|hw_v_pcb|hw_oBoard|hw_[bd]_(gate_controller|light_indicator|display_unit|checkpoint))$/.test(k), `${k}: the Indonesian differs from the English`);
 }
 // every key the html asks for
 const used = new Set();
@@ -297,7 +297,7 @@ async function browser() {
   ok(await h.ev('document.querySelector("nav.main a[href=\\"#hardware\\"]").getAttribute("aria-current")') === 'page', 'the menu marks Hardware');
   await h.until('Array.from(document.querySelectorAll(".hw-board img")).every(function(i){return i.complete&&i.naturalWidth>0})', 'every board picture to load');
   ok(await h.ev('Array.from(document.querySelectorAll(".hw-board img")).every(function(i){return i.complete&&i.naturalWidth>400})'), 'all four 3D pictures loaded');
-  ok(await h.ev('document.querySelector(".hw-board h4").textContent') === 'Gate controller', 'the first board is the gate controller');
+  ok(await h.ev('document.querySelector(".hw-board h4").textContent') === 'detbmx_gate', 'the first board is detbmx_gate');
   ok(/Build 2/.test(await h.ev('document.querySelector(".hw-board .badge").textContent')), 'it says to build 2');
   ok(await h.ev('document.querySelectorAll("#hw-order tbody tr").length') === 4 && /Order the PCBs from JLCPCB/.test(await h.ev('document.getElementById("hw-order-h").textContent')), 'modular: the order table has a row for each PCB');
   ok(await h.ev('Array.from(document.querySelectorAll("#hw-order tbody tr")).every(function(r){return /-jlcpcb\\.zip$/.test(r.querySelector("a[download]").getAttribute("href"))})'), 'every row links its ZIP');
@@ -323,7 +323,7 @@ async function browser() {
   await h.until('document.querySelectorAll(".hw-board").length===5', 'the boards of the raw set');
   ok(await h.ev('document.querySelectorAll("#hw-order tbody tr").length') === 5 && /ENIG/.test(await h.ev('document.getElementById("hw-order").textContent')) && /0\.50 mm between pads/.test(await h.ev('document.getElementById("hw-finnote").textContent')), 'raw: five rows, ENIG for the fine-pitch boards, and the note says why');
   ok(await h.ev('document.querySelector("#hw-order tbody tr:nth-child(4) td:nth-child(3)").textContent') === '4' && /164 × 92/.test(await h.ev('document.querySelector("#hw-order tbody tr:nth-child(4)").textContent')), 'raw: the display is the four-layer board, 164 × 92');
-  ok(await h.ev('Array.from(document.querySelectorAll(".hw-board h4")).map(function(e){return e.textContent}).join("|")') === 'Gate controller|Light indicator controller|LED ring (12 × WS2812B)|Timer display|Timer checkpoint', 'raw: five boards, with the ring');
+  ok(await h.ev('Array.from(document.querySelectorAll(".hw-board h4")).map(function(e){return e.textContent}).join("|")') === 'detbmx_gate|detbmx_lights|LED ring (12 × WS2812B)|detbmx_timer|detbmx_laser', 'raw: five boards, with the ring');
   ok(await h.ev('document.querySelector("[data-hw-variant=raw]").getAttribute("aria-pressed")') === 'true' && await h.ev('document.querySelector("[data-hw-variant=modular]").getAttribute("aria-pressed")') === 'false', 'the set switch shows which set');
   await h.ev('document.querySelector("[data-hw-variant=modular]").click()');
   await h.until('document.querySelectorAll(".hw-board").length===4', 'back to the modular set');
@@ -411,7 +411,7 @@ async function browser() {
   await h.ev('document.querySelector("[data-lang=id]").click()');
   await sleep(200);
   ok(/Daftar PCB/.test(await h.ev('document.getElementById("hw-boards-h").textContent')) && /Baca ini dulu/.test(await h.ev('document.querySelector(".hw-status").textContent')), 'Indonesian: the headings');
-  ok(/Pengendali gerbang/.test(await h.ev('document.querySelector(".hw-board h4").textContent')) && /Bagian yang dicetak/.test(await h.ev('document.getElementById("hw-side").textContent')), 'Indonesian: the boards and the side panel are built again');
+  ok(/^detbmx_gate$/.test(await h.ev('document.querySelector(".hw-board h4").textContent')) && /Bagian yang dicetak/.test(await h.ev('document.getElementById("hw-side").textContent')), 'Indonesian: the boards and the side panel are built again');
   ok(/Pesan PCB dari JLCPCB/.test(await h.ev('document.getElementById("hw-order-h").textContent')) && /Lapisan permukaan/.test(await h.ev('document.getElementById("hw-order").textContent')) && /File JLCPCB/.test(await h.ev('document.getElementById("hw-order").textContent')), 'Indonesian: the order table is built again');
   ok(await h.ev('Array.from(document.querySelectorAll("[data-t]")).every(function(n){return n.textContent!==n.getAttribute("data-t")})'), 'no word is shown as its key');
   await h.shot('hw-id');

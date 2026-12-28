@@ -31,8 +31,8 @@ write_manifest() {  # env, name, chip family
 JSON
 }
 
-write_manifest display "DetBMX display unit" "ESP32-C3"
-write_manifest checkpoint "DetBMX checkpoint" "ESP32-C3"
+write_manifest display "detbmx_timer" "ESP32-C3"
+write_manifest checkpoint "detbmx_laser" "ESP32-C3"
 python3 tools/publish_ota.py display .pio/build/display/firmware.bin
 python3 tools/publish_ota.py checkpoint .pio/build/checkpoint/firmware.bin
 echo "Wrote docs/firmware/ (version $VERSION)"

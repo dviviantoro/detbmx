@@ -399,7 +399,7 @@ static void updShow(boardupdate::Phase phase, int) {
 }
 
 static const boardupdate::Hooks updateHooks = {
-    "light indicator", "light", updPartnerGet, updPartnerSet,
+    "detbmx_lights", "light", updPartnerGet, updPartnerSet,
     updWaitGet, updWaitSet,
     nullptr, nullptr,
     updBatteryMv, updBatteryLow, updLeave, updShow, updTick,

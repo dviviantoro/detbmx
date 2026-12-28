@@ -123,10 +123,10 @@ static void touch() { lastRequestMs = millis(); }
 
 static const char *kindLabel() {
     const char *k = DETBMX_KIND;
-    if (!strcmp(k, "gate")) return "Gate controller";
-    if (!strcmp(k, "light")) return "Light indicator";
-    if (!strcmp(k, "display")) return "Display";
-    return "Checkpoint";
+    if (!strcmp(k, "gate")) return "detbmx_gate";
+    if (!strcmp(k, "light")) return "detbmx_lights";
+    if (!strcmp(k, "display")) return "detbmx_timer";
+    return "detbmx_laser";
 }
 
 static void sendJson(int code, const String &body) {

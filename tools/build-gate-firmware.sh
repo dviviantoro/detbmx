@@ -85,7 +85,7 @@ def manifest(slug, title, chip, parts):
 
 # ---- light indicator: one merged image at 0x0 ---------------------------
 light = os.path.join(build, "light_indicator", "firmware.factory.bin")
-manifest("light-indicator", "DetBMX light indicator", "ESP32-C3",
+manifest("light-indicator", "detbmx_lights", "ESP32-C3",
          [(put(light, "light-indicator", "firmware.bin"), 0)])
 
 # ---- gate controller: boot files, partition table, program, sound files ---
@@ -111,7 +111,7 @@ gate_app = put(os.path.join(build, gate, "firmware.bin"),
                "gate-controller", "firmware.bin")
 fs = put(fs_image, "gate-controller", "littlefs.bin")
 
-manifest("gate-controller", "DetBMX gate controller", "ESP32-C3",
+manifest("gate-controller", "detbmx_gate", "ESP32-C3",
          parts + [(gate_app, app_offset), (fs, fs_offset)])
 
 print("wrote docs/firmware, version", version)

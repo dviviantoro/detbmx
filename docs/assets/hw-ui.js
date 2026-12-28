@@ -47,7 +47,7 @@
       }).join('');
       var src = BASE + b.files[cur];
       return '<article class="hw-board" data-board="' + b.id + '">' +
-        '<header><h4>' + esc(name) + '</h4><span class="badge ok">' + esc(t('hw_qty', { n: b.qty })) + '</span></header>' +
+        '<header><h4>' + window.DetBMX.pn(esc(name)) + '</h4><span class="badge ok">' + esc(t('hw_qty', { n: b.qty })) + '</span></header>' +
         '<figure class="hw-fig' + (cur === 'schematic' ? ' wide' : '') + '"><a href="' + src + '" target="_blank" rel="noopener" title="' + esc(t('hw_openImage')) + '">' +
         '<img src="' + src + '" alt="' + esc(name + ' · ' + viewName(cur)) + '" loading="lazy" decoding="async"></a></figure>' +
         '<div class="hw-tabs" role="group" aria-label="' + esc(t('hw_viewsLabel')) + '">' + tabs + '</div>' +

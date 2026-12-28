@@ -13,11 +13,11 @@
   var ALIAS = { 'gate-start': 'gate-place', race: 'place' };
   var PAGES = ['home', 'timer', 'gate', 'signals', 'hardware'].concat(TIMER_STEPS, GATE_STEPS);
   var TITLES = {
-    home: '', timer: 'Timer set', gate: 'Gate controller',
-    signals: 'Gate controller · Lights', 'signals-timer': 'Timer set · Screens', hardware: 'Hardware', 'hardware-cases': 'Hardware · Cases',
-    build: 'Timer set · 1 Build', install: 'Timer set · 2 Load programs', place: 'Timer set · 3 Installation', update: 'Timer set · Update',
-    'gate-build': 'Gate controller · 1 Build', 'gate-install': 'Gate controller · 2 Load programs',
-    'gate-place': 'Gate controller · 3 Installation', 'gate-update': 'Gate controller · Update'
+    home: '', timer: 'detbmx_timer', gate: 'detbmx_gate',
+    signals: 'detbmx_gate · detbmx_lights', 'signals-timer': 'detbmx_timer · Screens', hardware: 'Hardware', 'hardware-cases': 'Hardware · Cases',
+    build: 'detbmx_timer · 1 Build', install: 'detbmx_timer · 2 Load programs', place: 'detbmx_timer · 3 Installation', update: 'detbmx_timer · Update',
+    'gate-build': 'detbmx_gate · 1 Build', 'gate-install': 'detbmx_gate · 2 Load programs',
+    'gate-place': 'detbmx_gate · 3 Installation', 'gate-update': 'detbmx_gate · Update'
   };
 
   function route() {

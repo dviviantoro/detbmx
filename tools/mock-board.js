@@ -20,10 +20,10 @@ const crypto = require('crypto');
 
 const root = path.join(__dirname, '..');
 const KINDS = {
-  gate: { label: 'Gate controller', partner: { label: 'light indicator', kind: 'light' }, wait: true },
-  light: { label: 'Light indicator' },
-  display: { label: 'Display' },
-  checkpoint: { label: 'Checkpoint', partner: { label: 'display', kind: 'display' }, range: true }
+  gate: { label: 'detbmx_gate', partner: { label: 'detbmx_lights', kind: 'light' }, wait: true },
+  light: { label: 'detbmx_lights' },
+  display: { label: 'detbmx_timer' },
+  checkpoint: { label: 'detbmx_laser', partner: { label: 'detbmx_timer', kind: 'display' }, range: true }
 };
 const MIN_IMAGE = 256 * 1024, SLOT = 0x180000;
 

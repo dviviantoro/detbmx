@@ -37,7 +37,7 @@ enum Phase : uint8_t {
 // such setting, and a file that carries it is refused) and the board itself.
 struct Hooks {
     // The partner this board sends to (a gate controller: its light indicator; a checkpoint: its display).
-    const char *partnerLabel;                                   // "light indicator", "display"
+    const char *partnerLabel;                                   // "detbmx_lights", "detbmx_timer"
     const char *partnerKind;                                    // its kind: "light", "display"
     bool (*partnerGet)(uint8_t mac[6]);                         // false = none saved
     bool (*partnerSet)(const uint8_t mac[6], bool on);          // on = false: forget it. False = not saved
