@@ -434,6 +434,29 @@ test("what is wrong is said, and nothing is handed over", async () => {
   assert.equal(q.els["ota-wmin-display"], undefined);
 });
 
+test("a page opened before a new upload still hands over the program that is published now", async () => {
+  // The page read the numbers of an older build when it opened; the website has a new build since. Pressing the button
+  // must read the numbers again, not fail with "not the size it says".
+  const real = manifest("checkpoint");
+  const stale = { ...real, build: real.build - 3, version: "2026.01.01-0000000", size: real.size - 816, sha256: "0".repeat(64) };
+  const manifests = { checkpoint: stale };
+  const p = page({ manifests });
+  await settle();
+  assert.match(p.els["ota-info-checkpoint"].textContent, new RegExp('"build":' + stale.build), "the card shows the old build it read when it opened");
+  delete manifests.checkpoint;                    // from now on the website answers with what is really published
+  const d = await downloaded(p, "checkpoint");
+  assert.ok(d, "the file is handed over");
+  assert.equal(d.size, real.size, "it holds the program that is published now");
+  assert.equal(d.sha, real.sha256);
+  assert.match(p.els["ota-info-checkpoint"].textContent, new RegExp('"build":' + real.build), "and the card now shows the new build");
+  assert.doesNotMatch(p.els["ota-made-checkpoint"].textContent, /ota_dlFail/);
+  // a website whose description really does not fit its program (an upload in the middle): refused, nothing is handed over
+  const lost = page({ manifests: { checkpoint: stale } });
+  await settle();
+  assert.equal(await downloaded(lost, "checkpoint"), null, "an older description does not fit the program on the website: nothing is handed over");
+  assert.match(lost.els["ota-made-checkpoint"].textContent, /ota_dlFail.*ota_badSize/);
+});
+
 test("a program that does not match its checksum, or cannot be downloaded, is not handed over", async () => {
   const bad = page({ corrupt: true });
   await settle();

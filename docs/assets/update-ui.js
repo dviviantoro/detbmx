@@ -180,16 +180,37 @@
   }
 
   // ---- the file ----
+  // Is this what a program's description on the website must look like?
+  function goodManifest(kind, m) {
+    return !!m && m.kind === kind && typeof m.version === 'string' && m.build > 0 && m.size > 0 && m.file === kind + '.bin' && /^[0-9a-f]{64}$/.test(m.sha256 || '');
+  }
+
   function hex(buffer) {
     return Array.prototype.map.call(new Uint8Array(buffer), function (b) { return (b < 16 ? '0' : '') + b.toString(16); }).join('');
   }
 
+  // What the website says about a program (its size and checksum), read from the server each time it is asked.
+  function published(kind) {
+    return fetch(new URL('firmware/ota/' + kind + '.json', document.baseURI).href, { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : null; }).then(function (m) { return goodManifest(kind, m) ? m : null; }, function () { return null; });
+  }
+
   function download(kind) {
-    var m = latest[kind], c = collect(kind), out = el('made', kind);
-    if (!m || c.error) return;
+    var c = collect(kind), out = el('made', kind), m;
+    if (!latest[kind] || c.error) return;
     out.textContent = t('ota_working');
     out.className = 'msg';
-    fetch(new URL('firmware/ota/' + m.file, document.baseURI).href, { cache: 'no-store' }).then(function (r) {
+    // The numbers are read again now: a page that was opened before a new upload still holds the old size and checksum.
+    published(kind).then(function (fresh) {
+      if (fresh && (fresh.build !== latest[kind].build || fresh.sha256 !== latest[kind].sha256 || fresh.size !== latest[kind].size)) {
+        latest[kind] = fresh;
+        refreshCard(kind, true);
+        out.textContent = t('ota_working');
+        out.className = 'msg';
+      }
+      m = latest[kind];
+      return fetch(new URL('firmware/ota/' + m.file, document.baseURI).href, { cache: 'no-store' });
+    }).then(function (r) {
       if (!r.ok) throw new Error('HTTP ' + r.status);
       return r.arrayBuffer();
     }).then(function (buffer) {
@@ -252,12 +273,11 @@
     });
     el('dl', kind).addEventListener('click', function () { download(kind); });
     var done = function (m) {
-      if (m && m.kind === kind && typeof m.version === 'string' && m.build > 0 && m.size > 0 && m.file === kind + '.bin' && /^[0-9a-f]{64}$/.test(m.sha256 || '')) latest[kind] = m;
+      if (m) latest[kind] = m;
       refreshCard(kind);
     };
     refreshCard(kind);
-    fetch(new URL('firmware/ota/' + kind + '.json', document.baseURI).href, { cache: 'no-store' })
-      .then(function (r) { return r.ok ? r.json() : null; }).then(done, function () { done(null); });
+    published(kind).then(done);
   });
   App.onLang(function () { Net.KINDS.forEach(function (kind) { if (el('num', kind)) refreshCard(kind, true); }); });
 })();

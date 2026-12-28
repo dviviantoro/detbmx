@@ -81,7 +81,7 @@
     // the file
     ota_download: ["Download the update file", "Unduh file update"],
     ota_working: ["Preparing the file…", "Menyiapkan file…"],
-    ota_badSize: ["the file on the website is not the size it says", "file di website tidak sebesar yang dikatakan"],
+    ota_badSize: ["the file on the website is not the size it says: reload the page and try again, and tell whoever runs the website", "file di website tidak sebesar yang dikatakan: muat ulang halaman, coba lagi, dan beri tahu pengelola website"],
     ota_badSum: ["the file on the website does not match its checksum: try again, and tell whoever runs the website", "file di website tidak cocok dengan checksum-nya: coba lagi, dan beri tahu pengelola website"],
     ota_dlFail: ["The program could not be downloaded: {why}", "Program tidak bisa diunduh: {why}"],
     ota_made: ["File ready: {name}. In it: {list}.", "File siap: {name}. Isinya: {list}."],
