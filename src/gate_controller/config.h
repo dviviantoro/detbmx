@@ -45,11 +45,10 @@
 #define SLAVE_AFTER_MS      1000   // a slave says so this long after the master has finished
 // The "go" clip is three short beeps 120 ms apart, then a long tone at 360 ms. The light starts with the first beep, at 0:
 // red, then yellow, yellow, green with each next beep. The magnet is released GATE_DROP_AT_MS after the clip starts: 360 is
-// the moment green and the long tone start, anything from 240 (second yellow) up to 360 is between the second yellow and
-// the green, and 0 is with the red. 320 is 40 ms before the green on purpose: a magnet needs a few ms to let go, so the
-// gate is meant to be seen falling about with the green. Not measured on a real gate: film it in slow motion and compare,
-// then raise this if the gate falls before the green, lower it if after.
-#define GATE_DROP_AT_MS     320
+// the moment the green and the long tone start, so the magnet lets go in the same moment as the green comes on. Smaller is
+// earlier (240 = with the second yellow, 0 = with the red). Not measured on a real gate: a magnet needs a few ms to let go,
+// so film it in slow motion and compare; if the gate falls after the green, lower this a little.
+#define GATE_DROP_AT_MS     360
 #define GATE_DROP_MS        4000   // how long the magnet stays released
 // Random wait between the "ready" voice and "go": shortest and longest, ms, both included; the master picks one value
 // in between. These are the defaults: the website writes its own choice (0.5 to 8 s, see lib/gate_protocol/gate_wait.h)

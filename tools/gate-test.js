@@ -196,7 +196,7 @@ const links = (w) => w.g.map((g) => g._lightLink());
   ok(delay >= 1200 && delay <= 2700, 'a random delay of 1.2 to 2.7 s', delay);
   const expected = CFG.FOOT_HOLD_MS + CFG.BUTTON_DEBOUNCE_MS + CFG.READY_CLIP_MS + CFG.AUDIO_FLUSH_MS + delay;
   ok(near(goAt - t1, expected, 30), 'the go sound: after the voice and the delay', [goAt - t1, expected]);
-  ok(CFG.GATE_DROP_AT_MS >= 2 * CFG.LIGHT_STEP_MS && CFG.GATE_DROP_AT_MS <= 3 * CFG.LIGHT_STEP_MS, 'the release is between the second yellow and the green', CFG.GATE_DROP_AT_MS);
+  ok(CFG.GATE_DROP_AT_MS === 3 * CFG.LIGHT_STEP_MS, 'the release is set to the moment of the green (3 light steps after the red)', CFG.GATE_DROP_AT_MS);
   w.sim.advanceTo(goAt + 20);
   ok(w.l[0].rings.join() === 'true,false,false,false' && w.l[1].rings.join() === 'true,false,false,false', 'both lights start with the go sound, before the magnets let go: red on the top ring', [w.l[0].rings, w.l[1].rings]);
   ok(w.g[0].magnet && w.g[1].magnet && drops(w).length === 0, 'the magnets are still held while the red is on');
@@ -206,7 +206,10 @@ const links = (w) => w.g.map((g) => g._lightLink());
   ok(until(w.sim, () => drops(w).length === 2, 2000), 'both gates drop');
   const d = drops(w);
   ok(near(d[0].at - goAt, CFG.GATE_DROP_AT_MS, 5), 'the magnet releases GATE_DROP_AT_MS after the go sound starts', d[0].at - goAt);
-  ok(w.l[0].rings.join() === 'true,true,true,false' || w.l[0].rings.join() === 'true,true,true,true', 'at the release the light is between its second yellow and its green', w.l[0].rings);
+  ok(w.l[0].rings.join() === 'true,true,true,false' || w.l[0].rings.join() === 'true,true,true,true', 'at the release the light is at its second yellow or its green', w.l[0].rings);
+  ok(until(w.sim, () => w.l[0].rings[3] && w.l[1].rings[3], 30), 'the green comes on a moment after the radio delay');
+  const greenAt = w.sim.now;
+  ok(Math.abs(greenAt - d[0].at) <= 3 * CFG.RADIO_MS + 4, 'the green and the magnet release are the same moment (within a few ms)', [greenAt, d[0].at]);
   ok(Math.abs(d[0].at - d[1].at) <= 10 && w.sim.dropSkew() <= 10, 'both gates drop within 10 ms', [d[0].at, d[1].at]);
   w.sim.advanceTo(goAt + 3 * CFG.LIGHT_STEP_MS + 30); ok(w.l[0].rings.join() === 'true,true,true,true', 'light 1: green at the bottom');
   w.sim.advanceTo(goAt + 5200); ok(w.l[0].rings.every(Boolean), 'the rings stay on for 5 s after green');
@@ -541,7 +544,7 @@ for (const loss of [5, 30]) {
   ok(beeps.length === 4, 'the go sound has four beeps', beeps);
   ok(beeps[0] <= 20, 'the first beep starts with the sound, where the light triggers', beeps[0]);
   ok(near(beeps[3] - beeps[0], 3 * CFG.LIGHT_STEP_MS, 5) && CFG.GATE_DROP_AT_MS >= beeps[2] - beeps[0] && CFG.GATE_DROP_AT_MS <= beeps[3] - beeps[0] + 5,
-     'the magnet lets go between the third beep (second yellow) and the long tone (green)', [beeps, CFG.GATE_DROP_AT_MS]);
+     'the magnet lets go with the long tone (green)', [beeps, CFG.GATE_DROP_AT_MS]);
   ok(beeps.every((t, k) => near(t - beeps[0], k * CFG.LIGHT_STEP_MS, 5)), 'each light ring comes on with its beep', beeps);
   ok(near(n / 16, CFG.GO_CLIP_MS, 1), 'the simulator knows the length of the go sound', n / 16);
 }
