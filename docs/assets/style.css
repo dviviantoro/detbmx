@@ -884,3 +884,21 @@ figure.paper figcaption { padding: 8px 6px 2px; font-size: 13px; line-height: 1.
   .lang button { padding: 8px 11px; }
   .tools { gap: 8px; }
 }
+
+/* ============ Installation tab: two parts on one page (set up, then start / race) ============ */
+.part + .part { margin-top: 72px; padding-top: 8px; border-top: 1px solid var(--line); }
+h3.mid.part-title { font-size: clamp(24px, 2.4vw, 32px); margin: 28px 0 14px; }
+.part > .lead { margin: 0 0 22px; }
+.part > .two:first-child, .part > .lead + .two { margin-top: 8px; }
+
+/* ============ the one settings form on the Load programs pages ============ */
+.settings.prefs { margin: 0 0 26px; padding: 16px 18px 14px; }
+.settings.prefs .set-row { gap: 14px 16px; }
+.settings.prefs .field { font-size: 13px; }
+.settings.prefs .field select { max-width: none; padding: 9px 10px; }
+.settings.prefs .msg:empty { display: none; }
+.settings.prefs .msg { margin: 10px 0 0; font-size: 14px; }
+.settings.prefs > .small { margin: 12px 0 0; }
+.settings.prefs .prefs-more { margin: 10px 0 0; }
+.settings.prefs .prefs-more p { margin: 8px 0 0; max-width: 78ch; }
+.settings.prefs .prefs-sub { margin: 18px 0 8px; font: 700 11.5px/1 var(--f-head); letter-spacing: .12em; text-transform: uppercase; color: var(--mute); }

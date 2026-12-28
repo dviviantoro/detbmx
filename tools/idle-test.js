@@ -135,7 +135,7 @@ ok(at('peer.js') > 0 && at('peer.js') < at('idle.js') && at('idle.js') < at('idl
    'scripts load in the order that works: peer, idle, idle-ui, then pair and gate-install');
 ok(at('i18n.js') < at('idle-ui.js'), 'and after the words');
 const words = file('docs/assets/i18n.js') + file('docs/assets/i18n-gate-build.js');
-for (const key of ['idleTitle', 'idleLabel', 'idle15', 'idle30', 'idle60', 'idleHelp', 'g_idleHelp']) {
+for (const key of ['idleLabel', 'idle15', 'idle30', 'idle60', 'idleHelp', 'g_idleHelp']) {
   const m = new RegExp('\\b' + key + ':\\s*\\[\\s*"([^"]+)",\\s*"([^"]+)"').exec(words);
   ok(m && m[1] && m[2] && m[1] !== m[2], 'words for ' + key + ' in English and Indonesian');
   ok(new RegExp('data-t="' + key + '"').test(html), key + ' is used on the page');

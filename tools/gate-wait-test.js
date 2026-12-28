@@ -91,7 +91,7 @@ const at = (name) => html.indexOf('assets/' + name);
 ok(at('gate-wait.js') > 0 && at('gate-wait.js') < at('gate-wait-ui.js') && at('i18n-gate-build.js') < at('gate-wait-ui.js') && at('gate-wait-ui.js') < at('gate-install.js'),
    'scripts load in the order that works: gate-wait, the words, gate-wait-ui, then gate-install');
 const words = file('docs/assets/i18n-gate-build.js');
-for (const key of ['gw_title', 'gw_min', 'gw_max', 'gw_help', 'gw_default', 'gw_bad', 'g_s4WaitBad']) {
+for (const key of ['gw_min', 'gw_max', 'gw_help', 'gw_default', 'gw_bad', 'g_s4WaitBad']) {
   const m = new RegExp('\\b' + key + ':\\s*\\[\\s*"([^"]+)",\\s*"([^"]+)"').exec(words);
   ok(m && m[1] && m[2] && m[1] !== m[2], 'words for ' + key + ' in English and Indonesian');
   if (key !== 'gw_bad' && key !== 'g_s4WaitBad') ok(new RegExp('data-t="' + key + '"').test(html), key + ' is used on the page');

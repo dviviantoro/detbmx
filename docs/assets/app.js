@@ -7,19 +7,22 @@
   var $ = function (id) { return document.getElementById(id); };
 
   // ======================= pages =======================
-  var TIMER_STEPS = ['build', 'install', 'place', 'race', 'update'];
-  var GATE_STEPS = ['gate-build', 'gate-install', 'gate-place', 'gate-start', 'gate-update'];
+  var TIMER_STEPS = ['build', 'install', 'place', 'update'];
+  var GATE_STEPS = ['gate-build', 'gate-install', 'gate-place', 'gate-update'];
+  // the old Set up and Start / Race tabs are one tab now; old links still land on it
+  var ALIAS = { 'gate-start': 'gate-place', race: 'place' };
   var PAGES = ['home', 'timer', 'gate', 'signals', 'hardware'].concat(TIMER_STEPS, GATE_STEPS);
   var TITLES = {
     home: '', timer: 'Timer set', gate: 'Gate controller',
     signals: 'Gate controller · Lights', 'signals-timer': 'Timer set · Screens', hardware: 'Hardware', 'hardware-cases': 'Hardware · Cases',
-    build: 'Timer set · 1 Build', install: 'Timer set · 2 Load programs', place: 'Timer set · 3 Set up', race: 'Timer set · 4 Race', update: 'Timer set · Update',
+    build: 'Timer set · 1 Build', install: 'Timer set · 2 Load programs', place: 'Timer set · 3 Installation', update: 'Timer set · Update',
     'gate-build': 'Gate controller · 1 Build', 'gate-install': 'Gate controller · 2 Load programs',
-    'gate-place': 'Gate controller · 3 Set up', 'gate-start': 'Gate controller · 4 Start', 'gate-update': 'Gate controller · Update'
+    'gate-place': 'Gate controller · 3 Installation', 'gate-update': 'Gate controller · Update'
   };
 
   function route() {
     var h = (location.hash || '#home').slice(1);
+    if (ALIAS[h]) { h = ALIAS[h]; if (history.replaceState) history.replaceState(null, '', '#' + h); }
     if (PAGES.indexOf(h) < 0 && h !== 'signals-timer' && h !== 'hardware-cases') h = 'home';
     // one page element holds both: the gate controller's lights and the timer set's screens
     var page = h === 'signals-timer' ? 'signals' : h === 'hardware-cases' ? 'hardware' : h;

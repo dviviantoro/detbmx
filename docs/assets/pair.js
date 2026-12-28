@@ -1,6 +1,6 @@
 /* Step 2, parts B and C: get the timer's address, then build the checkpoint installer with that address inside.
    The address comes from the timer itself (it prints "DETBMX timer=..." on USB) or is typed by hand, and is
-   remembered in this browser, like the checkpoint settings chosen in part C. The checkpoint installer is the
+   remembered in this browser, like the checkpoint settings chosen in the settings form. The checkpoint installer is the
    usual one plus two extra files, made on the spot: address and settings, and the auto sleep time (idle-ui.js). */
 (function () {
   'use strict';

@@ -152,7 +152,7 @@ const holes = s => (s.match(/\{[a-z]+\}/g) || []).sort().join();
 for (const k of hwKeys) {
   ok(Array.isArray(T[k]) && T[k].length === 2 && T[k][0].trim() && T[k][1].trim(), `${k}: both languages are filled`);
   ok(holes(T[k][0]) === holes(T[k][1]), `${k}: the same {placeholders} in both languages (${holes(T[k][0])} / ${holes(T[k][1])})`);
-  ok(T[k][0] !== T[k][1] || /^(hw_v_iso|hw_size|hw_mb|hw_modular|hw_downloadStl|hw_downloadStep|hw_kicker|hw_homeKicker)$/.test(k), `${k}: the Indonesian differs from the English`);
+  ok(T[k][0] !== T[k][1] || /^(hw_v_iso|hw_size|hw_mb|hw_modular|hw_downloadStl|hw_downloadStep|hw_kicker|hw_homeKicker|hw_v_pcb|hw_oBoard)$/.test(k), `${k}: the Indonesian differs from the English`);
 }
 // every key the html asks for
 const used = new Set();
@@ -299,7 +299,7 @@ async function browser() {
   ok(await h.ev('Array.from(document.querySelectorAll(".hw-board img")).every(function(i){return i.complete&&i.naturalWidth>400})'), 'all four 3D pictures loaded');
   ok(await h.ev('document.querySelector(".hw-board h4").textContent') === 'Gate controller', 'the first board is the gate controller');
   ok(/Build 2/.test(await h.ev('document.querySelector(".hw-board .badge").textContent')), 'it says to build 2');
-  ok(await h.ev('document.querySelectorAll("#hw-order tbody tr").length') === 4 && /Order the boards from JLCPCB/.test(await h.ev('document.getElementById("hw-order-h").textContent')), 'modular: the order table has a row for each board');
+  ok(await h.ev('document.querySelectorAll("#hw-order tbody tr").length') === 4 && /Order the PCBs from JLCPCB/.test(await h.ev('document.getElementById("hw-order-h").textContent')), 'modular: the order table has a row for each PCB');
   ok(await h.ev('Array.from(document.querySelectorAll("#hw-order tbody tr")).every(function(r){return /-jlcpcb\\.zip$/.test(r.querySelector("a[download]").getAttribute("href"))})'), 'every row links its ZIP');
   ok(/Lead-free HASL/.test(await h.ev('document.getElementById("hw-order").textContent')) && !/ENIG/.test(await h.ev('document.getElementById("hw-order").textContent')) && await h.ev('document.getElementById("hw-finnote").textContent') === '', 'modular: plain HASL, no ENIG note');
   ok(await h.ev('document.querySelectorAll(".hw-order-steps li").length') === 6, 'six steps for ordering');
@@ -406,13 +406,13 @@ async function browser() {
   await sleep(1000);
   await h.shot('hw-raw-light-exploded');
   await h.ev('document.querySelector("#hw-views button[data-view=closed]").click()');
-  ok(/60 mm round LED ring board/.test(await h.ev('document.getElementById("hw-side").textContent')), 'the raw light uses the 60 mm ring board');
+  ok(/60 mm round LED ring PCB/.test(await h.ev('document.getElementById("hw-side").textContent')), 'the raw light uses the 60 mm ring PCB');
   // the language
   await h.ev('document.querySelector("[data-lang=id]").click()');
   await sleep(200);
-  ok(/Papan-papannya/.test(await h.ev('document.getElementById("hw-boards-h").textContent')) && /Baca ini dulu/.test(await h.ev('document.querySelector(".hw-status").textContent')), 'Indonesian: the headings');
+  ok(/Daftar PCB/.test(await h.ev('document.getElementById("hw-boards-h").textContent')) && /Baca ini dulu/.test(await h.ev('document.querySelector(".hw-status").textContent')), 'Indonesian: the headings');
   ok(/Pengendali gerbang/.test(await h.ev('document.querySelector(".hw-board h4").textContent')) && /Bagian yang dicetak/.test(await h.ev('document.getElementById("hw-side").textContent')), 'Indonesian: the boards and the side panel are built again');
-  ok(/Pesan papan dari JLCPCB/.test(await h.ev('document.getElementById("hw-order-h").textContent')) && /Lapisan permukaan/.test(await h.ev('document.getElementById("hw-order").textContent')) && /File JLCPCB/.test(await h.ev('document.getElementById("hw-order").textContent')), 'Indonesian: the order table is built again');
+  ok(/Pesan PCB dari JLCPCB/.test(await h.ev('document.getElementById("hw-order-h").textContent')) && /Lapisan permukaan/.test(await h.ev('document.getElementById("hw-order").textContent')) && /File JLCPCB/.test(await h.ev('document.getElementById("hw-order").textContent')), 'Indonesian: the order table is built again');
   ok(await h.ev('Array.from(document.querySelectorAll("[data-t]")).every(function(n){return n.textContent!==n.getAttribute("data-t")})'), 'no word is shown as its key');
   await h.shot('hw-id');
   await h.ev('document.querySelector("[data-lang=en]").click()');
@@ -498,6 +498,27 @@ async function browser() {
   await site.s('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }] });
   await site.until('document.documentElement.getAttribute("data-theme")==="light"', 'the page follows the device back to light');
   ok(await site.ev('document.documentElement.scrollWidth<=window.innerWidth+1'), 'the header does not push the page sideways');
+  // ---- one Installation tab per set, one settings form on each Load programs page, and no "board" in the words
+  const noBoard = /\bboards?\b|\bpapan/i;
+  for (const k of Object.keys(T)) ok(!T[k].some(x => noBoard.test(x.replace(/\{[a-zA-Z0-9_]+\}/g, ''))), `${k}: says microcontroller, not board/papan`);
+  for (const lang of ['id', 'en']) {
+    await site.ev(`document.querySelector("[data-lang=${lang}]").click()`);
+    const sets = [['gate', 'gate-place', 'gate-start', ['gate', 'gate-build', 'gate-install', 'gate-place', 'gate-update', 'signals'], 'gate-install', ['idle-gate', 'wait-min', 'wait-max', 'net-gate-ssid', 'net-gate-pass']],
+                  ['timer', 'place', 'race', ['timer', 'build', 'install', 'place', 'update', 'signals-timer'], 'install', ['idle-timer', 'net-timer-ssid', 'net-timer-pass', 'set-min', 'set-max', 'set-pct', 'set-auto']]];
+    for (const [set, merged, old, routes, load, ids] of sets) {
+      await site.ev(`location.hash="#${merged}"`); await sleep(150);
+      const tabs = JSON.parse(await site.ev(`JSON.stringify([...document.querySelectorAll("#stepper-${set} li a")].map(a => a.getAttribute("data-route")))`));
+      ok(JSON.stringify(tabs) === JSON.stringify(routes), `${lang} ${set}: the tabs are try, build, load programs, installation, update, help (no Start or Race tab)`, tabs);
+      const cur = await site.ev(`document.querySelector("#stepper-${set} a[aria-current=step]").textContent`);
+      ok(new RegExp(lang === 'id' ? 'Instalasi' : 'Installation').test(cur), `${lang} ${set}: the third tab is called ${lang === 'id' ? 'Instalasi' : 'Installation'}`, cur);
+      ok(await site.ev(`document.querySelectorAll("#step-${merged} .part").length`) === 2 && await site.ev(`document.getElementById("step-${merged}").hidden`) === false, `${lang} ${set}: that page holds both parts (set up, then ${set === 'gate' ? 'start' : 'race'})`);
+      await site.ev(`location.hash="#${old}"`); await sleep(150);
+      ok(await site.ev('location.hash') === '#' + merged && await site.ev(`document.getElementById("step-${merged}").hidden`) === false, `${lang} ${set}: an old #${old} link lands on the Installation tab`);
+      await site.ev(`location.hash="#${load}"`); await sleep(150);
+      ok(await site.ev(`document.querySelectorAll("#step-${load} fieldset.settings").length`) === 1, `${lang} ${set}: one settings form on the Load programs page`);
+      for (const id of ids) ok(await site.ev(`!!document.querySelector("#step-${load} fieldset.settings #${id}")`), `${lang} ${set}: the form holds ${id}`);
+    }
+  }
   ok(site.problems.length === 0, 'the site: no error: ' + JSON.stringify(site.problems.slice(0, 3)));
   await site.close();
   await counter.ev('localStorage.clear()');

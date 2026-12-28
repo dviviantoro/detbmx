@@ -50,8 +50,8 @@
     </a>
     <nav class="main" data-t-aria="menuLabel">
       <a href="#home" data-route="home" data-t="navHome"></a>
-      <a href="#gate" data-route="gate gate-build gate-install gate-place gate-start gate-update signals" data-t="navGate"></a>
-      <a href="#timer" data-route="timer build install place race update signals-timer" data-t="navTimer"></a>
+      <a href="#gate" data-route="gate gate-build gate-install gate-place gate-update signals" data-t="navGate"></a>
+      <a href="#timer" data-route="timer build install place update signals-timer" data-t="navTimer"></a>
       <a href="#hardware" data-route="hardware hardware-cases" data-t="navHardware"></a>
     </nav>
     <div class="tools">
@@ -72,7 +72,6 @@
         <li><a href="#gate-build" data-route="gate-build"><span class="n">1</span><span data-t="m1"></span></a></li>
         <li><a href="#gate-install" data-route="gate-install"><span class="n">2</span><span data-t="m2"></span></a></li>
         <li><a href="#gate-place" data-route="gate-place"><span class="n">3</span><span data-t="m3"></span></a></li>
-        <li><a href="#gate-start" data-route="gate-start"><span class="n">4</span><span data-t="g_m4"></span></a></li>
         <li><a href="#gate-update" data-route="gate-update"><span class="n">↻</span><span data-t="navUpdate"></span></a></li>
         <li><a href="#signals" data-route="signals"><span class="n">?</span><span data-t="navSignals"></span></a></li>
       </ol>
@@ -85,7 +84,6 @@
         <li><a href="#build" data-route="build"><span class="n">1</span><span data-t="m1"></span></a></li>
         <li><a href="#install" data-route="install"><span class="n">2</span><span data-t="m2"></span></a></li>
         <li><a href="#place" data-route="place"><span class="n">3</span><span data-t="m3"></span></a></li>
-        <li><a href="#race" data-route="race"><span class="n">4</span><span data-t="m4"></span></a></li>
         <li><a href="#update" data-route="update"><span class="n">↻</span><span data-t="navUpdate"></span></a></li>
         <li><a href="#signals-timer" data-route="signals-timer"><span class="n">?</span><span data-t="navScreens"></span></a></li>
       </ol>
@@ -356,7 +354,6 @@
         <li><a href="#build"><svg class="icon"><use href="#i-wire"/></svg><span class="plate sm">1</span><b data-t="m1"></b><span data-t="how1"></span></a></li>
         <li><a href="#install"><svg class="icon"><use href="#i-pc"/></svg><span class="plate sm">2</span><b data-t="m2"></b><span data-t="how2"></span></a></li>
         <li><a href="#place"><svg class="icon"><use href="#i-tof"/></svg><span class="plate sm">3</span><b data-t="m3"></b><span data-t="how3"></span></a></li>
-        <li><a href="#race"><svg class="icon"><use href="#i-flag"/></svg><span class="plate sm">4</span><b data-t="m4"></b><span data-t="how4"></span></a></li>
       </ol>
     </div>
   </div>
@@ -449,27 +446,36 @@
 
       <div class="tip ota-pointer"><p><span data-t="ota_usbOnly"></span> <a href="#update" data-t="ota_goUpdate"></a></p></div>
 
-      <fieldset class="settings idle" id="idle-timer-box">
-        <legend data-t="idleTitle"></legend>
-        <label class="field"><span data-t="idleLabel"></span>
-          <select id="idle-timer">
-            <option value="15" data-t="idle15"></option>
-            <option value="30" data-t="idle30"></option>
-            <option value="60" data-t="idle60"></option>
-          </select>
-        </label>
-        <p class="small" data-t="idleHelp"></p>
-      </fieldset>
-
-      <fieldset class="settings idle" id="net-timer-box">
-        <legend data-t="net_title"></legend>
-        <p class="small" data-t="net_help"></p>
+      <fieldset class="settings prefs" id="prefs-timer">
+        <legend data-t="prefTitle"></legend>
         <div class="set-row">
+          <label class="field"><span data-t="idleLabel"></span>
+            <select id="idle-timer">
+              <option value="15" data-t="idle15"></option>
+              <option value="30" data-t="idle30"></option>
+              <option value="60" data-t="idle60"></option>
+            </select>
+          </label>
           <label class="field"><span data-t="net_ssid"></span><input type="text" id="net-timer-ssid" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
           <label class="field"><span data-t="net_pass"></span><span class="pw"><input type="password" id="net-timer-pass" maxlength="63" autocomplete="new-password" spellcheck="false"><button type="button" class="eye" id="net-timer-eye" aria-pressed="false"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 12S5.5 5 12 5s10.5 7 10.5 7-4 7-10.5 7S1.5 12 1.5 12z"/><circle cx="12" cy="12" r="3"/><line class="slash" x1="3.5" y1="3.5" x2="20.5" y2="20.5"/></svg></button></span></label>
         </div>
         <p class="msg" id="net-timer-msg" aria-live="polite"></p>
-        <p class="small" data-t="net_passNote"></p>
+        <p class="prefs-sub" data-t="setTitle"></p>
+        <div class="set-row">
+          <label class="field"><span data-t="setMin"></span><input type="number" id="set-min" inputmode="numeric" min="10" max="250" step="1" value="30"></label>
+          <label class="field"><span data-t="setMax"></span><input type="number" id="set-max" inputmode="numeric" min="10" max="250" step="1" value="180"></label>
+          <label class="field"><span data-t="setPct"></span><input type="number" id="set-pct" inputmode="numeric" min="10" max="95" step="1" value="70"></label>
+        </div>
+        <label class="tick"><input type="checkbox" id="set-auto" checked><span data-t="setAuto"></span></label>
+        <p class="msg" id="set-msg" aria-live="polite"></p>
+        <button type="button" class="linkbtn" id="set-default" data-t="setDefault"></button>
+        <p class="small" data-t="prefHelp"></p>
+        <details class="prefs-more">
+          <summary data-t="prefMore"></summary>
+          <p class="small" data-t="idleHelp"></p>
+          <p class="small"><span data-t="net_help"></span> <span data-t="net_passNote"></span></p>
+          <p class="small" data-t="setHelp"></p>
+        </details>
       </fieldset>
 
       <ol class="flow">
@@ -517,18 +523,6 @@
             <li data-t="s3b"></li>
             <li data-t="s3c"></li>
           </ol>
-          <fieldset class="settings">
-            <legend data-t="setTitle"></legend>
-            <div class="set-row">
-              <label class="field"><span data-t="setMin"></span><input type="number" id="set-min" inputmode="numeric" min="10" max="250" step="1" value="30"></label>
-              <label class="field"><span data-t="setMax"></span><input type="number" id="set-max" inputmode="numeric" min="10" max="250" step="1" value="180"></label>
-              <label class="field"><span data-t="setPct"></span><input type="number" id="set-pct" inputmode="numeric" min="10" max="95" step="1" value="70"></label>
-            </div>
-            <label class="tick"><input type="checkbox" id="set-auto" checked><span data-t="setAuto"></span></label>
-            <p class="msg" id="set-msg" aria-live="polite"></p>
-            <p class="small" data-t="setHelp"></p>
-            <button type="button" class="linkbtn" id="set-default" data-t="setDefault"></button>
-          </fieldset>
           <label class="field name" id="net-name-checkpoint-box"><span><span data-t="net_nameLabel"></span> <code class="prefix">detbmx-checkpoint-</code></span>
             <input type="text" id="net-name-checkpoint" maxlength="8" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="001"></label>
           <p class="msg" id="net-name-checkpoint-msg" aria-live="polite"></p>
@@ -708,13 +702,16 @@
     </div>
   </div>
 
-  <!-- ===================== 3. SET UP ===================== -->
+  <!-- ===================== 3. INSTALLATION: place the checkpoints, then race ===================== -->
   <div id="step-place" class="page" hidden>
     <div class="wrap">
       <header class="pagehead">
         <span class="plate">3</span>
-        <div><p class="kicker"><span class="bar-sm"></span><span data-t="m3"></span></p><h2 data-t="placeTitle"></h2></div>
+        <div><p class="kicker"><span class="bar-sm"></span><span data-t="m3"></span></p><h2 data-t="instTitle"></h2></div>
       </header>
+
+      <section class="part">
+        <h3 class="mid part-title"><span class="plate sm">A</span><span data-t="placeTitle"></span></h3>
 
       <div class="two">
         <div class="fig" role="img" data-t-aria="figAlt">
@@ -790,18 +787,10 @@
         <summary data-t="helper"></summary>
         <p data-t="placeTech"></p>
       </details>
+      </section>
 
-      <div class="pager"><a class="btn ghost" href="#install" data-t="back"></a><a class="btn primary" href="#race" data-t="next"></a></div>
-    </div>
-  </div>
-
-  <!-- ===================== 4. RACE ===================== -->
-  <div id="step-race" class="page" hidden>
-    <div class="wrap">
-      <header class="pagehead">
-        <span class="plate">4</span>
-        <div><p class="kicker"><span class="bar-sm"></span><span data-t="m4"></span></p><h2 data-t="raceTitle"></h2></div>
-      </header>
+      <section class="part">
+        <h3 class="mid part-title"><span class="plate sm">B</span><span data-t="raceTitle"></span></h3>
 
       <div class="two">
         <div>
@@ -847,8 +836,9 @@
           <li data-t="charge3"></li>
         </ul>
       </div>
+      </section>
 
-      <div class="pager"><a class="btn ghost" href="#place" data-t="back"></a><a class="btn primary" href="#home" data-t="homeLink"></a></div>
+      <div class="pager"><a class="btn ghost" href="#install" data-t="back"></a><a class="btn primary" href="#home" data-t="homeLink"></a></div>
     </div>
   </div>
 
@@ -977,7 +967,6 @@
         <li><a href="#gate-build"><svg class="icon"><use href="#i-wire"/></svg><span class="plate sm">1</span><b data-t="m1"></b><span data-t="g_how1"></span></a></li>
         <li><a href="#gate-install"><svg class="icon"><use href="#i-pc"/></svg><span class="plate sm">2</span><b data-t="m2"></b><span data-t="g_how2"></span></a></li>
         <li><a href="#gate-place"><svg class="icon"><use href="#i-gate"/></svg><span class="plate sm">3</span><b data-t="m3"></b><span data-t="g_how3"></span></a></li>
-        <li><a href="#gate-start"><svg class="icon"><use href="#i-flag"/></svg><span class="plate sm">4</span><b data-t="g_m4"></b><span data-t="g_how4"></span></a></li>
       </ol>
     </div>
   </div>
@@ -1151,38 +1140,31 @@
 
       <div class="tip ota-pointer"><p><span data-t="ota_usbOnly"></span> <a href="#gate-update" data-t="ota_goUpdate"></a></p></div>
 
-      <fieldset class="settings idle" id="idle-gate-box">
-        <legend data-t="idleTitle"></legend>
-        <label class="field"><span data-t="idleLabel"></span>
-          <select id="idle-gate">
-            <option value="15" data-t="idle15"></option>
-            <option value="30" data-t="idle30"></option>
-            <option value="60" data-t="idle60"></option>
-          </select>
-        </label>
-        <p class="small" data-t="g_idleHelp"></p>
-      </fieldset>
-
-      <fieldset class="settings idle" id="wait-gate-box">
-        <legend data-t="gw_title"></legend>
+      <fieldset class="settings prefs" id="prefs-gate">
+        <legend data-t="prefTitle"></legend>
         <div class="set-row">
+          <label class="field"><span data-t="idleLabel"></span>
+            <select id="idle-gate">
+              <option value="15" data-t="idle15"></option>
+              <option value="30" data-t="idle30"></option>
+              <option value="60" data-t="idle60"></option>
+            </select>
+          </label>
           <label class="field"><span data-t="gw_min"></span><input type="number" id="wait-min" inputmode="decimal" min="0.5" max="8" step="0.1" value="1.2"></label>
           <label class="field"><span data-t="gw_max"></span><input type="number" id="wait-max" inputmode="decimal" min="0.5" max="8" step="0.1" value="2.7"></label>
-        </div>
-        <p class="msg" id="wait-msg" aria-live="polite"></p>
-        <p class="small" data-t="gw_help"></p>
-        <button type="button" class="linkbtn" id="wait-default" data-t="gw_default"></button>
-      </fieldset>
-
-      <fieldset class="settings idle" id="net-gate-box">
-        <legend data-t="net_title"></legend>
-        <p class="small" data-t="net_help"></p>
-        <div class="set-row">
           <label class="field"><span data-t="net_ssid"></span><input type="text" id="net-gate-ssid" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
           <label class="field"><span data-t="net_pass"></span><span class="pw"><input type="password" id="net-gate-pass" maxlength="63" autocomplete="new-password" spellcheck="false"><button type="button" class="eye" id="net-gate-eye" aria-pressed="false"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 12S5.5 5 12 5s10.5 7 10.5 7-4 7-10.5 7S1.5 12 1.5 12z"/><circle cx="12" cy="12" r="3"/><line class="slash" x1="3.5" y1="3.5" x2="20.5" y2="20.5"/></svg></button></span></label>
         </div>
+        <p class="msg" id="wait-msg" aria-live="polite"></p>
         <p class="msg" id="net-gate-msg" aria-live="polite"></p>
-        <p class="small" data-t="net_passNote"></p>
+        <p class="small" data-t="prefHelp"></p>
+        <button type="button" class="linkbtn" id="wait-default" data-t="gw_default"></button>
+        <details class="prefs-more">
+          <summary data-t="prefMore"></summary>
+          <p class="small" data-t="g_idleHelp"></p>
+          <p class="small" data-t="gw_help"></p>
+          <p class="small"><span data-t="net_help"></span> <span data-t="net_passNote"></span></p>
+        </details>
       </fieldset>
 
       <ol class="flow">
@@ -1393,14 +1375,17 @@
     </div>
   </div>
 
-  <!-- ===================== GATE 3. SET UP ===================== -->
+  <!-- ===================== GATE 3. INSTALLATION: set up, then start ===================== -->
   <div id="step-gate-place" class="page" hidden>
     <div class="wrap">
       <header class="pagehead">
         <span class="plate">3</span>
-        <div><p class="kicker"><span class="bar-sm"></span><span data-t="m3"></span></p><h2 data-t="g_placeTitle"></h2><p class="lead" data-t="g_placeIntro"></p></div>
+        <div><p class="kicker"><span class="bar-sm"></span><span data-t="m3"></span></p><h2 data-t="g_instTitle"></h2></div>
       </header>
 
+      <section class="part">
+        <h3 class="mid part-title"><span class="plate sm">A</span><span data-t="g_placeTitle"></span></h3>
+        <p class="lead" data-t="g_placeIntro"></p>
       <div class="two">
         <div class="fig" role="img" data-t-aria="g_figAlt">
           <svg viewBox="0 0 760 420" aria-hidden="true">
@@ -1479,35 +1464,17 @@
         <li data-t="g_mg4"></li>
       </ol>
 
-      <h3 class="mid" data-t="g_firstTitle"></h3>
-      <p data-t="g_firstIntro"></p>
-      <ol class="todo">
-        <li data-t="g_f1"></li>
-        <li data-t="g_f2"></li>
-        <li data-t="g_f3"></li>
-        <li data-t="g_f4"></li>
-      </ol>
-      <div class="tip good"><p data-t="g_firstOk"></p></div>
-
       <details>
         <summary data-t="helper"></summary>
         <p data-t="g_placeTech1"></p>
         <p data-t="g_placeTech2"></p>
         <p data-t="g_placeTech3"></p>
       </details>
+      </section>
 
-      <div class="pager"><a class="btn ghost" href="#gate-install" data-t="back"></a><a class="btn primary" href="#gate-start" data-t="next"></a></div>
-    </div>
-  </div>
-
-  <!-- ===================== GATE 4. START ===================== -->
-  <div id="step-gate-start" class="page" hidden>
-    <div class="wrap">
-      <header class="pagehead">
-        <span class="plate">4</span>
-        <div><p class="kicker"><span class="bar-sm"></span><span data-t="g_m4"></span></p><h2 data-t="g_startTitle"></h2><p class="lead" data-t="g_startIntro"></p></div>
-      </header>
-
+      <section class="part">
+        <h3 class="mid part-title"><span class="plate sm">B</span><span data-t="g_startTitle"></span></h3>
+        <p class="lead" data-t="g_startIntro"></p>
       <div class="two">
         <div>
           <ol class="todo">
@@ -1570,7 +1537,6 @@
         <div class="tip"><p data-t="g_vol3"></p></div>
       </div>
 
-
       <div class="care">
         <h3 data-t="g_batTitle"></h3>
         <ul>
@@ -1595,8 +1561,9 @@
           <li data-t="g_lim5"></li>
         </ul>
       </div>
+      </section>
 
-      <div class="pager"><a class="btn ghost" href="#gate-place" data-t="back"></a><a class="btn primary" href="#home" data-t="homeLink"></a></div>
+      <div class="pager"><a class="btn ghost" href="#gate-install" data-t="back"></a><a class="btn primary" href="#home" data-t="homeLink"></a></div>
     </div>
   </div>
 
