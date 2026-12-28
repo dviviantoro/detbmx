@@ -1,5 +1,5 @@
 /*
- * The random wait before "go": what the website writes into a gate controller, together with its program, so that the
+ * The random wait before "go": what the website writes into a detbmx-gate, together with its program, so that the
  * controller knows the shortest and the longest wait. A small flash area called "wait" (lib/gate_protocol/gate_wait.h is
  * the firmware side; partitions_gate.csv puts the area at 0x312000). This file checks the two times, builds the 4 KB
  * image for that area and puts it into an installer manifest.

@@ -189,7 +189,7 @@ test("the same hotspot is on the gate page, and gives the light and the controll
   const ctrl = await flashed(els["ctrl-install"]);
   assert.deepEqual(netOf(ctrl).slice(0, 3), ["detbmx-gate-001", "Budi's phone", "abcdefgh1"]);
   const offsets = ctrl.parts.map((p) => p.offset);
-  for (const o of [0x310000, 0x311000, 0x312000, NET, 0x320000]) assert.ok(offsets.includes(o), "gate controller part at 0x" + o.toString(16));
+  for (const o of [0x310000, 0x311000, 0x312000, NET, 0x320000]) assert.ok(offsets.includes(o), "detbmx-gate part at 0x" + o.toString(16));
 });
 
 test("a number is typed for the board's name, and is checked", async () => {
@@ -241,7 +241,7 @@ test("after a board is loaded the next number is suggested, and a used number is
   addresses(els);
   hotspot(els, "gate");
   await settle();
-  loaded("gate", "C");                                    // the first gate controller is done
+  loaded("gate", "C");                                    // the first detbmx-gate is done
   await settle();
   assert.equal(els["net-name-gate"].value, "002");
   assert.equal(netOf(await flashed(els["ctrl-install"]))[0], "detbmx-gate-002");

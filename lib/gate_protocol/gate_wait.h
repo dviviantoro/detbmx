@@ -1,6 +1,6 @@
 #pragma once
 // The random wait between the "ready" voice and "go", as the website sets it. The website writes the shortest and the
-// longest wait into a 4 KB flash area called "wait" while it installs a gate controller (docs/assets/gate-wait.js
+// longest wait into a 4 KB flash area called "wait" while it installs a detbmx-gate (docs/assets/gate-wait.js
 // builds the same bytes; partitions_gate.csv puts the area there). No hardware in here, so the host tests share it.
 //
 //   "DBMW", version 1, shortest (2 bytes, ms, low byte first), longest (2 bytes), check byte

@@ -69,7 +69,7 @@ function table(name) {
   return file(name).split('\n').filter(l => /^\w/.test(l)).map(l => l.split(',').map(c => c.trim()))
     .map(r => ({ name: r[0], type: r[1], sub: r[2], offset: parseInt(r[3], 16), size: parseInt(r[4], 16) }));
 }
-const tables = { 'partitions_checkpoint.csv': 'checkpoint', 'partitions_gate.csv': 'gate controller', 'partitions_idle.csv': 'display and light indicator' };
+const tables = { 'partitions_checkpoint.csv': 'checkpoint', 'partitions_gate.csv': 'detbmx-gate', 'partitions_idle.csv': 'display and detbmx-light' };
 for (const name of Object.keys(tables)) {
   const rows = table(name), area = rows.find(r => r.name === 'idle');
   ok(area && area.type === 'data' && parseInt(area.sub, 16) === (layout ? parseInt(layout[1], 16) : 0x41), name + ' (' + tables[name] + '): an idle area, data, subtype 0x41');
@@ -85,7 +85,7 @@ for (const name of Object.keys(tables)) {
 ok(table('partitions_checkpoint.csv').some(r => r.name === 'peer' && r.offset === 0x310000), 'the checkpoint has its peer area after the two program slots');
 ok(table('partitions_gate.csv').some(r => r.name === 'peer' && r.offset === 0x310000) &&
    table('partitions_gate.csv').some(r => r.name === 'spiffs' && r.offset === 0x320000 && r.size === 0xD0000) &&
-   table('partitions_gate.csv').some(r => r.name === 'nvs' && r.offset === 0x9000), 'the gate controller has its peer area and voice clips after the two program slots, and its saved settings where they were');
+   table('partitions_gate.csv').some(r => r.name === 'nvs' && r.offset === 0x9000), 'the detbmx-gate has its peer area and voice clips after the two program slots, and its saved settings where they were');
 
 const ini = file('platformio.ini');
 const envPartitions = env => {
@@ -94,9 +94,9 @@ const envPartitions = env => {
   return p ? p[1] : null;
 };
 ok(envPartitions('display') === 'partitions_idle.csv', 'platformio.ini: the display uses partitions_idle.csv');
-ok(envPartitions('light_indicator') === 'partitions_idle.csv', 'platformio.ini: the light indicator uses partitions_idle.csv');
+ok(envPartitions('light_indicator') === 'partitions_idle.csv', 'platformio.ini: the detbmx-light uses partitions_idle.csv');
 ok(envPartitions('checkpoint') === 'partitions_checkpoint.csv', 'platformio.ini: the checkpoint uses partitions_checkpoint.csv');
-ok(envPartitions('gate_controller') === 'partitions_gate.csv', 'platformio.ini: the gate controller uses partitions_gate.csv');
+ok(envPartitions('gate_controller') === 'partitions_gate.csv', 'platformio.ini: the detbmx-gate uses partitions_gate.csv');
 
 // ---- manifests ----
 const plain = { name: 'DetBMX display unit', version: '1', builds: [{ chipFamily: 'ESP32-C3', parts: [{ path: 'display.bin', offset: 0 }] }] };
@@ -115,12 +115,12 @@ const gateBase = JSON.parse(file('docs/firmware/gate-controller.json'));
 const gateMan = Peer.buildManifest(gateBase, 'https://example.org/detbmx/firmware/gate-controller.json', 'blob:https://example.org/peer');
 Idle.addPart(gateMan, 'blob:https://example.org/idle');
 const gp = gateMan.builds[0].parts;
-ok(gp.some(p => p.offset === 0x310000) && gp.some(p => p.offset === 0x311000), 'gate controller manifest: peer and idle files');
+ok(gp.some(p => p.offset === 0x310000) && gp.some(p => p.offset === 0x311000), 'detbmx-gate manifest: peer and idle files');
 ok(gp.filter(p => p.offset !== 0x310000 && p.offset !== 0x311000).every(p => {
   const f = path.join(root, 'docs', 'firmware', p.path.replace(/^https:\/\/example\.org\/detbmx\/firmware\//, ''));
   const end = p.offset + fs.statSync(f).size;
   return end <= 0x190000 || p.offset >= 0x312000;
-}), 'no gate controller file overlaps the two small areas');
+}), 'no detbmx-gate file overlaps the two small areas');
 
 // ---- the page: dropdowns, scripts, words ----
 const html = file('docs/index.html');

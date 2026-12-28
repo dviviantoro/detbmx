@@ -1,7 +1,7 @@
 /*
  * What the website writes into a board together with its program, in a small flash area called "peer":
  *   - checkpoint: the timer's address and the checkpoint's settings (include/protocol.h: PeerConfig)
- *   - gate controller: the address of its light indicator (lib/device_status/installed_peer.h)
+ *   - detbmx-gate: the address of its detbmx-light (lib/device_status/installed_peer.h)
  * This file builds the 4 KB image for that area.
  * No DOM in here, so Node can test it (tools/peer-test.js also compiles protocol.h to prove both sides agree).
  */
@@ -82,7 +82,7 @@
     return img;
   }
 
-  // The same area of a gate controller: "DBMG", version 1, the light's address, check byte, then 0xFF.
+  // The same area of a detbmx-gate: "DBMG", version 1, the light's address, check byte, then 0xFF.
   function buildLightImage(mac) {
     var bytes = typeof mac === 'string' ? parseMac(mac) : mac;
     if (!bytes || bytes.length !== 6) throw new Error('not a valid address');
@@ -109,9 +109,9 @@
     return m;
   }
 
-  // Pull the address out of what the timer prints: "DETBMX timer=7C:DF:A1:00:42:18"
+  // Pull the address out of what the detbmx-display prints: "detbmx-display=7C:DF:A1:00:42:18" (an older program printed "DETBMX timer=...", still read)
   function findAddress(text) {
-    var m = /DETBMX timer=((?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2})/.exec(text);
+    var m = /(?:detbmx-display|DETBMX timer)=((?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2})/.exec(text);
     return m ? parseMac(m[1]) : null;
   }
 

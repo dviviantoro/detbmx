@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the GATE CONTROLLER SET firmware and copies it to docs/firmware/ so the
+# Builds the DETBMX-GATE SET firmware and copies it to docs/firmware/ so the
 # website can flash it from the browser (ESP Web Tools, Chrome or Edge).
 # (The timer set has its own script: tools/build-firmware.sh)
 #
@@ -7,10 +7,10 @@
 #
 # Run it again after every firmware change, then commit docs/firmware/.
 # Needs PlatformIO (pio) and python3. Writes:
-#   docs/firmware/light-indicator.json        light indicator  (ESP32-C3)
-#   docs/firmware/gate-controller.json        gate controller  (ESP32-C3)
-# The page adds up to four 4 KB parts to the gate controller (0x310000: the light's address, 0x311000: the auto sleep
-# time, 0x312000: the random wait, 0x313000: its name and hotspot) and up to two to the light indicator (0x311000: the
+#   docs/firmware/light-indicator.json        detbmx-light  (ESP32-C3)
+#   docs/firmware/gate-controller.json        detbmx-gate  (ESP32-C3)
+# The page adds up to four 4 KB parts to the detbmx-gate (0x310000: the light's address, 0x311000: the auto sleep
+# time, 0x312000: the random wait, 0x313000: its name and hotspot) and up to two to the detbmx-light (0x311000: the
 # auto sleep time; 0x313000: its name and hotspot; partitions_idle.csv). Nothing written here may reach the second
 # program slot at 0x190000 (node tools/idle-test.js and node tools/peer-test.js check it).
 # It also publishes both programs alone (docs/firmware/ota/gate.bin, light.bin and their .json) for updates over the air:
@@ -83,12 +83,12 @@ def manifest(slug, title, chip, parts):
         f.write("\n")
 
 
-# ---- light indicator: one merged image at 0x0 ---------------------------
+# ---- detbmx-light: one merged image at 0x0 ---------------------------
 light = os.path.join(build, "light_indicator", "firmware.factory.bin")
 manifest("light-indicator", "detbmx-light", "ESP32-C3",
          [(put(light, "light-indicator", "firmware.bin"), 0)])
 
-# ---- gate controller: boot files, partition table, program, sound files ---
+# ---- detbmx-gate: boot files, partition table, program, sound files ---
 gate = "gate_controller"
 parts = []
 for image in idedata(gate):

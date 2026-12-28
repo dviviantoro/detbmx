@@ -61,7 +61,7 @@
     return manifest;
   }
 
-  // The installer manifest of a board that has nothing else of its own to write (display, light indicator): the plain
+  // The installer manifest of a board that has nothing else of its own to write (display, detbmx-light): the plain
   // one (display.json, light-indicator.json) plus the image as one more part. `base` is the parsed manifest, `baseUrl`
   // where its files live, `imageUrl` the image. Nothing is changed in `base`.
   function buildManifest(base, baseUrl, imageUrl) {

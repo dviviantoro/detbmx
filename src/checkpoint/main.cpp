@@ -263,7 +263,7 @@ void sendStatus() {
                 failedReadings, readings, sensorOk ? state : "SENSOR UNAVAILABLE");
   readings = failedReadings = 0;
   if (registered && sendFail > 0 && sendOk == 0)
-    Serial.println("timer does not answer: is it switched on, and is this the right address? (type  p <address>  to change it)");
+    Serial.println("detbmx-display does not answer: is it switched on, and is this the right address? (type  p <address>  to change it)");
   sendOk = sendFail = 0;
 }
 
@@ -327,9 +327,9 @@ void printSettings() {
 
 void printTimer() {
   if (registered)
-    Serial.printf("Registered to timer %02X:%02X:%02X:%02X:%02X:%02X\n", target[0], target[1], target[2], target[3], target[4], target[5]);
+    Serial.printf("Registered to detbmx-display %02X:%02X:%02X:%02X:%02X:%02X\n", target[0], target[1], target[2], target[3], target[4], target[5]);
   else
-    Serial.println("Not registered to a timer: broadcasting to any display. (type  p <timer address>  to register)");
+    Serial.println("Not registered to a detbmx-display: broadcasting to any detbmx-display. (type  p <detbmx-display address>  to register)");
 }
 
 #if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(5, 5, 0)
@@ -404,10 +404,10 @@ void handleSerial() {
         delay(300);
         ESP.restart();
       } else {
-        Serial.println("Could not store the address (is this the checkpoint firmware with its own partition table?)");
+        Serial.println("Could not store the address (is this the detbmx-checkpoint firmware with its own partition table?)");
       }
     } else if (line[0]) {
-      Serial.println("Commands:  ?   c   set <min cm> <max cm> <percent>   p <timer address>");
+      Serial.println("Commands:  ?   c   set <min cm> <max cm> <percent>   p <detbmx-display address>");
     }
   }
 }
@@ -445,7 +445,7 @@ bool startSensor() {
 // Nothing has happened for the chosen time: stop the sensor and go to sleep. The radio is not on between messages, and
 // the chip switches the rest off.
 [[noreturn]] void sleepNow() {
-  Serial.printf("Checkpoint auto sleep: nothing happened for %u min. Switching off to save the battery. Switch the power off and on to start again.\n",
+  Serial.printf("detbmx-checkpoint auto sleep: nothing happened for %u min. Switching off to save the battery. Switch the power off and on to start again.\n",
                 idleTimer.minutes());
   Serial.flush();
   if (sensorOk) sensor.stopContinuous();
@@ -538,8 +538,8 @@ void setup() {
 
   const uint16_t sleepMin = idleMinutesInstalled(IDLE_SLEEP_MIN_DEFAULT);
   idleTimer.begin(millis(), sleepMin);
-  if (sleepMin) Serial.printf("Checkpoint auto sleep: after %u min with no crossing and no board moved, on battery power\n", sleepMin);
-  else Serial.println("Checkpoint auto sleep: off");
+  if (sleepMin) Serial.printf("detbmx-checkpoint auto sleep: after %u min with no crossing and no board moved, on battery power\n", sleepMin);
+  else Serial.println("detbmx-checkpoint auto sleep: off");
 }
 
 void loop() {

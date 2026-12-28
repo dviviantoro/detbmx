@@ -28,6 +28,8 @@ ok(Peer.formatMac([1, 2, 255, 16, 0, 171]) === '01:02:FF:10:00:AB', 'format');
 const log = 'ESP-NOW ready\r\nDisplay MAC: 7C:DF:A1:00:42:18\r\nDETBMX timer=7c:DF:a1:00:42:18\r\n';
 ok(Peer.formatMac(Peer.findAddress(log)) === '7C:DF:A1:00:42:18', 'finds the line in a longer log, any letter case');
 ok(Peer.formatMac(Peer.findAddress('x\nDETBMX timer=7C:DF:A1:00:42:18\n')) === '7C:DF:A1:00:42:18', 'find address in a log');
+ok(Peer.formatMac(Peer.findAddress('x\ndetbmx-display=7C:DF:A1:00:42:18\n')) === '7C:DF:A1:00:42:18', 'finds the line the program prints now (detbmx-display=...)');
+ok(Peer.findAddress('detbmx-display=7C:DF:A1:00:42') === null, 'a cut-off line of the new wording is ignored');
 ok(Peer.findAddress('Display MAC: 7C:DF:A1:00:42:18') === null, 'the boot line alone is not enough');
 ok(Peer.findAddress('DETBMX timer=7C:DF:A1:00:42') === null, 'a cut-off line is ignored');
 
@@ -147,8 +149,8 @@ if (fs.existsSync(imgFile)) {
   ok(found, 'docs/firmware/checkpoint.bin contains the peer partition (data, 0x40, 0x310000)');
 }
 
-// ---- gate controller: the light's address, written with its program ----
-ok(typeof Peer.buildLightImage === 'function', 'peer.js builds the address image of a gate controller');
+// ---- detbmx-gate: the light's address, written with its program ----
+ok(typeof Peer.buildLightImage === 'function', 'peer.js builds the address image of a detbmx-gate');
 if (typeof Peer.buildLightImage === 'function') {
   const light = 'A4:CF:12:9B:7E:01';
   const li = Peer.buildLightImage(light);
@@ -164,11 +166,11 @@ if (typeof Peer.buildLightImage === 'function') {
   if (build.status === 0) {
     for (const m of [light, '24:6F:28:B1:3C:9E', 'FC:FF:FF:FF:FF:FE']) {
       const r = read(Peer.buildLightImage(m));
-      ok(r.status === 0 && r.lines[0] === m, 'the gate controller reads the image for ' + m + ' (' + r.lines + ')');
+      ok(r.status === 0 && r.lines[0] === m, 'the detbmx-gate reads the image for ' + m + ' (' + r.lines + ')');
     }
     ok(read(li).lines[1] === 'offset 0x310000', 'offset agrees with installed_peer.h');
     const damaged = Buffer.from(li); damaged[6] ^= 0x20;
-    ok(read(damaged).status === 1, 'the gate controller rejects a damaged image');
+    ok(read(damaged).status === 1, 'the detbmx-gate rejects a damaged image');
     ok(read(img).status === 1, 'and a checkpoint image');
   }
   const gateCsv = fs.readFileSync(path.join(__dirname, '..', 'partitions_gate.csv'), 'utf8').split('\n')
@@ -188,12 +190,12 @@ if (typeof Peer.buildLightImage === 'function') {
       found = table.readUInt32LE(o + 4) === Peer.PEER_FLASH_OFFSET && table[o + 3] === 0x40 && table[o + 2] === 1;
     }
   }
-  ok(found, 'the shipped gate controller partition table has the peer area');
+  ok(found, 'the shipped detbmx-gate partition table has the peer area');
   const gateMan = JSON.parse(fs.readFileSync(path.join(gateDir, 'gate-controller.json'), 'utf8'));
   ok(gateMan.builds[0].parts.every(p => {
     const end = p.offset + fs.statSync(path.join(gateDir, p.path)).size;
     return p.offset >= Peer.PEER_FLASH_OFFSET + Peer.PEER_SIZE || end <= Peer.PEER_FLASH_OFFSET;
-  }), 'no shipped gate controller file overlaps the peer area');
+  }), 'no shipped detbmx-gate file overlaps the peer area');
 }
 
 console.log((fail ? 'FAILED ' : 'OK ') + pass + ' passed, ' + fail + ' failed');

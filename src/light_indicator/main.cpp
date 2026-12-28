@@ -14,19 +14,19 @@
 #include "deep_sleep.h"
 #include <board_update.h>
 
-// Light indicator, ESP32-C3.
+// detbmx-light, ESP32-C3.
 //
-//   gate controller --ESP-NOW--> ESP32-C3 GPIO4 --> level converter --> 4 LED rings
+//   detbmx-gate --ESP-NOW--> ESP32-C3 GPIO4 --> level converter --> 4 LED rings
 //   battery --divider--> GPIO0
 //
 // "go" runs the ring sequence. Otherwise the rings are a status panel (see lib/gate_protocol/light_view.h): the role,
-// ready to start, this light's battery and the gate controller's. The controller's state and battery come with its
+// ready to start, this light's battery and the detbmx-gate's. The controller's state and battery come with its
 // link check.
 //
 // The serial monitor repeats this light's address every ADDRESS_LINE_MS, so the website can read it whenever the
 // cable is plugged in: resetting the board would drop its USB serial port.
 //
-// Auto sleep: when nothing has been heard from its gate controller for the time chosen on the website
+// Auto sleep: when nothing has been heard from its detbmx-gate for the time chosen on the website
 // (include/idle_sleep.h), the rings go dark and the light goes into deep sleep. Every message of the controller
 // counts, the link check it sends every second too, so a light never sleeps while its controller is awake: it follows
 // its controller, up to one idle time later. It never sleeps without a battery reading (USB power), nor during a start.
@@ -73,7 +73,7 @@ static bool initEspNow() {
 static const char *stateName(gate::GateState state) {
     switch (state) {
         case gate::GateState::Waiting:    return "just switched on";
-        case gate::GateState::Alone:      return "no other controller";
+        case gate::GateState::Alone:      return "no other detbmx-gate";
         case gate::GateState::NoMaster:   return "no master yet";
         case gate::GateState::Master:     return "master";
         case gate::GateState::Slave:      return "slave";
@@ -83,7 +83,7 @@ static const char *stateName(gate::GateState state) {
     }
 }
 
-static void printAddress() { Serial.printf("[BOOT] light indicator, MAC %s\n", ownMac); }
+static void printAddress() { Serial.printf("[BOOT] detbmx-light, MAC %s\n", ownMac); }
 
 static int ownMilliVolts() { return (int)(batteryVolts() * 1000.0f + 0.5f); }
 
@@ -107,7 +107,7 @@ static const boardupdate::Hooks updateHooks = {
 
 // Nothing heard from the controller for the chosen time. The data line is held low so the rings stay dark.
 [[noreturn]] static void sleepNow() {
-    Serial.printf("[LIGHT] auto sleep: nothing heard from the controller for %u min. The rings go dark and this light switches off. "
+    Serial.printf("[LIGHT] auto sleep: nothing heard from detbmx-gate for %u min. The rings go dark and this detbmx-light switches off. "
                   "Switch the power off and on to start again.\n", idleTimer.minutes());
     Serial.flush();
     lightBarOff();
@@ -133,7 +133,7 @@ void setup() {
 
     Serial.println();
     printAddress();
-    Serial.println("[BOOT] on its gate controller's serial monitor type: pair <this MAC>");
+    Serial.println("[BOOT] on its detbmx-gate's serial monitor type: pair <this MAC>");
     printBattery();
 
     // With the hotspot in range, the light stops here and offers its update page (lib/board_update); otherwise this
@@ -152,7 +152,7 @@ void setup() {
 
     const uint16_t sleepMin = idleMinutesInstalled(IDLE_SLEEP_MIN_DEFAULT);
     idleTimer.begin(millis(), sleepMin);
-    if (sleepMin) Serial.printf("[LIGHT] auto sleep: after %u min without a word from its controller, on battery power\n", sleepMin);
+    if (sleepMin) Serial.printf("[LIGHT] auto sleep: after %u min without a word from its detbmx-gate, on battery power\n", sleepMin);
     else Serial.println("[LIGHT] auto sleep is off");
 }
 
@@ -173,7 +173,7 @@ void loop() {
         static gate::GateState logged = gate::GateState::Unknown;
         if (state != logged) {
             logged = state;
-            Serial.printf("[LIGHT] controller: %s\n", stateName(state));
+            Serial.printf("[LIGHT] detbmx-gate: %s\n", stateName(state));
         }
         view.setController(now, pingDeciVolts, pingLevel, state);
     }

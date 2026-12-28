@@ -1,5 +1,5 @@
 /* "Load programs", under the cards: one console per board, over Web Serial. The timer set has three (display,
-   checkpoint 1 and 2), the gate controller two (light indicator, gate controller). Each shows the board's log with
+   checkpoint 1 and 2), the detbmx-gate two (detbmx-light, detbmx-gate). Each shows the board's log with
    short explanations, sends it commands and saves the log.
    The logic is in console-core.js; the serial work in serial-helper.js, loaded when a button needs it. */
 (function () {

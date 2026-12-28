@@ -104,7 +104,7 @@
 
     sg_tMore: ["The button and detbmx-checkpoint", "Tombol dan detbmx-checkpoint"],
     sg_btn: ["<b>Press</b> the button: reset to ready. <b>Hold 1.5 s</b>: next mode.", "<b>Tekan</b> tombol: kembali siap. <b>Tahan 1,5 dtk</b>: mode berikutnya."],
-    sg_cp: ["detbmx-checkpoint has no indicator of its own: the display speaks for it.", "detbmx-checkpoint tak punya indikator sendiri: layar yang berbicara untuknya."]
+    sg_cp: ["detbmx-checkpoint has no indicator of its own: detbmx-display speaks for it.", "detbmx-checkpoint tak punya indikator sendiri: detbmx-display yang berbicara untuknya."]
   };
 
   for (var k in S) App.T[k] = S[k];

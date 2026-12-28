@@ -67,7 +67,7 @@ const rows = file('partitions_gate.csv').split('\n').filter((l) => l.trim() && !
 const area = rows.find((r) => r.name === 'wait');
 ok(area && area.type === 'data' && parseInt(area.sub, 16) === 0x42 && area.offset === GW.FLASH_OFFSET && area.size === GW.SIZE, 'partitions_gate.csv: a wait area, data, subtype 0x42, 0x312000, 4 KB');
 const sorted = rows.slice().sort((a, b) => a.offset - b.offset);
-ok(sorted.every((r, i) => i === 0 || sorted[i - 1].offset + sorted[i - 1].size <= r.offset), 'no two areas of the gate controller overlap');
+ok(sorted.every((r, i) => i === 0 || sorted[i - 1].offset + sorted[i - 1].size <= r.offset), 'no two areas of the detbmx-gate overlap');
 const app = rows.find((r) => r.name === 'app0');
 ok(app && app.offset + app.size <= GW.FLASH_OFFSET, 'the program area ends before the wait area');
 const bin = fs.readFileSync(path.join(__dirname, '..', 'docs/firmware/gate-controller/partitions.bin'));
@@ -81,7 +81,7 @@ ok(found, 'docs/firmware/gate-controller/partitions.bin has the wait area (rebui
 const base = JSON.parse(file('docs/firmware/gate-controller.json'));
 const man = GW.addPart(JSON.parse(JSON.stringify(base)), 'blob:https://example.org/wait');
 const wp = man.builds[0].parts.filter((p) => p.offset === GW.FLASH_OFFSET);
-ok(wp.length === 1 && wp[0].path === 'blob:https://example.org/wait', 'gate controller manifest: one wait file at the wait offset');
+ok(wp.length === 1 && wp[0].path === 'blob:https://example.org/wait', 'detbmx-gate manifest: one wait file at the wait offset');
 ok(!base.builds[0].parts.some((p) => p.offset >= 0x310000 && p.offset < 0x320000), 'the plain installer writes nothing into the areas the page fills (0x310000 to 0x320000)');
 
 // ---- the page ----

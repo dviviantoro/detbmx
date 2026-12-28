@@ -1,8 +1,8 @@
 #pragma once
-// Messages of the gate controller and the light indicator.
+// Messages of the detbmx-gate and the detbmx-light.
 // Plain C++ with no Arduino dependency, so the firmware and the host tests share it.
 //
-// ESP-NOW, controller -> its paired light indicator:
+// ESP-NOW, controller -> its paired detbmx-light:
 //   "bmx_light,1,"                    go: run the ring sequence
 //   "bmx_light,0,<dV>,<level>,<state>,"
 //                                     link check, about once a second and at once when <state> changes. It carries the
@@ -12,7 +12,7 @@
 //                                     shorter "bmx_light,0,<dV>,<level>," and "bmx_light,0," say nothing about it.
 //   "bmx_light,2,"                    show the batteries on the rings now (both volume buttons held on the controller)
 //
-// RS-485, between the gate controllers (gate_role.h): who is master, and the steps of the master's run.
+// RS-485, between the detbmx-gate (gate_role.h): who is master, and the steps of the master's run.
 // gate_run.h is what a controller does with them.
 
 #include <stddef.h>
@@ -71,7 +71,7 @@ inline bool isLightGo(const uint8_t *data, size_t len) {
     return len >= (size_t)n && memcmp(data, expected, n) == 0;
 }
 
-// What a gate controller is doing. Every link check tells its light, which shows it on its two top rings. The numbers
+// What a detbmx-gate is doing. Every link check tells its light, which shows it on its two top rings. The numbers
 // are sent over the radio.
 enum class GateState : uint8_t {
     Unknown = 0,      // not said
@@ -84,7 +84,7 @@ enum class GateState : uint8_t {
     Running = 7,      // a start is under way: the light keeps every ring dark
 };
 
-// What the light indicator makes of a packet from its controller. `data` need not be NUL-terminated.
+// What the detbmx-light makes of a packet from its controller. `data` need not be NUL-terminated.
 enum class LightKind : uint8_t { Invalid, Go, Ping, Check };
 
 struct LightMessage {

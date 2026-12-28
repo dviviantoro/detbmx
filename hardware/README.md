@@ -25,7 +25,7 @@ Two complete PCB sets for the DetBMX kits, both drawn for KiCad 7: a schematic, 
 2. **Display digit modules** (modular): drawn as 1x10 header modules (+V, A to G, DP, +V) 30 x 50 mm, 12 V common anode, segments switched to ground by the ULN2803A. Choose digits that match, or change the footprint.
 3. **LED brightness** (raw display): 3 red 1206 LEDs and 330 ohm per segment from the 12 V pack gives about 13 mA at 10.2 V and 20 mA at 12.6 V. Check against the LED you pick. The display draws up to about 0.6 A with every segment on.
 4. **The ESP32-C3-MINI-1 antenna** must stay at the board edge with no copper or metal near it; the footprint already carries a keep-out zone.
-5. **Gate magnet current**: both gate controllers are meant for under 2 A.
+5. **Gate magnet current**: both detbmx-gate are meant for under 2 A.
 6. **Four rings per light**: the light set uses 48 LEDs on a 5 V chain (up to about 3 A at full white). The 3 A fuse and the 1.0 mm tracks are sized for that.
 
 ## What differs from the hand-wired build
@@ -44,20 +44,20 @@ Two complete PCB sets for the DetBMX kits, both drawn for KiCad 7: a schematic, 
 
 | Board | Qty | Size (mm) | Layers | Parts | Nets | KiCad DRC | Netlist check |
 |---|---|---|---|---|---|---|---|
-| [Gate controller](modular/gate_controller/) | 2 | 130 x 92 | 2 | 41 | 28 | clean | matches |
-| [Light indicator controller](modular/light_indicator/) | 2 | 96 x 66 | 2 | 21 | 13 | clean | matches |
-| [Timer display](modular/display_unit/) | 1 | 188 x 114 | 2 | 37 | 82 | clean | matches |
-| [Timer checkpoint](modular/checkpoint/) | 2 | 92 x 62 | 2 | 19 | 13 | clean | matches |
+| [detbmx-gate](modular/gate_controller/) | 2 | 130 x 92 | 2 | 41 | 28 | clean | matches |
+| [detbmx-light](modular/light_indicator/) | 2 | 96 x 66 | 2 | 21 | 13 | clean | matches |
+| [detbmx-display](modular/display_unit/) | 1 | 188 x 114 | 2 | 37 | 82 | clean | matches |
+| [detbmx-checkpoint](modular/checkpoint/) | 2 | 92 x 62 | 2 | 19 | 13 | clean | matches |
 
 ### Raw components
 
 | Board | Qty | Size (mm) | Layers | Parts | Nets | KiCad DRC | Netlist check |
 |---|---|---|---|---|---|---|---|
-| [Gate controller](raw/gate_controller/) | 2 | 112 x 84 | 2 | 72 | 41 | clean | matches |
-| [Light indicator controller](raw/light_indicator/) | 2 | 84 x 58 | 2 | 43 | 24 | clean | matches |
+| [detbmx-gate](raw/gate_controller/) | 2 | 112 x 84 | 2 | 72 | 41 | clean | matches |
+| [detbmx-light](raw/light_indicator/) | 2 | 84 x 58 | 2 | 43 | 24 | clean | matches |
 | [LED ring (12 x WS2812B)](raw/light_ring/) | 8 | 60 round | 2 | 26 | 15 | clean | matches |
-| [Timer display](raw/display_unit/) | 1 | 164 x 92 | 4 | 177 | 184 | clean | matches |
-| [Timer checkpoint](raw/checkpoint/) | 2 | 72 x 52 | 2 | 41 | 21 | clean | matches |
+| [detbmx-display](raw/display_unit/) | 1 | 164 x 92 | 4 | 177 | 184 | clean | matches |
+| [detbmx-checkpoint](raw/checkpoint/) | 2 | 72 x 52 | 2 | 41 | 21 | clean | matches |
 
 Every board folder holds: the KiCad project (`.kicad_pro`, `.kicad_sch`, `.kicad_pcb`), `*-schematic.pdf`, `*-pcb-top.png`, `*-pcb-bottom.png`, `*-pcb-copper.png`, `*-pcb-layers.pdf`, `*-3d-top.png`, `*-3d-iso.png`, `*-3d-bottom.png` and `*-drc.rpt`. **One PDF per variant with everything (schematics, 2D, 3D), no app needed: [detbmx-modular-complete.pdf](detbmx-modular-complete.pdf), [detbmx-raw-complete.pdf](detbmx-raw-complete.pdf)** (made by `tools/make_pdfs.py`). Schematics only: [detbmx-modular-schematics.pdf](detbmx-modular-schematics.pdf), [detbmx-raw-schematics.pdf](detbmx-raw-schematics.pdf).
 
@@ -67,21 +67,21 @@ The 3D pictures are drawn by `tools/render3d.py` from the footprints' own 3D mod
 
 | Board | Qty | Layers | Size (mm) | Surface finish | Upload |
 |---|---|---|---|---|---|
-| modular: Gate controller | 2 | 2 | 130.1 x 92.1 | HASL, lead-free | [gate_controller-jlcpcb.zip](fabrication/modular/gate_controller/gate_controller-jlcpcb.zip) (115 KB) |
-| modular: Light indicator controller | 2 | 2 | 96.1 x 66.1 | HASL, lead-free | [light_indicator-jlcpcb.zip](fabrication/modular/light_indicator/light_indicator-jlcpcb.zip) (68 KB) |
-| modular: Timer display | 1 | 2 | 188.1 x 114.1 | HASL, lead-free | [display_unit-jlcpcb.zip](fabrication/modular/display_unit/display_unit-jlcpcb.zip) (204 KB) |
-| modular: Timer checkpoint | 2 | 2 | 92.1 x 62.1 | HASL, lead-free | [checkpoint-jlcpcb.zip](fabrication/modular/checkpoint/checkpoint-jlcpcb.zip) (55 KB) |
-| raw: Gate controller | 2 | 2 | 112.1 x 84.1 | ENIG | [gate_controller-jlcpcb.zip](fabrication/raw/gate_controller/gate_controller-jlcpcb.zip) (159 KB) |
-| raw: Light indicator controller | 2 | 2 | 84.1 x 58.1 | ENIG | [light_indicator-jlcpcb.zip](fabrication/raw/light_indicator/light_indicator-jlcpcb.zip) (112 KB) |
+| modular: detbmx-gate | 2 | 2 | 130.1 x 92.1 | HASL, lead-free | [gate_controller-jlcpcb.zip](fabrication/modular/gate_controller/gate_controller-jlcpcb.zip) (115 KB) |
+| modular: detbmx-light | 2 | 2 | 96.1 x 66.1 | HASL, lead-free | [light_indicator-jlcpcb.zip](fabrication/modular/light_indicator/light_indicator-jlcpcb.zip) (68 KB) |
+| modular: detbmx-display | 1 | 2 | 188.1 x 114.1 | HASL, lead-free | [display_unit-jlcpcb.zip](fabrication/modular/display_unit/display_unit-jlcpcb.zip) (204 KB) |
+| modular: detbmx-checkpoint | 2 | 2 | 92.1 x 62.1 | HASL, lead-free | [checkpoint-jlcpcb.zip](fabrication/modular/checkpoint/checkpoint-jlcpcb.zip) (55 KB) |
+| raw: detbmx-gate | 2 | 2 | 112.1 x 84.1 | ENIG | [gate_controller-jlcpcb.zip](fabrication/raw/gate_controller/gate_controller-jlcpcb.zip) (159 KB) |
+| raw: detbmx-light | 2 | 2 | 84.1 x 58.1 | ENIG | [light_indicator-jlcpcb.zip](fabrication/raw/light_indicator/light_indicator-jlcpcb.zip) (112 KB) |
 | raw: LED ring (12 x WS2812B) | 8 | 2 | 60.1 x 60.1 | HASL, lead-free | [light_ring-jlcpcb.zip](fabrication/raw/light_ring/light_ring-jlcpcb.zip) (56 KB) |
-| raw: Timer display | 1 | 4 | 164.1 x 92.1 | ENIG | [display_unit-jlcpcb.zip](fabrication/raw/display_unit/display_unit-jlcpcb.zip) (166 KB) |
-| raw: Timer checkpoint | 2 | 2 | 72.1 x 52.1 | ENIG | [checkpoint-jlcpcb.zip](fabrication/raw/checkpoint/checkpoint-jlcpcb.zip) (100 KB) |
+| raw: detbmx-display | 1 | 4 | 164.1 x 92.1 | ENIG | [display_unit-jlcpcb.zip](fabrication/raw/display_unit/display_unit-jlcpcb.zip) (166 KB) |
+| raw: detbmx-checkpoint | 2 | 2 | 72.1 x 52.1 | ENIG | [checkpoint-jlcpcb.zip](fabrication/raw/checkpoint/checkpoint-jlcpcb.zip) (100 KB) |
 
 Each folder in [`fabrication/`](fabrication/) holds, for one board: `<board>-jlcpcb.zip` (Gerber and drill files, in one flat zip: upload this), `<board>-order.json` and `<board>-checks.txt` (what was checked and the warnings), and `<board>-parts.csv` (the parts, grouped, for buying them).
 
 1. On JLCPCB: *Order now*, *Add gerber file*, choose the zip. Size and layer count are read from the files.
 2. Settings: base material FR-4, thickness 1.6 mm, outer copper 1 oz, surface finish as in the table (the 4-layer board uses JLCPCB's standard 1.6 mm four-layer stackup: confirm the name on their page), solder mask green, red, yellow, blue or purple (JLCPCB's page asks for a 0.10 mm mask web between pads for these colours and 0.13 mm for black and white; the boards were checked for 0.10 mm, so do not pick black or white without checking). JLCPCB prints a small order number on the silkscreen by default; their order page has options to move or remove it.
-3. **Quantity:** JLCPCB's usual smallest order is 5 boards of a design. The kit needs the `Qty` of the table above; the rest are spares. JLCPCB's cheapest price class is for small boards (check the size limit on their order page): the display and the gate controllers are the largest.
+3. **Quantity:** JLCPCB's usual smallest order is 5 boards of a design. The kit needs the `Qty` of the table above; the rest are spares. JLCPCB's cheapest price class is for small boards (check the size limit on their order page): the display and the detbmx-gate are the largest.
 4. **JLCPCB's own checker** may warn about the USB-C connector on the raw boards: two holes of the connector's own footprint (a locating peg and the shield slot) are 0.35 mm apart. That is the connector's own geometry, from KiCad's library; it was not confirmed with JLCPCB.
 5. **No assembly files.** These are bare-board files. A placement file and a parts list with JLCPCB's part numbers would need parts picked from their library and rotations checked, and nothing here has been checked that way. `*-parts.csv` lists what to buy. The modular boards are for hand soldering (the modules and the through-hole parts); the raw boards have fine-pitch SMD parts: hand soldering them needs hot air and a steady hand.
 6. The reference designators are printed at 1.0 mm (the factory's smallest), so in the densest parts of the raw boards some overlap each other. That is only a reading aid and does not affect the board.
@@ -90,10 +90,10 @@ Each folder in [`fabrication/`](fabrication/) holds, for one board: `<board>-jlc
 
 | Board | Pins |
 |---|---|
-| Gate controller | pedal 1, magnet 4, volume up 3, volume down 2, RS-485 RX 20 / TX 21, battery 0, I2S BCLK 5 / DIN 6 / LRC 7 |
-| Light indicator | LED data 4, battery 0 |
-| Display | 74HC595 data 4, clock 5, latch 6, button 0, battery 1 |
-| Checkpoint | I2C SDA 8 / SCL 9, battery 0 |
+| detbmx-gate | pedal 1, magnet 4, volume up 3, volume down 2, RS-485 RX 20 / TX 21, battery 0, I2S BCLK 5 / DIN 6 / LRC 7 |
+| detbmx-light | LED data 4, battery 0 |
+| detbmx-display | 74HC595 data 4, clock 5, latch 6, button 0, battery 1 |
+| detbmx-checkpoint | I2C SDA 8 / SCL 9, battery 0 |
 
 The display hardware follows `src/display/main.cpp`: hardware bit 0 to 7 of each 74HC595 lights C, D, E, G, F, DP, A, B, the chain runs DATA to digit 4, 3, 2, 1, and the third digit is the one the firmware turns upside down. In the modular variant that digit module is mounted turned 180 degrees as in the original display; on the raw board all four digits are upright and the third digit is wired as if it were rotated, so the firmware needs no change. The DP of digits 2 and 3 form the colon.
 

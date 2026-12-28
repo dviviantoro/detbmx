@@ -1,5 +1,5 @@
 #pragma once
-// Everything a gate controller decides: what the pedal means, who is master, and a start from "ready"
+// Everything a detbmx-gate decides: what the pedal means, who is master, and a start from "ready"
 // to the gate being held again. It touches no hardware: the firmware (src/gate_controller) does what it
 // is told through RunIo, the host tests do the same on a computer, and the website's simulator
 // (docs/assets/gate-core.js) is checked line by line against this file.
@@ -53,7 +53,7 @@ public:
     virtual void play(Sound sound) = 0;                         // cuts off what is playing
     virtual bool soundPlaying() = 0;
     virtual void magnet(bool hold) = 0;
-    virtual void lightGo() = 0;                                 // start this gate's light indicator
+    virtual void lightGo() = 0;                                 // start this gate's detbmx-light
     virtual uint32_t randomMs(uint32_t lo, uint32_t hi) = 0;    // lo..hi, both included
     virtual void log(const char *text) = 0;
 
@@ -127,16 +127,16 @@ public:
         RoleMessage m;
         if (!parseRole(text, m) || !roles_.onMessage(m, now)) return;
         char note[64];
-        snprintf(note, sizeof(note), "[ROLE] SLAVE: controller %08lx is the master", (unsigned long)m.from);
+        snprintf(note, sizeof(note), "[ROLE] SLAVE: detbmx-gate %08lx is the master", (unsigned long)m.from);
         io_.log(note);
-        if (following_) abandon("another controller is the master");
+        if (following_) abandon("another detbmx-gate is the master");
         slaveDue_ = true;                                     // the master started speaking just now
         slaveAt_ = now + t_.masterClipMs + t_.slaveAfterMs;
     }
 
     void update(uint32_t now) {
         if (roles_.update(now)) {
-            io_.log("[ROLE] the master is not heard any more: this controller is on its own again");
+            io_.log("[ROLE] the master is not heard any more: this detbmx-gate is on its own again");
             slaveDue_ = false;
             if (following_) abandon("the master is gone");
         }
@@ -290,9 +290,9 @@ private:
         bool connected = roles_.connected(now);
         if (connected == wasConnected_) return;
         wasConnected_ = connected;
-        if (!connected) io_.log("[BUS] no other controller heard");
-        else if (roles_.role() == BusRole::None) io_.log("[BUS] another controller is connected: hold the pedal 3 s to be the master");
-        else io_.log("[BUS] another controller is connected");
+        if (!connected) io_.log("[BUS] no other detbmx-gate heard");
+        else if (roles_.role() == BusRole::None) io_.log("[BUS] another detbmx-gate is connected: hold the pedal 3 s to be the master");
+        else io_.log("[BUS] another detbmx-gate is connected");
     }
 
     RunIo      &io_;

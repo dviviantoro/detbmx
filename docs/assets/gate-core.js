@@ -1,7 +1,7 @@
 /*
- * Gate controller set simulator core.
+ * detbmx-gate set simulator core.
  *
- * A hand port of what the two gate controllers (src/gate_controller/main.cpp, lib/gate_protocol/gate_run.h and
+ * A hand port of what the two detbmx-gate (src/gate_controller/main.cpp, lib/gate_protocol/gate_run.h and
  * gate_role.h) and the two light
  * indicators (src/light_indicator) do, plus a small model of the world around them: the RS-485 cable between the
  * gates, the radio link from each gate to its light, the pedals, the magnets and the speakers. It runs on a virtual
@@ -42,7 +42,7 @@
     // about 25 bytes at 115200 baud, rounded up; the radio takes a few milliseconds to confirm
     WIRE_MS: 3, RADIO_MS: 4,
     SETUP_REST_MS: 60,                                 // boot: setup() of a controller
-    // light indicator
+    // detbmx-light
     LIGHT_STEP_MS: 120, LIGHT_HOLD_MS: 5000, LIGHT_BOOT_MS: 400, RING_TEST_STEP_MS: 300,
     // battery view on the rings (lib/gate_protocol/light_view.h, src/light_indicator/config.h)
     RING_LEDS: 12, CONTROLLER_RING: 3, OWN_RING: 2,
@@ -56,7 +56,7 @@
   // what a controller is doing, as the numbers it sends its light (GateState)
   var STATE_WIRE = { unknown: 0, waiting: 1, alone: 2, noMaster: 3, master: 4, slave: 5, audioFault: 6, running: 7 };
   // as the light names them on its serial line
-  var STATE_NAMES = ['not said', 'just switched on', 'no other controller', 'no master yet', 'master', 'slave', 'sound fault', 'start under way'];
+  var STATE_NAMES = ['not said', 'just switched on', 'no other detbmx-gate', 'no master yet', 'master', 'slave', 'sound fault', 'start under way'];
   function hex8(n) { var s = (n >>> 0).toString(16); return '00000000'.slice(s.length) + s; }
   var Proto = {
     LIGHT_GO: 'bmx_light,1,',
@@ -218,14 +218,14 @@
     if (run) { if (this.roles.onRun(run, now)) this._follow(run, now); return; }
     var m = Proto.parseRole(text);
     if (!m || !this.roles.onMessage(m, now)) return;
-    this.io.log('[ROLE] SLAVE: controller ' + hex8(m.from) + ' is the master');
-    if (this.following) this._abandon('another controller is the master');
+    this.io.log('[ROLE] SLAVE: detbmx-gate ' + hex8(m.from) + ' is the master');
+    if (this.following) this._abandon('another detbmx-gate is the master');
     this.slaveDue = true;
     this.slaveAt = (now + CFG.MASTER_CLIP_MS + CFG.SLAVE_AFTER_MS) >>> 0;
   };
   RunController.prototype.update = function (now) {
     if (this.roles.update(now)) {
-      this.io.log('[ROLE] the master is not heard any more: this controller is on its own again');
+      this.io.log('[ROLE] the master is not heard any more: this detbmx-gate is on its own again');
       this.slaveDue = false;
       if (this.following) this._abandon('the master is gone');
     }
@@ -340,9 +340,9 @@
     var connected = this.roles.connected(now);
     if (connected === this.wasConnected) return;
     this.wasConnected = connected;
-    if (!connected) this.io.log('[BUS] no other controller heard');
-    else if (this.roles.role === ROLE_NONE) this.io.log('[BUS] another controller is connected: hold the pedal 3 s to be the master');
-    else this.io.log('[BUS] another controller is connected');
+    if (!connected) this.io.log('[BUS] no other detbmx-gate heard');
+    else if (this.roles.role === ROLE_NONE) this.io.log('[BUS] another detbmx-gate is connected: hold the pedal 3 s to be the master');
+    else this.io.log('[BUS] another detbmx-gate is connected');
   };
 
   // ---- battery (lib/device_status/battery_level.h, battery_monitor.cpp) ----
@@ -547,7 +547,7 @@
   Sim.prototype.setBusLoss = function (p) { this.busLoss = Math.max(0, Math.min(100, p)); };
   Sim.prototype.setRadioLoss = function (p) { this.radioLoss = Math.max(0, Math.min(100, p)); };
 
-  // ======================================================================== a light indicator (ESP32-C3)
+  // ======================================================================== a detbmx-light (ESP32-C3)
   function Light(sim, index) {
     this.sim = sim; this.index = index; this.mac = LIGHT_MACS[index];
     this.on = false; this.bootAt = 0; this.lit = 0; this.lastChange = 0; this.testUntil = 0; this.goPending = false;
@@ -605,7 +605,7 @@
       this.pingPending = false;
       if (this.pingState !== this.loggedState) {
         this.loggedState = this.pingState;
-        this.sim.onLog(-1 - this.index, '[LIGHT] controller: ' + STATE_NAMES[this.pingState], now);
+        this.sim.onLog(-1 - this.index, '[LIGHT] detbmx-gate: ' + STATE_NAMES[this.pingState], now);
       }
       this.view.setController(ms, this.pingDV, this.pingLevel, this.pingState);
     }
@@ -642,7 +642,7 @@
       : [{ tint: 'off', leds: 0 }, { tint: 'off', leds: 0 }, { tint: 'off', leds: 0 }, { tint: 'off', leds: 0 }];
   };
 
-  // ======================================================================== a gate controller (ESP32-C3)
+  // ======================================================================== a detbmx-gate (ESP32-C3)
   function Gate(sim, index) {
     this.sim = sim; this.index = index; this.id = GATE_IDS[index];
     this.on = false;
@@ -715,7 +715,7 @@
     var self = this;
     this.sim.at(this.loopAt, function () {
       if (!self.on) return;
-      self.log('[BOOT] gate controller ' + hex8(self.id) + ', volume ' + self.volume + '/' + CFG.VOLUME_MAX);
+      self.log('[BOOT] detbmx-gate ' + hex8(self.id) + ', volume ' + self.volume + '/' + CFG.VOLUME_MAX);
       if (!self.audioOk) self.log('[BOOT] audio unavailable, starts are DISABLED');
       self.foot.raw = self.foot.state = self.pedalHigh;                   // foot.begin()
       self.ctrl.begin(self.id, self.audioOk, self.ms());
@@ -726,7 +726,7 @@
   Gate.prototype.setAudioFiles = function (ok) { this.audioFiles = !!ok; };       // takes effect at the next power-up, like a re-flash
   Gate.prototype.setPairing = function (target) {                                  // typed "pair <mac>" / "unpair" on the serial monitor
     this.pairTarget = target;
-    if (this.on) { this._syncLightPeer(); this.log(target === null ? '[PAIR] no light indicator yet. Type: pair AA:BB:CC:DD:EE:FF' : '[PAIR] light indicator: ' + (typeof target === 'number' ? LIGHT_MACS[target] : '00:11:22:33:44:55')); }
+    if (this.on) { this._syncLightPeer(); this.log(target === null ? '[PAIR] no detbmx-light yet. Type: pair AA:BB:CC:DD:EE:FF' : '[PAIR] detbmx-light: ' + (typeof target === 'number' ? LIGHT_MACS[target] : '00:11:22:33:44:55')); }
   };
   Gate.prototype.setBattery = function (v) { this.volts = v; };
   Gate.prototype.setPedal = function (down) { this.pedalHigh = !!down; };
@@ -798,7 +798,7 @@
     this.reportGoResult = true;
     if (!this._sendToLight(Proto.LIGHT_GO)) {
       this.reportGoResult = false;
-      this.log(this.lightPeerAdded ? '[ESP-NOW] send error' : '[ESP-NOW] no light indicator paired, go not sent');
+      this.log(this.lightPeerAdded ? '[ESP-NOW] send error' : '[ESP-NOW] no detbmx-light paired, go not sent');
     }
   };
   Gate.prototype._pingLight = function (now) {
@@ -811,7 +811,7 @@
     this._sendToLight(Proto.formatLightStatus(known ? Math.floor(this.volts_ * 10 + 0.5) : 0, this.level, state));
   };
   Gate.prototype._sendLightCheck = function () {
-    this.log(this._sendToLight(Proto.LIGHT_CHECK) ? '[LIGHT] battery check requested' : '[LIGHT] battery check: no light indicator paired');
+    this.log(this._sendToLight(Proto.LIGHT_CHECK) ? '[LIGHT] battery check requested' : '[LIGHT] battery check: no detbmx-light paired');
   };
   // both volume buttons held down for `ms` (the page's "show the batteries" button)
   Gate.prototype.holdBothVolume = function (ms) {
@@ -854,7 +854,7 @@
     var light = this._lightLink();
     if (light !== this.lastLight) {
       this.lastLight = light;
-      this.log('[ESP-NOW] light indicator ' + (light === LINK_CONNECTED ? 'connected' : 'not answering'));
+      this.log('[ESP-NOW] detbmx-light ' + (light === LINK_CONNECTED ? 'connected' : 'not answering'));
     }
     if (this.peerPresent(now)) this.peerSeen = true;
     if (now - this.lastBatLog >= 30000) { this.lastBatLog = now; this.log('[BATTERY] ' + this.volts_.toFixed(2) + ' V'); }

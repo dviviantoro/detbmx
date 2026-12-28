@@ -9,7 +9,7 @@
 // Wiring (3.3 V logic):
 //   VL53L0X  VIN -> 3V3, GND -> GND, SDA -> GPIO8, SCL -> GPIO9
 //   battery + --- 100k ---+--- 18k --- GND      100 nF across the 18k, the middle point to GPIO0 (1.92 V at 12.6 V),
-//                                              the same divider as the gate controller. Never 100k + 100k here:
+//                                              the same divider as the detbmx-gate. Never 100k + 100k here:
 //                                              that puts 6.3 V on the pin.
 //
 // The sensor is set up exactly like src/checkpoint/main.cpp (long-range profile, 33 ms per reading), so the
@@ -117,7 +117,7 @@ void setup() {
 #endif
     Wire.begin(PIN_SDA, PIN_SCL);
     delay(1500);   // give the USB serial monitor time to connect
-    Serial.printf("\n[TEST] checkpoint test: VL53L0X on SDA GPIO%u, SCL GPIO%u, battery on GPIO%u (divider ratio %.2f)\n", PIN_SDA,
+    Serial.printf("\n[TEST] detbmx-checkpoint test: VL53L0X on SDA GPIO%u, SCL GPIO%u, battery on GPIO%u (divider ratio %.2f)\n", PIN_SDA,
                   PIN_SCL, PIN_BATTERY, BATTERY_DIVIDER_RATIO);
     reportBattery();
     sensorOk = startSensor();

@@ -1,4 +1,4 @@
-/* The step cards of the "Load programs" pages (timer set and gate controller).
+/* The step cards of the "Load programs" pages (timer set and detbmx-gate).
    Every card gets a tick box. A card stays locked until the cards before it are ticked, so nobody can
    load the second program before the first one is done. A card is ticked by hand, or by itself when
    its action succeeds (a program finished loading, the address was read, the pairing worked).

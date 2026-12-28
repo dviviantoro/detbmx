@@ -1,9 +1,9 @@
 #pragma once
 #include <Arduino.h>
 
-// Every gate controller runs this same firmware. There is no gate number to set: holding
+// Every detbmx-gate runs this same firmware. There is no gate number to set: holding
 // a pedal 3 s makes that controller the master of all the others (see README.md). The
-// light indicator it sends to is paired from the serial monitor, not set here.
+// detbmx-light it sends to is paired from the serial monitor, not set here.
 
 // ---------------------------------------------------------------------------
 // Pins (ESP32-C3 Super Mini). Wiring notes are in README.md.
@@ -60,8 +60,8 @@
 #define BATTERY_CHECK_HOLD_MS 1000 // both volume buttons held this long: the light shows the batteries
 #define PEER_GRACE_MS       5000   // after boot, wait this long before telling the light there is no other controller
 
-// To the light indicator (ESP-NOW)
-#define LIGHT_PING_MS       1000   // how often the light indicator link is checked
+// To the detbmx-light (ESP-NOW)
+#define LIGHT_PING_MS       1000   // how often the detbmx-light link is checked
 #define LIGHT_TIMEOUT_MS    3500   // light logged as not answering after this long
 
 // ---------------------------------------------------------------------------

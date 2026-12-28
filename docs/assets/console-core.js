@@ -11,28 +11,28 @@
   'use strict';
 
   var KINDS = {
-    display: /^(DETBMX timer=|Display MAC|Display auto sleep|button: |display battery |ESP-NOW ready|new checkpoint |no checkpoint heard|checkpoint \d|START by|FINISH by|crossing ignored|reset -> ready|mode \d)/,
-    checkpoint: /^(status battery=|Checkpoint auto sleep|TRIGGER seq=|Baseline = |Calibrating |Settings|Sensor OK|Sensor lost|VL53L0X not found|Registered to timer|Not registered|path clear|Triggers below|READY|NOT READY|not ready|Hold the board|timer does not answer)/,
-    light: /^(\[BOOT\] light indicator|\[BOOT\] on its gate controller|\[LIGHT\] go$|\[LIGHT\] controller: |\[LIGHT\] battery check$|\[LIGHT\] auto sleep)/,
-    controller: /^(\[BOOT\] gate controller|\[BOOT\] audio|\[(PAIR|INPUT|VOLUME|RUN|ROLE|BUS|PEDAL|AUDIO|SLEEP)\] |\[ESP-NOW\] (light indicator|go |no light)|\[LIGHT\] battery check( requested|:))/
+    display: /^(detbmx-display=|detbmx-display MAC|detbmx-display auto sleep|detbmx-display battery |DETBMX timer=|Display MAC|Display auto sleep|display battery |button: |ESP-NOW ready|new (?:detbmx-)?checkpoint |no (?:detbmx-)?checkpoint heard|(?:detbmx-)?checkpoint \d|START by|FINISH by|crossing ignored|reset -> ready|mode \d)/,
+    checkpoint: /^(status battery=|(?:detbmx-checkpoint|Checkpoint) auto sleep|TRIGGER seq=|Baseline = |Calibrating |Settings|Sensor OK|Sensor lost|VL53L0X not found|Registered to (?:detbmx-display|timer)|Not registered|path clear|Triggers below|READY|NOT READY|not ready|Hold the board|(?:detbmx-display|timer) does not answer)/,
+    light: /^(\[BOOT\] (?:detbmx-light|light indicator)|\[BOOT\] on its (?:detbmx-gate|gate controller)|\[LIGHT\] go$|\[LIGHT\] (?:detbmx-gate|controller): |\[LIGHT\] battery check$|\[LIGHT\] auto sleep)/,
+    controller: /^(\[BOOT\] (?:detbmx-gate|gate controller)|\[BOOT\] audio|\[(PAIR|INPUT|VOLUME|RUN|ROLE|BUS|PEDAL|AUDIO|SLEEP)\] |\[ESP-NOW\] (?:detbmx-light|light indicator|go |no (?:detbmx-)?light)|\[LIGHT\] battery check( requested|:))/
   };
 
   // `text` is what the program prints (a part of the line); `key` is the words shown for it (i18n.js).
   // `printed` is what the program's source holds, where it puts the line together.
   var HINTS = [
     { kind: 'display', key: 'hButton', text: 'button: already pressed' },
-    { kind: 'display', key: 'hStart', text: 'START by checkpoint' },
-    { kind: 'display', key: 'hFinish', text: 'FINISH by checkpoint' },
+    { kind: 'display', key: 'hStart', text: 'START by detbmx-checkpoint' },
+    { kind: 'display', key: 'hFinish', text: 'FINISH by detbmx-checkpoint' },
     { kind: 'display', key: 'hOffline', text: 'NOT READY, offline' },
     { kind: 'display', key: 'hRange', text: 'board not in place' },
     { kind: 'display', key: 'hFault', text: 'distance sensor not available' },
     { kind: 'display', key: 'hVersion', text: 'Install all three boards again' },
     { kind: 'display', key: 'hRadio', text: 'ESP-NOW init failed' },
-    { kind: 'display', key: 'hSleep', text: 'Display auto sleep: nothing happened' },
-    { kind: 'checkpoint', key: 'hSleep', text: 'Checkpoint auto sleep: nothing happened' },
+    { kind: 'display', key: 'hSleep', text: 'detbmx-display auto sleep: nothing happened' },
+    { kind: 'checkpoint', key: 'hSleep', text: 'detbmx-checkpoint auto sleep: nothing happened' },
     { kind: 'controller', key: 'hgSleep', text: '[SLEEP] nothing happened' },
     { kind: 'light', key: 'hSleep', text: '[LIGHT] auto sleep: nothing heard' },
-    { kind: 'checkpoint', key: 'hNoAnswer', text: 'timer does not answer' },
+    { kind: 'checkpoint', key: 'hNoAnswer', text: 'detbmx-display does not answer' },
     { kind: 'checkpoint', key: 'hNoSensor', text: 'SENSOR UNAVAILABLE' },
     { kind: 'checkpoint', key: 'hNoSensor', text: 'VL53L0X not found' },
     { kind: 'checkpoint', key: 'hSensorLost', text: 'Sensor lost' },
@@ -40,17 +40,17 @@
     { kind: 'checkpoint', key: 'hNotReady', text: 'NOT READY: ' },      // before 'READY: ', which it contains
     { kind: 'checkpoint', key: 'hReady', text: 'READY: normal distance' },
     { kind: 'checkpoint', key: 'hRefused', text: 'Not accepted' },
-    { kind: 'checkpoint', key: 'hNotRegistered', text: 'Not registered to a timer' },
+    { kind: 'checkpoint', key: 'hNotRegistered', text: 'Not registered to a detbmx-display' },
     { kind: 'checkpoint', key: 'hRadio', text: 'ESP-NOW init failed' },
-    { kind: 'controller', key: 'hgHears', text: 'light indicator connected', printed: '"connected" : "not answering"' },
-    { kind: 'controller', key: 'hgSilent', text: 'light indicator not answering', printed: '"connected" : "not answering"' },
-    { kind: 'controller', key: 'hgNoAddress', text: '[PAIR] no light indicator yet', printed: '[PAIR] no %s yet' },
-    { kind: 'controller', key: 'hgNoAddress', text: 'no light indicator paired, go not sent' },
+    { kind: 'controller', key: 'hgHears', text: 'detbmx-light connected', printed: '"connected" : "not answering"' },
+    { kind: 'controller', key: 'hgSilent', text: 'detbmx-light not answering', printed: '"connected" : "not answering"' },
+    { kind: 'controller', key: 'hgNoAddress', text: '[PAIR] no detbmx-light yet', printed: '[PAIR] no %s yet' },
+    { kind: 'controller', key: 'hgNoAddress', text: 'no detbmx-light paired, go not sent' },
     { kind: 'controller', key: 'hgGoFailed', text: 'go FAILED', printed: '[ESP-NOW] go %s' },
     { kind: 'controller', key: 'hgAudio', text: 'audio unavailable' },
     { kind: 'controller', key: 'hRadio', text: 'ESP-NOW] init failed' },
     { kind: 'light', key: 'hgGo', text: '[LIGHT] go' },
-    { kind: 'light', key: 'hgHeard', text: '[LIGHT] controller: ' },
+    { kind: 'light', key: 'hgHeard', text: '[LIGHT] detbmx-gate: ' },
     { kind: 'light', key: 'hRadio', text: 'ESP-NOW] init failed' }
   ];
 
@@ -71,7 +71,7 @@
 
   // The lines that come again and again and report nothing wrong: the panel can hide them.
   function isRoutine(line) {
-    return /^(DETBMX timer=|\[BOOT\] light indicator, MAC |\[BATTERY\] [\d.]+ V$)/.test(line) ||
+    return /^(detbmx-display=|DETBMX timer=|\[BOOT\] (?:detbmx-light|light indicator), MAC |\[BATTERY\] [\d.]+ V$)/.test(line) ||
       (/^status battery=/.test(line) && line.indexOf('SENSOR UNAVAILABLE') < 0);
   }
 

@@ -1,5 +1,5 @@
 /*
- * The gate set as a 3D toy: a start hill with two gates, each with its own gate controller, foot pedal, magnet and
+ * The gate set as a 3D toy: a start hill with two gates, each with its own detbmx-gate, foot pedal, magnet and
  * light tower, a rider behind each gate, and the RS-485 cable between the two controllers. Everything can be pressed,
  * switched, plugged, dragged or lifted.
  *
@@ -271,7 +271,7 @@
       return { i: i, group: g, theta: 0, omega: 0, held: true, lifting: false };
     });
 
-    // ---------------------------------------------------------------- gate controllers
+    // ---------------------------------------------------------------- detbmx-gate
     var faceTex = [0, 1].map(function (i) {
       return canvasTex(620, 360, function (c, w, h) {
         c.fillStyle = '#1a1d24'; c.fillRect(0, 0, w, h);

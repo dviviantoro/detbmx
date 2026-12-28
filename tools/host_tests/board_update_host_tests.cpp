@@ -128,7 +128,7 @@ static int record() {
     // what is refused when reading
     n = sample();
     const size_t ok = makeRecord(n, "gate", rec);
-    CHECK(!readRecord(rec, ok, "light", back));                                  // a gate controller's record on a light
+    CHECK(!readRecord(rec, ok, "light", back));                                  // a detbmx-gate's record on a light
     std::vector<uint8_t> bad(rec, rec + ok);
     bad[10] ^= 0x01;                                                             // damage inside the name
     CHECK(!readRecord(bad.data(), bad.size(), "gate", back));
@@ -341,7 +341,7 @@ static int bundles() {
     CHECK(isBundleStart('D') && !isBundleStart(IMAGE_MAGIC));
     CHECK(BUNDLE_HEADER_MAX == 526);
 
-    // everything a gate controller can be sent, in pieces of every size
+    // everything a detbmx-gate can be sent, in pieces of every size
     const Made all = makeBundle(GATE, {sleepItem(30), waitItem(1200, 2700), item(TAG_PARTNER, Bytes(partner, partner + 6)), netItem("002", "NewSpot", "password123", 1)});
     for (size_t piece : {1u, 2u, 7u, 43u, 44u, 45u, 100u, 1436u, 100000u}) {
         BundleReader r;
@@ -488,7 +488,7 @@ static int txPowers() {
     auto order = [&](const char *kind, int8_t kept) { txPowerOrder(kind, kept, o); std::string s; for (size_t i = 0; i < TX_COUNT; i++) s += std::to_string((int)o[i]) + (i + 1 < TX_COUNT ? " " : ""); return s; };
     CHECK(TX_LADDER[0] == 34 && TX_LADDER[1] == 20);                                       // 8.5 and 5 dBm, as in radio.h
     CHECK(order("light", 0) == "34 20 52 8 80" && order("display", 0) == "34 20 52 8 80" && order("checkpoint", 0) == "34 20 52 8 80");
-    CHECK(order("gate", 0) == "80 34 20 52 8");                                            // the gate controller keeps the chip's own power first
+    CHECK(order("gate", 0) == "80 34 20 52 8");                                            // the detbmx-gate keeps the chip's own power first
     CHECK(order("light", 20) == "20 34 52 8 80" && order("light", 80) == "80 34 20 52 8" && order("gate", 20) == "20 34 52 8 80");   // what worked last time goes first
     CHECK(order("light", 7) == "34 20 52 8 80" && order("light", -3) == "34 20 52 8 80" && order("gate", 99) == "80 34 20 52 8");   // a kept value that is on no list is ignored
     CHECK(order(nullptr, 0) == "34 20 52 8 80");

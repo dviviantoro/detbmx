@@ -1,6 +1,6 @@
 #pragma once
 
-// Every light indicator runs this same firmware. It lights up when its gate
+// Every detbmx-light runs this same firmware. It lights up when its gate
 // controller sends "go"; which controller that is, is set on the controller by
 // pairing, not here.
 
@@ -30,7 +30,7 @@
 #define START_COLOR_4          0, 255, 0     // green, the bottom ring
 
 // ---------------------------------------------------------------------------
-// Auto sleep: minutes without a word from its gate controller (not even the link check it sends every second), after
+// Auto sleep: minutes without a word from its detbmx-gate (not even the link check it sends every second), after
 // which the light switches its rings off and goes to sleep to save the battery. The website writes the choice
 // (15 / 30 / 60) into the "idle" flash area while it installs the program, and that wins over this. This is only for a
 // program put on the board another way. 0 = never.
@@ -50,9 +50,9 @@
 #define ADDRESS_LINE_MS      2000
 
 // ---------------------------------------------------------------------------
-// Battery sense: the 3S pack through the same divider as the gate controller's, on an ADC1 pin.
+// Battery sense: the 3S pack through the same divider as the detbmx-gate's, on an ADC1 pin.
 // Divider: battery + -- 100k --+-- 18k -- GND, with 100 nF across the 18k. 12.6 V gives 1.92 V.
-// The rings show this battery together with the gate controller's: see README.md, "Battery check on the light".
+// The rings show this battery together with the detbmx-gate's: see README.md, "Battery check on the light".
 // ---------------------------------------------------------------------------
 #define BAT_SENSE            1       // 0 = no divider built: the light then shows "no reading" for itself
 #define BAT_PIN              0

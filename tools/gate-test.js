@@ -1,4 +1,4 @@
-// Checks the website's gate controller simulator (docs/assets/gate-core.js):
+// Checks the website's detbmx-gate simulator (docs/assets/gate-core.js):
 //   1. it gives the same answers as the REAL firmware headers (lib/gate_protocol) for a script of calls
 //      (tools/gate-scenarios.txt, compared with tools/gate-scenarios.expected.txt and, when a C++ compiler is
 //       there, with a fresh run of tools/gate-check.cpp)
@@ -120,12 +120,12 @@ const links = (w) => w.g.map((g) => g._lightLink());
   const w = world({ settle: 0 });
   w.sim.advanceTo(100);
   ok(w.g[0].magnet === true, 'the gate is held from the start of setup()');
-  ok(w.log.some((r) => /\[BOOT\] gate controller 1a2b3c4d/.test(r[1])), 'no light test at start: the program runs within 0.1 s');
+  ok(w.log.some((r) => /\[BOOT\] detbmx-gate 1a2b3c4d/.test(r[1])), 'no light test at start: the program runs within 0.1 s');
   w.sim.advanceTo(8000);
   ok(doing(w).join() === 'noMaster,noMaster' && links(w).every((l) => l === G.LINK_CONNECTED) && w.g.every((g) => g.level === G.BAT_GOOD),
      'both gates: battery good, light answering, no master yet', [doing(w), links(w), w.g.map((g) => g.level)]);
   ok(w.l.every((l) => l.rings.every((r) => !r)), 'rings are dark when idle');
-  ok(w.log.some((r) => /light indicator connected/.test(r[1])), 'log says the light answers');
+  ok(w.log.some((r) => /detbmx-light connected/.test(r[1])), 'log says the light answers');
 }
 { // waiting until the other gate is heard; without one, alone after 5 s
   const w = world({ gate1: false, light1: false, settle: 2000 });
@@ -289,7 +289,7 @@ const links = (w) => w.g.map((g) => g._lightLink());
   ok(drops(w).length === 1 && drops(w)[0].i === 1 && w.g[0].magnet, 'the other gate runs alone, this one stays held', drops(w));
 }
 
-// --- the light indicator link
+// --- the detbmx-light link
 {
   const w = world({ seed: 9 });
   w.sim.setLightPower(0, false);
@@ -394,7 +394,7 @@ const links = (w) => w.g.map((g) => g._lightLink());
   ok(until(w.sim, () => drops(w).length === 2, 20000), 'not paired: the gates still drop');
   w.sim.advanceBy(1000);
   ok(w.l[0].goCount === 0 && w.l[1].goCount === 1, 'not paired: its light stays dark, the other light runs', [w.l[0].goCount, w.l[1].goCount]);
-  ok(w.log.some((r) => /no light indicator paired, go not sent/.test(r[1])), 'log says go was not sent');
+  ok(w.log.some((r) => /no detbmx-light paired, go not sent/.test(r[1])), 'log says go was not sent');
 }
 { // paired with the other gate's light: the wrong light runs
   const w = world({ seed: 12 });

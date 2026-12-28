@@ -1,6 +1,6 @@
 /* The Update pages (#update for the timer set, #gate-update for the gate set): updating a board that already has a program,
    with no cable. A card per kind of board:
-     - the technical settings (sleep time; the random wait of the gate controller; the range of the checkpoint). They go into
+     - the technical settings (sleep time; the random wait of the detbmx-gate; the range of the checkpoint). They go into
        every update file, unless the person unticks them. The first values are the ones of the USB pages;
      - the basic settings (a new name, a new hotspot, the partner's address), hidden at first: they change who the board is,
        and a wrong value can cut it off from the hotspot. The button that opens them first shows a warning in a pop-up, and

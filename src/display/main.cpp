@@ -232,7 +232,7 @@ int sourceSlot(const uint8_t *mac) {
       memcpy(sources[i].mac, mac, 6);
       sources[i].lastSeq = 0xFFFF;
       sources[i].lastSeen = 0;
-      Serial.printf("new checkpoint %d: %02X:%02X:%02X:%02X:%02X:%02X\n", i + 1,
+      Serial.printf("new detbmx-checkpoint %d: %02X:%02X:%02X:%02X:%02X:%02X\n", i + 1,
                     mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
       return i;
     }
@@ -307,12 +307,12 @@ void handleEvent(const Event &e) {
     startMs = at;
     timeUp = false;
     state = ST_RUNNING;
-    Serial.printf("START by checkpoint %02X:%02X  (heard %lu ms after the crossing%s)\n", e.mac[4], e.mac[5], late,
+    Serial.printf("START by detbmx-checkpoint %02X:%02X  (heard %lu ms after the crossing%s)\n", e.mac[4], e.mac[5], late,
                   restart ? ", the finished time is cleared" : "");
   } else if (state == ST_RUNNING && s != startSlot && (int32_t)(at - startMs) > MIN_RACE_MS) {
     stopMs = at;
     state = ST_STOPPED;
-    Serial.printf("FINISH by checkpoint %02X:%02X  time = %lu ms  (heard %lu ms after the crossing)\n",
+    Serial.printf("FINISH by detbmx-checkpoint %02X:%02X  time = %lu ms  (heard %lu ms after the crossing)\n",
                   e.mac[4], e.mac[5], (unsigned long)(stopMs - startMs), late);
   }
 }
@@ -494,23 +494,23 @@ void logReadiness(uint32_t now) {
     last[i] = st;
     if (st == SS_READY) idleTimer.activity(now);   // somebody switched it on or put its board in place
     switch (st) {
-      case SS_READY:   Serial.printf("checkpoint %d: ready (idle %u mm)\n", i + 1, sources[i].idleMm); break;
-      case SS_RANGE:   Serial.printf("checkpoint %d: NOT READY, board not in place: idle %u mm (wanted %u-%u mm, still for 5 s)\n",
+      case SS_READY:   Serial.printf("detbmx-checkpoint %d: ready (idle %u mm)\n", i + 1, sources[i].idleMm); break;
+      case SS_RANGE:   Serial.printf("detbmx-checkpoint %d: NOT READY, board not in place: idle %u mm (wanted %u-%u mm, still for 5 s)\n",
                                      i + 1, sources[i].idleMm, sources[i].boardMinMm, sources[i].boardMaxMm); break;
-      case SS_FAULT:   Serial.printf("checkpoint %d: NOT READY, distance sensor not available\n", i + 1); break;
-      default:         Serial.printf("checkpoint %d: NOT READY, offline\n", i + 1); break;
+      case SS_FAULT:   Serial.printf("detbmx-checkpoint %d: NOT READY, distance sensor not available\n", i + 1); break;
+      default:         Serial.printf("detbmx-checkpoint %d: NOT READY, offline\n", i + 1); break;
     }
   }
 }
 
 // This display's battery and what every checkpoint last reported, for the serial log.
 void printCheckpoints(uint32_t now) {
-  Serial.printf("display battery %u%% (%u mV)\n", ownPct, ownMv);
-  if (!sources[0].used) Serial.println("no checkpoint heard yet");
+  Serial.printf("detbmx-display battery %u%% (%u mV)\n", ownPct, ownMv);
+  if (!sources[0].used) Serial.println("no detbmx-checkpoint heard yet");
   for (int i = 0; i < 4; i++) {
     const Source &src = sources[i];
     if (!src.used) continue;
-    Serial.printf("checkpoint %d %02X:%02X:%02X:%02X:%02X:%02X: heard %lu ms ago, %s, idle %u mm (wanted %u-%u), sensor %s, battery %u%% (%u mV)\n",
+    Serial.printf("detbmx-checkpoint %d %02X:%02X:%02X:%02X:%02X:%02X: heard %lu ms ago, %s, idle %u mm (wanted %u-%u), sensor %s, battery %u%% (%u mV)\n",
                   i + 1, src.mac[0], src.mac[1], src.mac[2], src.mac[3], src.mac[4], src.mac[5],
                   (unsigned long)(now - src.lastSeen), (src.flags & FLAG_READY) ? "ready" : "not ready",
                   src.idleMm, src.boardMinMm, src.boardMaxMm,
@@ -526,7 +526,7 @@ void reportOddMessage(uint32_t now) {
   if (!told || now - lastMs >= REPORT_MS) {
     told = true;
     lastMs = now;
-    Serial.printf("%02X:%02X:%02X:%02X:%02X:%02X sends messages of %d bytes, this display expects %u: it runs an %s program. Install all three boards again.\n",
+    Serial.printf("%02X:%02X:%02X:%02X:%02X:%02X sends messages of %d bytes, this detbmx-display expects %u: it runs an %s program. Install all three boards again.\n",
                   oddMac[0], oddMac[1], oddMac[2], oddMac[3], oddMac[4], oddMac[5], oddLength,
                   (unsigned)sizeof(CheckpointPacket), oddLength < (int)sizeof(CheckpointPacket) ? "older" : "newer");
   }
@@ -602,7 +602,7 @@ void handleSerial() {
 // Nothing has happened for the chosen time: everything dark, then deep sleep. The three lines to the driver board are
 // held low, so the segments cannot light by themselves while the chip sleeps.
 [[noreturn]] void sleepNow() {
-  Serial.printf("Display auto sleep: nothing happened for %u min. Switching off to save the battery. Switch the power off and on to start again.\n",
+  Serial.printf("detbmx-display auto sleep: nothing happened for %u min. Switching off to save the battery. Switch the power off and on to start again.\n",
                 idleTimer.minutes());
   Serial.flush();
   clearFrame();
@@ -678,15 +678,15 @@ void setup() {
   } else {
     Serial.println("ESP-NOW init failed");
   }
-  Serial.print("Display MAC: ");
+  Serial.print("detbmx-display MAC: ");
   Serial.println(WiFi.macAddress());
   startButton();
   resetTimer();
 
   const uint16_t sleepMin = idleMinutesInstalled(IDLE_SLEEP_MIN_DEFAULT);
   idleTimer.begin(millis(), sleepMin);
-  if (sleepMin) Serial.printf("Display auto sleep: after %u min with no crossing and no button press, on battery power\n", sleepMin);
-  else Serial.println("Display auto sleep: off");
+  if (sleepMin) Serial.printf("detbmx-display auto sleep: after %u min with no crossing and no button press, on battery power\n", sleepMin);
+  else Serial.println("detbmx-display auto sleep: off");
 }
 
 void loop() {
@@ -705,7 +705,7 @@ void loop() {
   static uint32_t lastAddressMs = 0;
   if (now - lastAddressMs >= ADDRESS_LINE_MS) {
     lastAddressMs = now;
-    Serial.printf("DETBMX timer=%s\n", WiFi.macAddress().c_str());
+    Serial.printf("detbmx-display=%s\n", WiFi.macAddress().c_str());
   }
 
   static uint32_t lastReportMs = 0;

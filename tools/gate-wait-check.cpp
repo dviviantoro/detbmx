@@ -1,5 +1,5 @@
 // Host-side check for tools/gate-wait-test.js: reads the 4 KB image the website builds for the random wait with the REAL
-// code from lib/gate_protocol/gate_wait.h (what the gate controller's firmware uses).
+// code from lib/gate_protocol/gate_wait.h (what the detbmx-gate's firmware uses).
 // usage: gate-wait-check <image file>   prints "<shortest> <longest>" in ms as the firmware would take them, exit 0 = accepted
 //        gate-wait-check --layout       prints the offset, subtype, name, record size and the allowed range
 #include <cstdio>

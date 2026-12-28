@@ -1,5 +1,5 @@
 #pragma once
-// WAV header reader, shared by the gate controller and its audio test.
+// WAV header reader, shared by the detbmx-gate and its audio test.
 #include <FS.h>
 #include <stdint.h>
 #include <string.h>

@@ -35,7 +35,7 @@ ok(Net.DEFAULT_SSID === 'detbmx' && Net.DEFAULT_PASS === 'detbmx123' && Net.chec
 ok(Net.checkSite('') === '' && Net.checkSite('https://a.github.io/detbmx') === 'https://a.github.io/detbmx/' && Net.checkSite('https://a.github.io/detbmx/') === 'https://a.github.io/detbmx/' && Net.checkSite('ftp://x') === null && Net.checkSite('https://a b/') === null && Net.checkSite('https://') === null && Net.checkSite('javascript:alert(1)') === null, 'the website: https:// with a slash at the end');
 
 const good = { name: 'detbmx-gate-001', ssid: 'DetBMX-Hotspot', pass: 'race2026', site: 'https://example.github.io/detbmx' };
-ok(Net.check(good, 'gate') === null && Net.check(good, 'light') === 'name', 'a gate controller\'s name does not fit a light');
+ok(Net.check(good, 'gate') === null && Net.check(good, 'light') === 'name', 'a detbmx-gate\'s name does not fit a light');
 ok(Net.check(Object.assign({}, good, { ssid: '' }), 'gate') === 'ssid' && Net.check(Object.assign({}, good, { pass: 'short' }), 'gate') === 'pass' && Net.check(Object.assign({}, good, { site: 'nope' }), 'gate') === 'site', 'what is wrong is named');
 ok(Net.check(Object.assign({}, good, { pass2: 'orphanpass1' }), 'gate') === 'pass2' && Net.check(Object.assign({}, good, { ssid2: 'Old', pass2: 'oldpass12' }), 'gate') === null, 'a backup hotspot needs a name');
 ok(throws(() => Net.buildImage(Object.assign({}, good, { pass: 'x' }), 'gate')), 'no image for a wrong hotspot');
@@ -143,7 +143,7 @@ if (haveCxx) {
   }
   // a setting the board does not have is refused by the board, even though the page could build it
   ok(readBundle('display', Bundle.build({ kind: 'display', program, sha256: digest, items: [Bundle.waitItem(1200, 2700)] })).status === 1 && /does not have/.test(readBundle('display', Bundle.build({ kind: 'display', program, sha256: digest, items: [Bundle.waitItem(1200, 2700)] })).lines[0]), 'a display refuses a random wait');
-  ok(/does not have/.test(readBundle('gate', Bundle.build({ kind: 'gate', program, sha256: digest, items: [Bundle.rangeItem(30, 180, 70)] })).lines[0]) && /does not have/.test(readBundle('light', Bundle.build({ kind: 'light', program, sha256: digest, items: [Bundle.partnerItem('A4:CF:12:9B:7E:02')] })).lines[0]), 'a gate controller refuses a range, a light a partner');
+  ok(/does not have/.test(readBundle('gate', Bundle.build({ kind: 'gate', program, sha256: digest, items: [Bundle.rangeItem(30, 180, 70)] })).lines[0]) && /does not have/.test(readBundle('light', Bundle.build({ kind: 'light', program, sha256: digest, items: [Bundle.partnerItem('A4:CF:12:9B:7E:02')] })).lines[0]), 'a detbmx-gate refuses a range, a light a partner');
   // the checksum in the header is the program's: other bytes behind the header do not match it
   const swapped = Buffer.from(Bundle.build({ kind: 'light', program, sha256: digest, items: [] })); swapped[swapped.length - 1] ^= 1;
   ok(readBundle('light', swapped).lines.includes('program ' + program.length + ' sha-differs'), 'a program that changed after the header was made does not match the checksum in it');
@@ -154,7 +154,7 @@ function table(name) {
   return file(name).split('\n').filter(l => /^\w/.test(l)).map(l => l.split(',').map(c => c.trim()))
     .map(r => ({ name: r[0], type: r[1], sub: r[2], offset: parseInt(r[3], 16), size: parseInt(r[4], 16) }));
 }
-const boards = { 'partitions_checkpoint.csv': 'checkpoint', 'partitions_gate.csv': 'gate controller', 'partitions_idle.csv': 'display and light indicator' };
+const boards = { 'partitions_checkpoint.csv': 'checkpoint', 'partitions_gate.csv': 'detbmx-gate', 'partitions_idle.csv': 'display and detbmx-light' };
 for (const name of Object.keys(boards)) {
   const rows = table(name), by = n => rows.find(r => r.name === n);
   ok(by('app0') && by('app0').offset === 0x10000 && by('app0').size === 0x180000 && by('app0').sub === 'ota_0', name + ' (' + boards[name] + '): app0 at 0x10000, 1.5 MB');
@@ -169,7 +169,7 @@ for (const name of Object.keys(boards)) {
   ok(sorted.every((r, i) => i === 0 || sorted[i - 1].offset + sorted[i - 1].size <= r.offset), name + ': no two areas overlap');
   ok(rows.filter(r => r.type === 'app').every(r => r.offset + r.size <= 0x310000) && rows.filter(r => r.type === 'data' && ['peer', 'idle', 'wait', 'net'].includes(r.name)).every(r => r.offset >= 0x310000 && r.offset < 0x320000), name + ': the small areas the website writes are all after the program slots');
 }
-ok(table('partitions_gate.csv').some(r => r.name === 'wait' && r.offset === 0x312000) && table('partitions_gate.csv').some(r => r.name === 'peer' && r.offset === 0x310000), 'the gate controller keeps peer and wait next to idle and net');
+ok(table('partitions_gate.csv').some(r => r.name === 'wait' && r.offset === 0x312000) && table('partitions_gate.csv').some(r => r.name === 'peer' && r.offset === 0x310000), 'the detbmx-gate keeps peer and wait next to idle and net');
 ok(table('partitions_checkpoint.csv').some(r => r.name === 'peer' && r.offset === 0x310000), 'the checkpoint has its peer area at 0x310000');
 ok(!table('partitions_idle.csv').some(r => r.name === 'peer'), 'the display and the light keep no partner address');
 const clips = fs.readdirSync(path.join(root, 'data')).reduce((a, f) => a + fs.statSync(path.join(root, 'data', f)).size, 0);
@@ -218,7 +218,7 @@ for (const [name, at, csv] of images) {
 }
 if (stale.length) note('the installer images in docs/firmware/ (' + stale.join(', ') + ') do not have the current partition table: run tools/build-firmware.sh and tools/build-gate-firmware.sh (they need PlatformIO) and commit docs/firmware/.');
 const gateParts = JSON.parse(file('docs/firmware/gate-controller.json')).builds[0].parts;
-ok(gateParts.some(p => /littlefs\.bin$/.test(p.path) && p.offset === 0x320000) && gateParts.some(p => /firmware\.bin$/.test(p.path) && p.offset === 0x10000), 'the gate controller installer writes the program at 0x10000 and the voice clips at 0x320000');
+ok(gateParts.some(p => /littlefs\.bin$/.test(p.path) && p.offset === 0x320000) && gateParts.some(p => /firmware\.bin$/.test(p.path) && p.offset === 0x10000), 'the detbmx-gate installer writes the program at 0x10000 and the voice clips at 0x320000');
 ok(gateParts.every(p => p.offset + fs.statSync(path.join(firmware, p.path)).size <= 0x190000 || p.offset >= 0x320000), 'and nothing else reaches the second program slot or the small areas');
 
 // ---- the programs published for updates ----

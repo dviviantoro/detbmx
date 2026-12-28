@@ -1,4 +1,4 @@
-/* The words of the gate controller product, in two languages: key: [English, Bahasa Indonesia].
+/* The words of the detbmx-gate product, in two languages: key: [English, Bahasa Indonesia].
    Loaded after i18n.js; it adds to the same dictionary. Keys that belong to the gate start with g_. */
 (function () {
   'use strict';
@@ -201,7 +201,7 @@
     g_hp4: ["The second ring blinks purple", "Cincin kedua berkedip ungu"],
     g_hs4: ["This detbmx-light hears no detbmx-gate: it is off, out of range, or the address is wrong. Check the power, read the address of detbmx-light again, and reload detbmx-gate.", "detbmx-light ini tak mendengar detbmx-gate: mati, di luar jangkauan, atau alamatnya salah. Cek dayanya, baca lagi alamat detbmx-light, dan isi ulang detbmx-gate."],
     g_hp5: ["The gate drops but the start detbmx-light does not run", "Gerbang jatuh tetapi detbmx-light start tidak menyala"],
-    g_hs5: ["“go FAILED” on the serial line: detbmx-light did not answer. Check its power, the distance and its address. “no light indicator paired”: detbmx-gate has no address, load it again.", "“go FAILED” di jalur serial: detbmx-light tidak menjawab. Cek dayanya, jaraknya, dan alamatnya. “no light indicator paired”: detbmx-gate belum punya alamat, isi lagi."],
+    g_hs5: ["“go FAILED” on the serial line: detbmx-light did not answer. Check its power, the distance and its address. “no detbmx-light paired”: detbmx-gate has no address, load it again.", "“go FAILED” di jalur serial: detbmx-light tidak menjawab. Cek dayanya, jaraknya, dan alamatnya. “no detbmx-light paired”: detbmx-gate belum punya alamat, isi lagi."],
     g_hp6: ["Rings flicker, stay dark or show wrong colours", "Cincin berkedip, tetap gelap, atau warnanya salah"],
     g_hs6: ["Check 5 V and ground at the rings, the chain direction (DOUT to DIN), the 2.2 kΩ pull-up and a short data wire. Still wrong: use a 74AHCT125 buffer. Red and green swapped: change a setting.", "Cek 5 V dan ground di cincin, arah rantai (DOUT ke DIN), pull-up 2,2 kΩ, dan kabel data pendek. Masih salah: pakai buffer 74AHCT125. Merah dan hijau tertukar: ubah satu pengaturan."],
     g_hp7: ["The install button cannot find the microcontroller", "Tombol pasang tidak menemukan mikrokontroler"],

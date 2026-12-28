@@ -1,4 +1,4 @@
-// Bench test of the light indicator's four LED rings, on an ESP32-C3. Nothing else: no ESP-NOW.
+// Bench test of the detbmx-light's four LED rings, on an ESP32-C3. Nothing else: no ESP-NOW.
 //
 // 4 rings of 12 WS2818, chained DOUT -> DIN, data on GPIO4 (through the level converter, if there is one).
 // The chain STARTS AT THE TOP: the first ring of the chain is the top ring of the lamp and the last one is the
@@ -12,7 +12,7 @@
 //   2  leds     One LED at a time round every ring, to see the order of the 12 LEDs.
 //   3  colours  Every ring red, then green, then blue, to check the colour order.
 //   4  start    The start light, from the top down: red, yellow, yellow, green, 120 ms apart, held for 3 s.
-//   5  battery  A live gauge of the battery on ring 2 from the bottom, where the light indicator shows its own.
+//   5  battery  A live gauge of the battery on ring 2 from the bottom, where the detbmx-light shows its own.
 //
 // All five run in turn, again and again. Type 1 to 5 in the serial monitor (115200) to repeat only that one,
 // and a for all of them again.
@@ -22,7 +22,7 @@
 
 #include <Adafruit_NeoPixel.h>
 #include <Arduino.h>
-#include <battery_monitor.h>   // the gate controller's battery code, from lib/device_status
+#include <battery_monitor.h>   // the detbmx-gate's battery code, from lib/device_status
 #include <light_view.h>        // gaugeLeds() and the gauge colours, from lib/gate_protocol
 
 namespace {
@@ -32,7 +32,7 @@ constexpr uint8_t  PIN_BATTERY = 0;    // ADC1, the middle of the battery divide
 constexpr uint8_t  RING_COUNT = 4;
 constexpr uint8_t  LEDS_PER_RING = 12;
 constexpr uint16_t LED_COUNT = RING_COUNT * LEDS_PER_RING;
-constexpr uint8_t  BRIGHTNESS = 100;   // 0-255, the light indicator's value
+constexpr uint8_t  BRIGHTNESS = 100;   // 0-255, the detbmx-light's value
 
 // true: the first ring of the chain is the top ring. false: it is the bottom ring.
 constexpr bool CHAIN_STARTS_AT_TOP = true;
@@ -45,7 +45,7 @@ constexpr neoPixelType LED_ORDER = NEO_GRB;
 
 // ---------------------------------------------------------------- battery
 // battery + --- 100k ---+--- 18k --- GND      100 nF across the 18k, the middle point to GPIO0 (1.92 V at 12.6 V).
-// The same divider and levels as the gate controller (src/gate_controller/config.h).
+// The same divider and levels as the detbmx-gate (src/gate_controller/config.h).
 constexpr float BAT_R_TOP_K       = 100.0f;
 constexpr float BAT_R_BOTTOM_K    = 18.0f;
 constexpr float BAT_DIVIDER_RATIO = (BAT_R_TOP_K + BAT_R_BOTTOM_K) / BAT_R_BOTTOM_K;
@@ -60,7 +60,7 @@ constexpr int   BAT_FULL_MV       = 12600;    // ...and all twelve at this one
 constexpr uint32_t BATTERY_LOG_MS = 5000;
 constexpr uint32_t NO_READING_LOG_MS = 2000;
 constexpr uint32_t GAUGE_MS       = 8000;     // how long the battery pattern runs
-constexpr uint8_t  GAUGE_RING     = 1;        // counted from the bottom: ring 2, the light indicator's own battery
+constexpr uint8_t  GAUGE_RING     = 1;        // counted from the bottom: ring 2, the detbmx-light's own battery
 
 Adafruit_NeoPixel strip(LED_COUNT, PIN_LEDS, LED_ORDER + NEO_KHZ800);
 BatteryMonitor    battery;
@@ -202,10 +202,10 @@ uint32_t tintColor(gate::Tint tint) {
     }
 }
 
-// The battery as the light indicator shows its own: 1 to 12 LEDs of the ring, more for a fuller battery, green
+// The battery as the detbmx-light shows its own: 1 to 12 LEDs of the ring, more for a fuller battery, green
 // good, yellow medium, red low, blinking red nearly empty, and three purple LEDs when there is no reading.
 bool patternBattery() {
-    Serial.println("[BATTERY] live gauge on ring 2 from the bottom, like the light indicator's own battery");
+    Serial.println("[BATTERY] live gauge on ring 2 from the bottom, like the detbmx-light's own battery");
     uint32_t start = millis();
     while (millis() - start < GAUGE_MS) {
         BatteryLevel level = battery.level();
@@ -255,7 +255,7 @@ void setup() {
     battery.begin({PIN_BATTERY, BAT_DIVIDER_RATIO, BAT_CALIBRATION,
                    {BAT_GOOD_V, BAT_MEDIUM_V, BAT_LOW_V, BAT_HYSTERESIS_V, BAT_PRESENT_V}});
     delay(1500);   // give the USB serial monitor time to connect
-    Serial.printf("\n[TEST] light indicator test: %u rings of %u LEDs on GPIO%u. The chain starts at the %s.\n", RING_COUNT,
+    Serial.printf("\n[TEST] detbmx-light test: %u rings of %u LEDs on GPIO%u. The chain starts at the %s.\n", RING_COUNT,
                   LEDS_PER_RING, PIN_LEDS, CHAIN_STARTS_AT_TOP ? "top" : "bottom");
     Serial.printf("[BATTERY] divider %.0fk + %.0fk on GPIO%u, ratio %.3f\n", BAT_R_TOP_K, BAT_R_BOTTOM_K, PIN_BATTERY,
                   BAT_DIVIDER_RATIO);

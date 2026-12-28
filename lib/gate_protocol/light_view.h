@@ -1,5 +1,5 @@
 #pragma once
-// What the light indicator's four rings show when they are not running the start sequence: it is the status panel of
+// What the detbmx-light's four rings show when they are not running the start sequence: it is the status panel of
 // its gate set, always on: two small marks on top, two battery gauges below.
 // Plain C++ with no Arduino dependency, so the firmware, the host tests and the website's simulator agree.
 //
@@ -8,7 +8,7 @@
 //   ring 2           ready to start: cyan yes, dark while no master is chosen, blinking red sound fault, purple the
 //                    controller has just been switched on, blinking purple the controller is not heard
 //   ring 3           this light's own battery
-//   ring 4 (bottom)  the gate controller's battery, dark while the controller is not heard
+//   ring 4 (bottom)  the detbmx-gate's battery, dark while the controller is not heard
 //
 // A battery ring is a gauge: 1 to 12 of its LEDs for how full the battery is, in green good, yellow medium, red low,
 // blinking red nearly empty. With no reading it shows three purple LEDs.

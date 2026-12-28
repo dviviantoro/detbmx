@@ -1,6 +1,6 @@
-/* Gate controller, "Load programs", parts B and C: get the light indicator's address, then build the gate
+/* detbmx-gate, "Load programs", parts B and C: get the detbmx-light's address, then build the gate
    controller installer with that address inside. The address comes from the light itself (it prints
-   "[BOOT] light indicator, MAC …" on USB) or is typed by hand, and is remembered in this browser until the next
+   "[BOOT] detbmx-light, MAC …" on USB) or is typed by hand, and is remembered in this browser until the next
    light is loaded, so that no controller is given the light of the one before. The installer is the usual one
    plus three extra files, made on the spot: the light's address (peer.js), the auto sleep time (idle-ui.js) and the
    random wait before "go" (gate-wait-ui.js), and the controller's name and hotspot for updates (net-ui.js). There can be any number of gates: A, B, C for each. */
@@ -93,7 +93,7 @@
       manifestReady = true;
       render();
     }).catch(function (e) {
-      if (window.console) console.warn('gate controller installer not ready:', e && e.message);
+      if (window.console) console.warn('detbmx-gate installer not ready:', e && e.message);
     });
   }
 

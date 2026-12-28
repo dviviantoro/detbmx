@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs the gate controller set's hardware-free checks (message formats, master and slave, whole runs on
+# Runs the detbmx-gate set's hardware-free checks (message formats, master and slave, whole runs on
 # several controllers, battery levels, MAC addresses, how a controller learns its light) on this computer.
 # Needs a C++17 compiler.
 set -euo pipefail

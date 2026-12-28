@@ -13,7 +13,7 @@ You can turn them on the website (Hardware page, "3D cases"). The files are in t
 
 | Assumed | Value | Where |
 |---|---|---|
-| Round speaker of the gate controller | 40 mm across, up to 6 mm thick, glued in a ring under the lid | `SPEAKER_D`, `SPEAKER_T` |
+| Round speaker of the detbmx-gate | 40 mm across, up to 6 mm thick, glued in a ring under the lid | `SPEAKER_D`, `SPEAKER_T` |
 | LED ring inside the light tower | raw set: 60 mm, the round ring board of this repository. **Modular set: 37 mm, a guess** for a 12 LED ring module. Measure yours | `RING_D` |
 | Height of every part above the board | typical values for each footprint (`HEIGHTS` in `kicad_board.py`), the same as the 3D pictures. A JST plug is taken as 16 mm tall (the plug and the bend of its wire) | `kicad_board.py` |
 | Material | PETG or ASA, 0.2 mm layers, 3 walls, 20 % infill. PLA softens in a hot car | |
@@ -30,19 +30,19 @@ You can turn them on the website (Hardware page, "3D cases"). The files are in t
 
 | Device | Extra | Screws, other things to buy |
 |---|---|---|
-| Gate controller | Hole pattern (hex grille) in the lid over the speaker, placed where the parts under the lid are lowest | 4 × M3, a 40 mm speaker |
-| Light indicator | The case is the **foot of a tower**. Four identical **ring tiers** (30 mm each) and a cap stack on the lid and hold the four LED rings; three M3 threaded rods through hex nut pockets clamp the lid, the tiers and the cap. Each tier has pillars for the rods, lugs for the ring board and three cable holes. Print four tiers | 4 × M3, 3 × M3 threaded rod 127 mm, 6 × M3 nut, 4 LED rings |
+| detbmx-gate | Hole pattern (hex grille) in the lid over the speaker, placed where the parts under the lid are lowest | 4 × M3, a 40 mm speaker |
+| detbmx-light | The case is the **foot of a tower**. Four identical **ring tiers** (30 mm each) and a cap stack on the lid and hold the four LED rings; three M3 threaded rods through hex nut pockets clamp the lid, the tiers and the cap. Each tier has pillars for the rods, lugs for the ring board and three cable holes. Print four tiers | 4 × M3, 3 × M3 threaded rod 127 mm, 6 × M3 nut, 4 LED rings |
 | Timer display | A lid window above every digit (and the small ones for the dot and colon LEDs on the raw board), a printed **MODE button cap** over the switch, and on the raw board two small holes for RESET and BOOT | 4 × M3 (25 mm raw, 30 mm modular) |
-| Checkpoint | A 9 mm window in the lid for the distance sensor, and a **tripod foot**: a hex pocket for a 1/4"-20 nut in the base, with four feet that keep it level | 4 × M3, 1 × 1/4"-20 nut |
+| detbmx-checkpoint | A 9 mm window in the lid for the distance sensor, and a **tripod foot**: a hex pocket for a 1/4"-20 nut in the base, with four feet that keep it level | 4 × M3, 1 × 1/4"-20 nut |
 
 Sizes (outside, millimetres):
 
 | Device | Modular | Raw |
 |---|---|---|
-| Gate controller | 138.8 × 100.8 × 30.2 | 120.8 × 92.8 × 30.2 |
-| Light indicator (foot, without the tower) | 104.8 × 74.8 × 30.2 | 92.8 × 76.2 × 30.2 |
+| detbmx-gate | 138.8 × 100.8 × 30.2 | 120.8 × 92.8 × 30.2 |
+| detbmx-light (foot, without the tower) | 104.8 × 74.8 × 30.2 | 92.8 × 76.2 × 30.2 |
 | Timer display | 196.8 × 122.8 × 28.2 | 172.8 × 100.8 × 24.2 |
-| Checkpoint | 100.8 × 70.8 × 32.6 | 80.8 × 60.8 × 28.6 |
+| detbmx-checkpoint | 100.8 × 70.8 × 32.6 | 80.8 × 60.8 × 28.6 |
 
 The modular display needs one more thing: its ESP32 Super Mini is mounted with its USB-C port pointing into the board, 90 mm from the wall it faces, so a straight opening is not possible. The case has an opening in the nearest wall instead, for a USB-C extension cable (a panel-mount socket on a short lead) that plugs into the module. `case.json` says so in `notes`.
 

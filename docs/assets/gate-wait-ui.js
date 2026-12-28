@@ -1,5 +1,5 @@
 /* "Load programs", gate set: the two fields that say how long the random wait before "go" may be (shortest and longest,
-   in seconds). The choice is remembered in this browser and goes into each gate controller together with its program,
+   in seconds). The choice is remembered in this browser and goes into each detbmx-gate together with its program,
    as one more small file in the installer (gate-wait.js builds it; gate-install.js asks this file what to add).
    Wrong times (out of range, shortest above longest) show a message and lock the controller's install button, so
    nothing with a wrong wait can be loaded. */

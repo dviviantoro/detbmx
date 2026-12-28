@@ -168,7 +168,7 @@ async function main() {
   await scenario('gate', {}, async h => {
     await chooseFile(h, makeImage('light', 320 * 1024, '2026.12.21-abc1234'), 'light.bin');
     await h.until('/another kind of microcontroller/.test(document.getElementById("upd-res").textContent)', 'a refusal of a program for another kind');
-    ok(!h.board.state.updated && await h.ev('!document.getElementById("file").disabled && !document.getElementById("b-leave").disabled'), 'a light\'s program is refused by a gate controller, and the page is usable again');
+    ok(!h.board.state.updated && await h.ev('!document.getElementById("file").disabled && !document.getElementById("b-leave").disabled'), 'a light\'s program is refused by a detbmx-gate, and the page is usable again');
   });
   await scenario('gate', { batteryLow: true }, async h => {
     ok(/too low to update/.test(await h.text('info')), 'a low battery is shown');

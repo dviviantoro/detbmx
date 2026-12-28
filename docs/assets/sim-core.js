@@ -173,7 +173,7 @@
     this.at(this.bootEnd, function () {
       if (self._boot !== token) return;           // rebooted again before this boot finished
       self.log('display', 'ESP-NOW ready');
-      self.log('display', 'Display MAC: 7C:DF:A1:00:42:18');
+      self.log('display', 'detbmx-display MAC: 7C:DF:A1:00:42:18');
       self._resetTimer();
     });
   };
@@ -208,7 +208,7 @@
       if (!s.used) {
         s.used = true; s.mac = mac.slice(); s.label = label;
         s.lastSeq = 0xFFFF; s.lastSeen = 0;
-        this.log('display', 'new checkpoint ' + (i + 1) + ': ' + mac.map(hex2).join(':'));
+        this.log('display', 'new detbmx-checkpoint ' + (i + 1) + ': ' + mac.map(hex2).join(':'));
         return i;
       }
     }
@@ -255,11 +255,11 @@
       this.startMs = e.t;
       this.timeUp = false;
       this.state = ST_RUNNING;
-      this.log('display', 'START by checkpoint ' + tail + (restart ? '  (the finished time is cleared)' : ''));
+      this.log('display', 'START by detbmx-checkpoint ' + tail + (restart ? '  (the finished time is cleared)' : ''));
     } else if (this.state === ST_RUNNING && s !== this.startSlot && e.t - this.startMs > CFG.MIN_RACE_MS) {
       this.stopMs = e.t;
       this.state = ST_STOPPED;
-      this.log('display', 'FINISH by checkpoint ' + tail + '  time = ' + (this.stopMs - this.startMs) + ' ms');
+      this.log('display', 'FINISH by detbmx-checkpoint ' + tail + '  time = ' + (this.stopMs - this.startMs) + ' ms');
     }
   };
 

@@ -1,4 +1,4 @@
-# Flash layout of the display and the light indicator: two program slots (so they can be updated over the air, see
+# Flash layout of the display and the detbmx-light: two program slots (so they can be updated over the air, see
 # lib/board_update), a 4 KB "idle" area that holds how long the board may be quiet before it goes to sleep
 # (include/idle_sleep.h) and a 4 KB "net" area with its name, the hotspot it joins to be updated and the website to
 # update from (lib/board_update/board_net.h). The website writes both while it installs the program.

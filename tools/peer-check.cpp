@@ -2,7 +2,7 @@
 // the checkpoint's settings) with the REAL code from include/protocol.h (what the checkpoint firmware uses).
 // usage: peer-check <image file>   prints what the firmware would take from it, exit code 0 = accepted
 //        peer-check --limits       prints the defaults and limits of the settings
-//        peer-check --light <file> the same for a gate controller's image (its light's address),
+//        peer-check --light <file> the same for a detbmx-gate's image (its light's address),
 //                                  read with lib/device_status/installed_peer.h
 #include <cstdio>
 #include <cstring>

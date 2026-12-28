@@ -5,11 +5,11 @@ import design_raw, design_modular
 HW = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 
 BOARD_TEXT = {
-    'gate_controller': ('Gate controller', 2, 'ESP32-C3, RS-485 link, I2S amplifier and speaker, gate magnet driver, pedal and two volume inputs'),
-    'light_indicator': ('Light indicator controller', 2, 'ESP32-C3 driving the WS2812-type ring stack over ESP-NOW'),
+    'gate_controller': ('detbmx-gate', 2, 'ESP32-C3, RS-485 link, I2S amplifier and speaker, gate magnet driver, pedal and two volume inputs'),
+    'light_indicator': ('detbmx-light', 2, 'ESP32-C3 driving the WS2812-type ring stack over ESP-NOW'),
     'light_ring': ('LED ring (12 x WS2812B)', 8, 'Four rings per light; stacked and daisy-chained'),
-    'display_unit': ('Timer display', 1, '4-digit 7-segment display with its controller'),
-    'checkpoint': ('Timer checkpoint', 2, 'ESP32-C3 with a VL53L0X distance sensor'),
+    'display_unit': ('detbmx-display', 1, '4-digit 7-segment display with its controller'),
+    'checkpoint': ('detbmx-checkpoint', 2, 'ESP32-C3 with a VL53L0X distance sensor'),
 }
 ORDER = ['gate_controller', 'light_indicator', 'light_ring', 'display_unit', 'checkpoint']
 
@@ -76,7 +76,7 @@ Two complete PCB sets for the DetBMX kits, both drawn for KiCad 7: a schematic, 
 2. **Display digit modules** (modular): drawn as 1x10 header modules (+V, A to G, DP, +V) 30 x 50 mm, 12 V common anode, segments switched to ground by the ULN2803A. Choose digits that match, or change the footprint.
 3. **LED brightness** (raw display): 3 red 1206 LEDs and 330 ohm per segment from the 12 V pack gives about 13 mA at 10.2 V and 20 mA at 12.6 V. Check against the LED you pick. The display draws up to about 0.6 A with every segment on.
 4. **The ESP32-C3-MINI-1 antenna** must stay at the board edge with no copper or metal near it; the footprint already carries a keep-out zone.
-5. **Gate magnet current**: both gate controllers are meant for under 2 A.
+5. **Gate magnet current**: both detbmx-gate are meant for under 2 A.
 6. **Four rings per light**: the light set uses 48 LEDs on a 5 V chain (up to about 3 A at full white). The 3 A fuse and the 1.0 mm tracks are sized for that.
 
 ## What differs from the hand-wired build
@@ -111,7 +111,7 @@ Each folder in [`fabrication/`](fabrication/) holds, for one board: `<board>-jlc
 
 1. On JLCPCB: *Order now*, *Add gerber file*, choose the zip. Size and layer count are read from the files.
 2. Settings: base material FR-4, thickness 1.6 mm, outer copper 1 oz, surface finish as in the table (the 4-layer board uses JLCPCB's standard 1.6 mm four-layer stackup: confirm the name on their page), solder mask green, red, yellow, blue or purple (JLCPCB's page asks for a 0.10 mm mask web between pads for these colours and 0.13 mm for black and white; the boards were checked for 0.10 mm, so do not pick black or white without checking). JLCPCB prints a small order number on the silkscreen by default; their order page has options to move or remove it.
-3. **Quantity:** JLCPCB's usual smallest order is 5 boards of a design. The kit needs the `Qty` of the table above; the rest are spares. JLCPCB's cheapest price class is for small boards (check the size limit on their order page): the display and the gate controllers are the largest.
+3. **Quantity:** JLCPCB's usual smallest order is 5 boards of a design. The kit needs the `Qty` of the table above; the rest are spares. JLCPCB's cheapest price class is for small boards (check the size limit on their order page): the display and the detbmx-gate are the largest.
 4. **JLCPCB's own checker** may warn about the USB-C connector on the raw boards: two holes of the connector's own footprint (a locating peg and the shield slot) are 0.35 mm apart. That is the connector's own geometry, from KiCad's library; it was not confirmed with JLCPCB.
 5. **No assembly files.** These are bare-board files. A placement file and a parts list with JLCPCB's part numbers would need parts picked from their library and rotations checked, and nothing here has been checked that way. `*-parts.csv` lists what to buy. The modular boards are for hand soldering (the modules and the through-hole parts); the raw boards have fine-pitch SMD parts: hand soldering them needs hot air and a steady hand.
 6. The reference designators are printed at 1.0 mm (the factory's smallest), so in the densest parts of the raw boards some overlap each other. That is only a reading aid and does not affect the board.
@@ -120,10 +120,10 @@ Each folder in [`fabrication/`](fabrication/) holds, for one board: `<board>-jlc
 
 | Board | Pins |
 |---|---|
-| Gate controller | pedal 1, magnet 4, volume up 3, volume down 2, RS-485 RX 20 / TX 21, battery 0, I2S BCLK 5 / DIN 6 / LRC 7 |
-| Light indicator | LED data 4, battery 0 |
-| Display | 74HC595 data 4, clock 5, latch 6, button 0, battery 1 |
-| Checkpoint | I2C SDA 8 / SCL 9, battery 0 |
+| detbmx-gate | pedal 1, magnet 4, volume up 3, volume down 2, RS-485 RX 20 / TX 21, battery 0, I2S BCLK 5 / DIN 6 / LRC 7 |
+| detbmx-light | LED data 4, battery 0 |
+| detbmx-display | 74HC595 data 4, clock 5, latch 6, button 0, battery 1 |
+| detbmx-checkpoint | I2C SDA 8 / SCL 9, battery 0 |
 
 The display hardware follows `src/display/main.cpp`: hardware bit 0 to 7 of each 74HC595 lights C, D, E, G, F, DP, A, B, the chain runs DATA to digit 4, 3, 2, 1, and the third digit is the one the firmware turns upside down. In the modular variant that digit module is mounted turned 180 degrees as in the original display; on the raw board all four digits are upright and the third digit is wired as if it were rotated, so the firmware needs no change. The DP of digits 2 and 3 form the colon.
 

@@ -1,4 +1,4 @@
-/* The words of the gate controller's build and install pages, in two languages: key: [English, Bahasa Indonesia].
+/* The words of the detbmx-gate's build and install pages, in two languages: key: [English, Bahasa Indonesia].
    Loaded after i18n.js; it adds to the same dictionary. */
 (function () {
   'use strict';
@@ -208,7 +208,7 @@
     g_worked2: ["detbmx-gate: switch both on. Purple LEDs blink until detbmx-light hears detbmx-gate. Then top ring yellow, second ring cyan: ready.", "detbmx-gate: nyalakan keduanya. LED ungu berkedip sampai detbmx-light mendengar detbmx-gate. Lalu cincin atas kuning, cincin kedua cyan: siap."],
     g_worked3: ["The console shows “[AUDIO] ready”. If it says “audio unavailable, starts are DISABLED”, load detbmx-gate again.", "Konsol menampilkan “[AUDIO] ready”. Kalau tertulis “audio unavailable, starts are DISABLED”, isi detbmx-gate lagi."],
     g_installTech: ["PlatformIO: pio run -e light_indicator -t upload; pio run -e gate_controller -t uploadfs, then -t upload; pair by hand (below). The installer erases first, so detbmx-gate gets its address again each time.", "PlatformIO: pio run -e light_indicator -t upload; pio run -e gate_controller -t uploadfs, lalu -t upload; pasangkan manual (di bawah). Pemasang menghapus dulu, jadi detbmx-gate mendapat alamatnya lagi setiap kali."],
-    g_pairTech: ["In C the page writes the address of detbmx-light to flash at 0x310000; detbmx-gate copies it at the next start. The page reads it from the line [BOOT] light indicator, MAC … printed every 2 seconds.", "Di C halaman menulis alamat detbmx-light ke flash di 0x310000; detbmx-gate menyalinnya saat start berikutnya. Halaman membacanya dari baris [BOOT] light indicator, MAC … yang dicetak tiap 2 detik."],
+    g_pairTech: ["In C the page writes the address of detbmx-light to flash at 0x310000; detbmx-gate copies it at the next start. The page reads it from the line [BOOT] detbmx-light, MAC … printed every 2 seconds.", "Di C halaman menulis alamat detbmx-light ke flash di 0x310000; detbmx-gate menyalinnya saat start berikutnya. Halaman membacanya dari baris [BOOT] detbmx-light, MAC … yang dicetak tiap 2 detik."],
     g_pairCmds: ["To change detbmx-light without installing, type in the console of detbmx-gate: pair &lt;address&gt; (save), peer (show), unpair (forget). Tested only on a computer.", "Untuk mengganti detbmx-light tanpa memasang ulang, ketik di konsol detbmx-gate: pair &lt;alamat&gt; (simpan), peer (lihat), unpair (lupakan). Baru diuji di komputer."],
 
     // the consoles under the cards

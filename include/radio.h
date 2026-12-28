@@ -9,14 +9,14 @@
 // Set it after WiFi.mode(WIFI_STA), with esp_wifi_set_max_tx_power().
 #define RADIO_TX_POWER 34
 
-// The gate controller sends lower still, 20 = 5 dBm. One controller board (2026-12-13, sending to its light) got
+// The detbmx-gate sends lower still, 20 = 5 dBm. One controller board (2026-12-13, sending to its light) got
 // 100 of 100 through at 2 and 5 dBm and only 3 or 4 of 100 at 8.5 dBm (13 to 17 dBm worked on that board too).
 #define RADIO_TX_POWER_GATE 20
 
 #include <esp_now.h>
 #include <esp_wifi.h>
 
-// ---- radio sleep, only for a board that never receives a message (checkpoint, gate controller) ----
+// ---- radio sleep, only for a board that never receives a message (checkpoint, detbmx-gate) ----
 // A board that listens for messages must not use this: it would miss them.
 #define RADIO_WAKE_INTERVAL_MS 1000
 

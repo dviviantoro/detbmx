@@ -1,5 +1,5 @@
 #pragma once
-// The address the website writes into a gate controller together with its program, in the "peer" area of the flash
+// The address the website writes into a detbmx-gate together with its program, in the "peer" area of the flash
 // (partitions_gate.csv; docs/assets/peer.js builds the same bytes: buildLightImage). No hardware in here.
 //
 //   "DBMG", version 1, 6 address bytes, check byte (0xA5 XOR every byte from the version up to there)

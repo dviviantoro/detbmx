@@ -499,7 +499,7 @@ figure.paper figcaption { padding: 8px 6px 2px; font-size: 13px; line-height: 1.
 .stage .row .btn { flex: 1; }
 
 /* ============ gate: set up and start ============ */
-/* the two top rings of a light indicator, three LEDs each */
+/* the two top rings of a detbmx-light, three LEDs each */
 .rings2 { display: inline-flex; flex-direction: column; gap: 6px; flex: none; margin-bottom: 8px; }
 .trio { display: inline-flex; gap: 6px; }
 .trio i { width: 14px; height: 14px; border-radius: 50%; background: var(--c); box-shadow: 0 0 9px var(--c); }
@@ -578,7 +578,7 @@ figure.paper figcaption { padding: 8px 6px 2px; font-size: 13px; line-height: 1.
   .cmd select, .cmd .btn { flex: 1 1 auto; }
 }
 
-/* the battery gauges of the light indicators: a ring of 12 LEDs, some lit */
+/* the battery gauges of the detbmx-light: a ring of 12 LEDs, some lit */
 .blread { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 10px; }
 .blread li { display: grid; grid-template-columns: 56px 1fr; gap: 14px; align-items: center; }
 .gauge { width: 56px; height: 56px; display: block; }

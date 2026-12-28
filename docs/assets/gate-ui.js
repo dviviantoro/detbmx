@@ -94,7 +94,7 @@
     // the lights have their own supply: on from the start; each prints its address when it starts, like the real one
     sim.setLightPower(0, true);
     sim.setLightPower(1, true);
-    [0, 1].forEach(function (i) { addLog('L' + (i + 1), 0, '[BOOT] light indicator, MAC ' + Core.LIGHT_MACS[i]); });
+    [0, 1].forEach(function (i) { addLog('L' + (i + 1), 0, '[BOOT] detbmx-light, MAC ' + Core.LIGHT_MACS[i]); });
     sim.at(150, function () { sim.setGatePower(0, true); });
     sim.at(500, function () { sim.setGatePower(1, true); });
   }
@@ -237,7 +237,7 @@
     } else if (/^unpair$/i.test(line)) { g.setPairing(null); box[i].pair.value = 'none'; }
     else if (/^peer$/i.test(line)) {
       var p = g.pairTarget;
-      g.log(p === null ? '[PAIR] no light indicator yet. Type: pair AA:BB:CC:DD:EE:FF' : '[PAIR] light indicator: ' + (typeof p === 'number' ? Core.LIGHT_MACS[p] : '00:11:22:33:44:55'));
+      g.log(p === null ? '[PAIR] no detbmx-light yet. Type: pair AA:BB:CC:DD:EE:FF' : '[PAIR] detbmx-light: ' + (typeof p === 'number' ? Core.LIGHT_MACS[p] : '00:11:22:33:44:55'));
     } else g.log('[CMD] unknown command. Try: pair <MAC>, peer, unpair');
   }
   $('gsim-cmd-form').addEventListener('submit', function (e) { e.preventDefault(); runCommand(cmdIn.value); cmdIn.value = ''; });

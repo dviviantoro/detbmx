@@ -1,4 +1,4 @@
-/* The gate build page: the wiring of the light indicator and of the gate controller, drawn like the timer set's.
+/* The gate build page: the wiring of the detbmx-light and of the detbmx-gate, drawn like the timer set's.
    Every block is two boards side by side with numbered, coloured wires and a tick list under it. Parts that sit ON a wire
    (resistors, a capacitor, a diode) are not drawn: they come as extra lines in the tick list.
    The drawing and counting helpers live in app.js (App.wire); this file only says what is wired to what.
@@ -14,7 +14,7 @@
   // wires: [leftPin, rightPin, colour, 'part on the wire' (optional), 'optional note key' (optional)]
   // x: extra parts, written as dictionary keys gb_<id>_x1, x2 ...   (count = how many)
   var DEVICES = {
-    gl: [   // the light indicator (ESP32-C3)
+    gl: [   // the detbmx-light (ESP32-C3)
       { id: 'lpwr', l: ['@gb_n_supply', ['+5 V', 'GND']], r: ['ESP32-C3', ['5V', 'GND']], w: [[0, 0, 'red'], [1, 1, 'ink']], x: 0 },
       { id: 'lconv', l: ['@gb_n_c3Rails', ['GPIO4', '3V3', '5 V', 'GND']], r: ['@gb_n_conv', ['LV1', 'LV', 'HV', 'GND']],
         w: [[0, 0, 'blue'], [1, 1, 'amber'], [2, 2, 'red'], [3, 3, 'ink']], x: 1 },
@@ -22,7 +22,7 @@
         w: [[0, 0, 'green', '330 Ω'], [1, 1, 'blue'], [2, 2, 'amber'], [3, 3, 'purple']], x: 2 },
       { id: 'lbat', meter: { board: 'ESP32-C3', pin: 'GPIO0', r1: '100 kΩ', r2: '18 kΩ' }, x: 1 }
     ],
-    gc2: [  // the gate controller (ESP32-C3); "2": renumbered, so ticks saved for the old numbers are not reused
+    gc2: [  // the detbmx-gate (ESP32-C3); "2": renumbered, so ticks saved for the old numbers are not reused
       { id: 'camp', l: ['@gb_n_c3Rails', ['GPIO5', 'GPIO7', 'GPIO6', '5 V', 'GND']], r: ['@gb_n_amp', ['BCLK', 'LRC', 'DIN', 'VIN', 'GND']],
         w: [[0, 0, 'blue'], [1, 1, 'green'], [2, 2, 'purple'], [3, 3, 'red'], [4, 4, 'ink']], x: 1 },
       { id: 'cinp', l: ['ESP32-C3', ['3V3', 'GPIO1', 'GPIO3', 'GPIO2', '3V3']], r: ['@gb_n_inputs', ['@gb_n_pedA', '@gb_n_pedB', '@gb_n_volUp', '@gb_n_volDn', '@gb_n_btn33']],

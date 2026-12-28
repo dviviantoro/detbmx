@@ -1,13 +1,13 @@
-# Handoff: gate controller set
+# Handoff: detbmx-gate set
 
-State on 2026-12-13, after the end-to-end test of two gate controllers and two light indicators (branch `test/gate-set-e2e`). The timer set was not part of this work.
+State on 2026-12-13, after the end-to-end test of two detbmx-gate and two detbmx-light (branch `test/gate-set-e2e`). The timer set was not part of this work.
 
 [README.md](README.md#gate-controller) stays the reference for wiring, settings and safety. This file says what changed, how the set behaves now, and what is still open.
 
 ## In short
 
-- One controller is chosen as **master**. Only its pedal starts, and it starts both gates.
-- The **light indicator is the status panel** of its set: role, ready, and both batteries.
+- One detbmx-gate is chosen as **master**. Only its pedal starts, and it starts both gates.
+- The **detbmx-light is the status panel** of its set: role, ready, and both batteries.
 - The two production programs were run on a desk, **without gates on the magnets**.
 - Before race day: fix the lights' battery reading, and try a real gate, the radio range and the browser installer (see [Open issues](#open-issues)).
 
@@ -15,30 +15,30 @@ State on 2026-12-13, after the end-to-end test of two gate controllers and two l
 
 | Topic | Before | Now |
 |---|---|---|
-| Short press, another controller connected, no master | Started that gate alone | Does nothing |
+| Short press, another detbmx-gate connected, no master | Started that gate alone | Does nothing |
 | Light between starts | Battery check, then dark unless a battery was low | Status panel, always on |
 | Battery rings | | Gauges: 1 LED = 10.2 V, 12 LEDs = 12.6 V |
 | Start light | Filled in chain order, top to bottom | Fills in chain order, top to bottom: red, yellow, yellow, green, like a traffic light (for a while it filled bottom to top, with green on top) |
 | Magnet and start light | On the long tone (0.86 s) | With the first beep (2026-12-14) |
 | Volume | Default 7 | Default and minimum 1, no mute, every press beeps |
-| Controller radio power | 8.5 dBm | 5 dBm |
-| Controller status LEDs | The only status display | Removed from the program (2026-12-14): the light shows the same |
+| detbmx-gate radio power | 8.5 dBm | 5 dBm |
+| detbmx-gate status LEDs | The only status display | Removed from the program (2026-12-14): the light shows the same |
 
 Also:
 
-- The link check from controller to light now carries the controller's state.
-- The website's "read address" button accepts only the light's boot line, not the controller's.
-- The controller logs every pedal and volume pin change (`[INPUT]`), for fault finding.
+- The link check from detbmx-gate to light now carries the detbmx-gate's state.
+- The website's "read address" button accepts only the light's boot line, not the detbmx-gate's.
+- The detbmx-gate logs every pedal and volume pin change (`[INPUT]`), for fault finding.
 - The simulator, website texts, README, bench test and installer images follow the above.
 
-**Upgrade both halves together.** A light with an older program ignores the newer controller's link check and loses its battery reading.
+**Upgrade both halves together.** A light with an older program ignores the newer detbmx-gate's link check and loses its battery reading.
 
 ## How it works
 
 ```mermaid
 flowchart LR
-    P1[Pedal] --> C1[Controller 1]
-    P2[Pedal] --> C2[Controller 2]
+    P1[Pedal] --> C1[detbmx-gate 1]
+    P2[Pedal] --> C2[detbmx-gate 2]
     C1 <-->|"RS-485 cable: roles and run steps"| C2
     C1 -. "ESP-NOW: state, battery, go" .-> L1[Light 1]
     C2 -. "ESP-NOW: state, battery, go" .-> L2[Light 2]
@@ -49,7 +49,7 @@ flowchart LR
 ### Choosing the master
 
 1. Switch both sets on. Nobody has a role; the choice is not saved.
-2. Hold one pedal for 3 s. That controller says "I am master".
+2. Hold one pedal for 3 s. That detbmx-gate says "I am master".
 3. One second after it finishes, the other says "I am slave".
 
 To choose another master, switch the master off and on, then hold the other pedal.
@@ -81,19 +81,19 @@ A slave drops only after it has played "ready" for that run. If it misses "go" f
 
 | Situation | Pedal |
 |---|---|
-| Controller alone on the cable | Held 0.5 s: starts this gate |
-| Another controller connected, no master | Held 3 s: become master. Shorter: nothing |
+| detbmx-gate alone on the cable | Held 0.5 s: starts this gate |
+| Another detbmx-gate connected, no master | Held 3 s: become master. Shorter: nothing |
 | Master | Held 0.5 s: starts every gate |
 | Slave | Nothing |
 
-### The light indicator
+### The detbmx-light
 
 | Ring (top first) | Shows |
 |---|---|
 | 1 | Role (3 LEDs): white master, blue slave, yellow alone, green no master yet |
-| 2 | Ready (3 LEDs): cyan ready, dark no master, purple just switched on, blinking red sound fault, blinking purple controller not heard |
+| 2 | Ready (3 LEDs): cyan ready, dark no master, purple just switched on, blinking red sound fault, blinking purple detbmx-gate not heard |
 | 3 | The light's own battery (gauge) |
-| 4 | The controller's battery (gauge), dark while the controller is not heard |
+| 4 | The detbmx-gate's battery (gauge), dark while the detbmx-gate is not heard |
 
 Gauge colour: green from 11.4 V, yellow from 10.8 V, red from 10.2 V, blinking red below. Three purple LEDs mean no reading. All rings are dark from "ready" until the start light goes out.
 
@@ -130,12 +130,12 @@ node tools/radio-test.js                      # radio power is lowered
 node --test tools/web_tests/serial_helper.test.mjs   # fails to load on Node 18: use a newer one
 
 pio run -e light_indicator -t upload          # each light
-pio run -e gate_controller -t uploadfs        # voice clips, once per controller
-pio run -e gate_controller -t upload          # each controller
+pio run -e gate_controller -t uploadfs        # voice clips, once per detbmx-gate
+pio run -e gate_controller -t upload          # each detbmx-gate
 ./tools/build-gate-firmware.sh                # installer images, then commit docs/firmware/
 ```
 
-- **Pairing:** plug in the light and read its address from the `[BOOT] light indicator, MAC …` line. On its controller's serial monitor type `pair <address>`. `peer` shows it, `unpair` forgets it. Pairing survives new installs.
+- **Pairing:** plug in the light and read its address from the `[BOOT] detbmx-light, MAC …` line. On its detbmx-gate's serial monitor type `pair <address>`. `peer` shows it, `unpair` forgets it. Pairing survives new installs.
 - **Logs:** `pio device monitor -b 115200 --port <port>`. Tags: `[PEDAL]`, `[ROLE]`, `[BUS]`, `[RUN]`, `[ESP-NOW]`, `[BATTERY]`, `[INPUT]`.
 - **WSL:** serial ports are not visible inside WSL; build there and flash from Windows.
 - **Power:** do not connect USB-C while the board's 5 V pin is fed from the step-down.
@@ -143,9 +143,9 @@ pio run -e gate_controller -t upload          # each controller
 
 ## Hardware used in the test
 
-- Two sets of ESP32-C3 controller and light, both pairs paired, both on the current production behaviour.
-- RS-485 modules between the controllers; 3S battery packs; magnets with no gate on them.
-- The three status LEDs were physically removed from the controller board.
+- Two sets of ESP32-C3 detbmx-gate and light, both pairs paired, both on the current production behaviour.
+- RS-485 modules between the detbmx-gate; 3S battery packs; magnets with no gate on them.
+- The three status LEDs were physically removed from the detbmx-gate board.
 
 Seen working: pairing, choosing the master, starts on both gates together, the ignored slave pedal, the cable pulled and put back, and the light panel.
 
@@ -155,8 +155,8 @@ Seen working: pairing, choosing the master, starts on both gates together, the i
 |---|---|---|
 | Both lights read their own battery as about 5.5 V | Ring 3 shows one blinking red LED | Check that the top of the 100 kΩ resistor goes to battery + and not to 5 V |
 | RS-485 cable breaks | After about 3.5 s the slave's pedal works on its own again, against "only the master starts" | Decide: keep, or lock the slave until it is switched off |
-| Controller packs read 10.4 to 10.7 V | 2 to 3 red LEDs | Charge them |
-| One controller's pedal stopped registering once; it worked in later tests | Possible board or wiring fault | Watch it; the `[INPUT]` lines show the pin level |
+| detbmx-gate packs read 10.4 to 10.7 V | 2 to 3 red LEDs | Charge them |
+| One detbmx-gate's pedal stopped registering once; it worked in later tests | Possible board or wiring fault | Watch it; the `[INPUT]` lines show the pin level |
 | Holding both volume buttons, not exactly together | Volume moves one step before the battery check | Minor |
 
 **Never tried:** a real gate on the magnets, radio range, the browser installer on real hardware, and the latest change to `gate_controller_test` (builds, not run on a board). The bench test also releases with the first beep.

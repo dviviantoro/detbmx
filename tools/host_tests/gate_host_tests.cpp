@@ -1,4 +1,4 @@
-// Checks of the gate controller set's hardware-free logic, run on a computer: tools/run-gate-host-tests.sh
+// Checks of the detbmx-gate set's hardware-free logic, run on a computer: tools/run-gate-host-tests.sh
 // (message formats, master and slave, whole runs on several controllers, battery levels, MAC addresses)
 #include <assert.h>
 #include <stdio.h>
@@ -34,7 +34,7 @@ static void battery() {
 }
 
 // ---------------------------------------------------------------------------------
-// The light indicator's battery view
+// The detbmx-light's battery view
 // ---------------------------------------------------------------------------------
 
 static void lightMessages() {

@@ -1,8 +1,8 @@
 /* "Load programs", auto sleep: the dropdown that says how long a board may be quiet before it switches itself off
    (15 minutes, 30 minutes or 1 hour). Each set has its own dropdown, and the choice is remembered in this browser.
    The choice goes into the board together with its program, as one more small file in the installer (idle.js builds it):
-     - display and light indicator have no other file of their own, so their installers are made here;
-     - the checkpoint's (pair.js) and the gate controller's (gate-install.js) already add a file, and ask this one what to add. */
+     - display and detbmx-light have no other file of their own, so their installers are made here;
+     - the checkpoint's (pair.js) and the detbmx-gate's (gate-install.js) already add a file, and ask this one what to add. */
 (function () {
   'use strict';
   var App = window.DetBMX, Idle = App && App.Idle;

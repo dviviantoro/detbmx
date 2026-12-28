@@ -212,7 +212,7 @@ bool patternPlaces() {
 }
 
 bool patternBattery() {
-    Serial.println("[BATTERY] on the display: the voltage, then the percent");
+    Serial.println("[BATTERY] on the detbmx-display: the voltage, then the percent");
     for (uint8_t i = 0; i < 2; i++) {
         batteryMv = readBatteryMv(PIN_BATTERY, BATTERY_DIVIDER_RATIO);
         showVolts();
@@ -241,7 +241,7 @@ void setup() {
     Serial.setTxTimeoutMs(0);   // never let logging stall the patterns when no PC is reading
 #endif
     delay(1500);           // give the USB serial monitor time to connect
-    Serial.printf("\n[TEST] display test: DATA GPIO%u, CLK GPIO%u, LATCH GPIO%u, button GPIO%u, battery GPIO%u (ratio %.3f)\n",
+    Serial.printf("\n[TEST] detbmx-display test: DATA GPIO%u, CLK GPIO%u, LATCH GPIO%u, button GPIO%u, battery GPIO%u (ratio %.3f)\n",
                   PIN_DATA, PIN_CLK, PIN_LATCH, PIN_BUTTON, PIN_BATTERY, BATTERY_DIVIDER_RATIO);
     batteryMv = readBatteryMv(PIN_BATTERY, BATTERY_DIVIDER_RATIO);
     logBattery();

@@ -167,7 +167,7 @@ test("opened where the program cannot be read (a file, or no website), the downl
 test("a manifest of another kind, or without a build, a size, a checksum or the right file name, is not taken", async () => {
   const gate = manifest("gate");
   const { els } = page({ manifests: {
-    light: gate,                                                   // a gate controller's manifest where a light's belongs
+    light: gate,                                                   // a detbmx-gate's manifest where a light's belongs
     display: Object.assign({}, manifest("display"), { build: 0 }),
     checkpoint: Object.assign({}, manifest("checkpoint"), { size: 0 }),
     gate: Object.assign({}, gate, { sha256: "xyz" }),

@@ -1,5 +1,5 @@
 // Debug program for one fault: the rings work on USB power and stop when the battery supply is switched on, while
-// the serial monitor keeps working. Runs on the light indicator's ESP32-C3. No ESP-NOW.
+// the serial monitor keeps working. Runs on the detbmx-light's ESP32-C3. No ESP-NOW.
 //
 // It keeps the rings moving and prints one line a second, so the moment the battery comes on shows up next to what
 // the board saw then: a reset, the battery pin, and what is on the LED data line.
@@ -256,7 +256,7 @@ void setup() {
     strip.setBrightness(BRIGHTNESS[brightnessIndex]);
     pinMode(PIN_BOOT, INPUT_PULLUP);
     delay(1500);                // give the USB serial monitor time to connect
-    Serial.printf("\n[DEBUG] light indicator debug. Reset reason: %s. LEDs on GPIO%u, battery on GPIO%u\n", resetReason(),
+    Serial.printf("\n[DEBUG] detbmx-light debug. Reset reason: %s. LEDs on GPIO%u, battery on GPIO%u\n", resetReason(),
                   PIN_LEDS, PIN_BATTERY);
     help();
 }

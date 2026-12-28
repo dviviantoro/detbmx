@@ -36,12 +36,12 @@ enum Phase : uint8_t {
 // What this board adds: the settings an update file may carry (a function pointer that is nullptr means this board has no
 // such setting, and a file that carries it is refused) and the board itself.
 struct Hooks {
-    // The partner this board sends to (a gate controller: its light indicator; a checkpoint: its display).
+    // The partner this board sends to (a detbmx-gate: its detbmx-light; a checkpoint: its display).
     const char *partnerLabel;                                   // "detbmx-light", "detbmx-display"
     const char *partnerKind;                                    // its kind: "light", "display"
     bool (*partnerGet)(uint8_t mac[6]);                         // false = none saved
     bool (*partnerSet)(const uint8_t mac[6], bool on);          // on = false: forget it. False = not saved
-    // The gate controller's random wait before "go".
+    // The detbmx-gate's random wait before "go".
     bool (*waitGet)(uint32_t &minMs, uint32_t &maxMs);
     bool (*waitSet)(uint32_t minMs, uint32_t maxMs);            // checked here against gate_wait.h's limits
     // The checkpoint's trigger settings: board range in cm and the trigger share in percent.
@@ -55,7 +55,7 @@ struct Hooks {
     void (*tick)();                     // called many times a second while update mode runs
 };
 
-// Call it early in setup(), after the pins are in their safe state (the gate controller's magnet held) and before the
+// Call it early in setup(), after the pins are in their safe state (the detbmx-gate's magnet held) and before the
 // radio is started. Returns at once when there is nothing to do; otherwise it runs update mode and restarts the board.
 void begin(const Hooks &hooks);
 

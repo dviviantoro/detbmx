@@ -1,5 +1,5 @@
-// Bench test of the gate controller: pedal, two volume buttons, magnet MOSFET, I2S DAC, battery,
-// and the RS-485 link between controllers. No light indicator, no ESP-NOW.
+// Bench test of the detbmx-gate: pedal, two volume buttons, magnet MOSFET, I2S DAC, battery,
+// and the RS-485 link between controllers. No detbmx-light, no ESP-NOW.
 //
 //   Pedal held 0.5 s : "ready" voice, random wait, "go" tones. The magnet releases as the first
 //                      tone starts and holds again 4 s later.
@@ -341,7 +341,7 @@ void handleLine(const char *line, uint32_t now) {
     }
     gate::RoleMessage m;
     if (!gate::parseRole(line, m) || !roles.onMessage(m, now)) return;
-    Serial.printf("[ROLE] SLAVE: controller %08lx is the master\n", (unsigned long)m.from);
+    Serial.printf("[ROLE] SLAVE: detbmx-gate %08lx is the master\n", (unsigned long)m.from);
     if (following) abandonRace("another controller is the master");
     slaveClipDue = true;         // the master started speaking just now
     slaveClipAt = now + masterClipMs + SLAVE_AFTER_MS;
@@ -365,7 +365,7 @@ void updateBus(uint32_t now) {
     }
 
     if (roles.update(now)) {
-        Serial.println("[ROLE] the master is not heard any more: this controller is on its own again");
+        Serial.println("[ROLE] the master is not heard any more: this detbmx-gate is on its own again");
         slaveClipDue = false;
         if (following) abandonRace("the master is gone");
     }
@@ -393,13 +393,13 @@ void updateBus(uint32_t now) {
     bool connected = roles.connected(now);
     if (connected != wasConnected) {
         wasConnected = connected;
-        if (!connected) Serial.println("[BUS] no other controller heard");
-        else if (roles.role() == gate::BusRole::None) Serial.println("[BUS] another controller is connected: hold the pedal 3 s to be the master");
-        else Serial.println("[BUS] another controller is connected");
+        if (!connected) Serial.println("[BUS] no other detbmx-gate heard");
+        else if (roles.role() == gate::BusRole::None) Serial.println("[BUS] another detbmx-gate is connected: hold the pedal 3 s to be the master");
+        else Serial.println("[BUS] another detbmx-gate is connected");
     }
     if (!connected && (int32_t)(now - aloneLogAt) >= 0) {
         aloneLogAt = now + BUS_ALONE_LOG_MS;
-        Serial.printf("[BUS] no other controller heard, %lu bytes received so far\n", (unsigned long)rxBytes);
+        Serial.printf("[BUS] no other detbmx-gate heard, %lu bytes received so far\n", (unsigned long)rxBytes);
     }
 
     if (slaveClipDue && (int32_t)(now - slaveClipAt) >= 0 && race == Race::Idle) {
@@ -526,7 +526,7 @@ void setup() {
     Serial.setTxTimeoutMs(0);   // never let logging stall the bus or the sound when no PC is reading
 #endif
     delay(1500);    // give the USB serial monitor time to connect
-    Serial.println("\n[TEST] gate controller test: pedal GPIO1, volume down GPIO2, volume up GPIO3,");
+    Serial.println("\n[TEST] detbmx-gate test: pedal GPIO1, volume down GPIO2, volume up GPIO3,");
     Serial.println("[TEST] magnet GPIO4, DAC BCK GPIO5, DIN GPIO6, LCK GPIO7, battery GPIO0. The magnet is ON.");
 
     foot.begin();
@@ -559,7 +559,7 @@ void setup() {
     Serial1.begin(gate::RS485_BAUD, SERIAL_8N1, PIN_RS485_RX, PIN_RS485_TX);
     selfId = nodeId();
     roles = gate::RoleTracker(selfId);
-    Serial.printf("[BUS] RS-485 on RX GPIO20, TX GPIO21, this controller is %08lx\n", (unsigned long)selfId);
+    Serial.printf("[BUS] RS-485 on RX GPIO20, TX GPIO21, this detbmx-gate is %08lx\n", (unsigned long)selfId);
 
     playTone(300 + 100 * volume);    // "I am alive"
     Serial.printf("[TEST] ready, volume %d/%d. Hold the pedal to start.\n", volume, VOLUME_MAX);

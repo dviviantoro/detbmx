@@ -1,6 +1,6 @@
 // Checks of auto sleep's hardware-free part (include/idle_sleep.h), run on a computer: tools/run-idle-host-tests.sh
 // The record the website writes, and how long it has been quiet. The programs that use it are run for real in
-// tools/host_tests/timer (display and checkpoint); this is what both sets, gate controller and light included, share.
+// tools/host_tests/timer (display and checkpoint); this is what both sets, detbmx-gate and light included, share.
 #include <assert.h>
 #include <stdint.h>
 #include <stdio.h>

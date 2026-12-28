@@ -39,11 +39,11 @@ static bool waitInstalled(uint32_t &minMs, uint32_t &maxMs) {
     return true;
 }
 
-// Gate controller, ESP32-C3. Every controller runs this same firmware.
+// detbmx-gate, ESP32-C3. Every controller runs this same firmware.
 //
 //   foot switch --> ESP32-C3 --> MOSFET --> magnetic switch (the gate)
 //   volume +/-  -->    |    --> I2S DAC --> amplifier --> speaker
-//   RS-485 <---------->|    --> ESP-NOW --> its light indicator
+//   RS-485 <---------->|    --> ESP-NOW --> its detbmx-light
 //   battery (ADC) ---->+
 //
 // The battery and what this controller is doing go to the light too, with every link check, and the light shows both on
@@ -87,7 +87,7 @@ static Preferences    prefs;
 static idle::Timer    idleTimer;         // how long nothing has happened
 
 // ---------------------------------------------------------------------------
-// ESP-NOW (controller -> its light indicator)
+// ESP-NOW (controller -> its detbmx-light)
 // ---------------------------------------------------------------------------
 
 static bool    espNowReady = false;
@@ -107,7 +107,7 @@ static void onDataSent(const esp_now_send_info_t *, esp_now_send_status_t status
     }
 }
 
-// Makes the paired light indicator the one ESP-NOW peer. Called at boot and again
+// Makes the paired detbmx-light the one ESP-NOW peer. Called at boot and again
 // whenever the pairing changes.
 static void syncLightPeer() {
     if (!espNowReady) return;
@@ -127,7 +127,7 @@ static void syncLightPeer() {
         memcpy(lightPeerMac, lightPairing.mac(), 6);
         lightPeerAdded = true;
     } else {
-        Serial.println("[ESP-NOW] could not add the light indicator as peer");
+        Serial.println("[ESP-NOW] could not add detbmx-light as peer");
     }
 }
 
@@ -157,7 +157,7 @@ static void sendLightGo() {
     reportGoResult = true;
     if (!sendToLight(msg, len)) {
         reportGoResult = false;
-        Serial.println(lightPeerAdded ? "[ESP-NOW] send error" : "[ESP-NOW] no light indicator paired, go not sent");
+        Serial.println(lightPeerAdded ? "[ESP-NOW] send error" : "[ESP-NOW] no detbmx-light paired, go not sent");
     }
 }
 
@@ -165,7 +165,7 @@ static void sendLightGo() {
 static void sendLightCheck() {
     char msg[gate::MAX_MESSAGE];
     int len = gate::formatLightCheck(msg, sizeof(msg));
-    Serial.println(sendToLight(msg, len) ? "[LIGHT] battery check requested" : "[LIGHT] battery check: no light indicator paired");
+    Serial.println(sendToLight(msg, len) ? "[LIGHT] battery check requested" : "[LIGHT] battery check: no detbmx-light paired");
 }
 
 static LinkState lightLink() {
@@ -285,7 +285,7 @@ static void updateStatus(uint32_t now) {
     static LinkState lastLight = LinkState::Unknown;
     if (light != lastLight) {
         lastLight = light;
-        Serial.printf("[ESP-NOW] light indicator %s\n",
+        Serial.printf("[ESP-NOW] detbmx-light %s\n",
                       light == LinkState::Connected ? "connected" : "not answering");
     }
 
@@ -411,7 +411,7 @@ static const boardupdate::Hooks updateHooks = {
 // noise is stopped, and the pins that matter are held at their idle levels, because a floating pin of the chip could
 // switch the magnet, spam the cable or hiss in the speaker.
 [[noreturn]] static void sleepNow() {
-    Serial.printf("[SLEEP] nothing happened for %u min: the magnet is released (the gate drops) and this controller switches off. "
+    Serial.printf("[SLEEP] nothing happened for %u min: the magnet is released (the gate drops) and this detbmx-gate switches off. "
                   "Switch the power off and on to start again.\n", idleTimer.minutes());
     Serial.flush();
     digitalWrite(SWITCH_PIN, GATE_DROP_LEVEL);
@@ -453,13 +453,13 @@ void setup() {
     audioSetVolume(volume);
     audioOk = audioBegin();
 
-    lightPairing.begin("light indicator");
+    lightPairing.begin("detbmx-light");
     // With the hotspot in range, the controller stops here, paused with the magnet held, and offers its update page
     // (lib/board_update). Otherwise this returns at once. It comes before the radio starts.
     boardupdate::begin(updateHooks);
     initEspNow();   // the gate still works without the light if this fails
 
-    Serial.printf("[BOOT] gate controller %08lx, MAC %s, volume %u/%u\n", (unsigned long)selfId,
+    Serial.printf("[BOOT] detbmx-gate %08lx, MAC %s, volume %u/%u\n", (unsigned long)selfId,
                   WiFi.macAddress().c_str(), volume, VOLUME_MAX);
     if (!audioOk) {
         // A gate that drops without the "ready" voice gives the rider no warning.
@@ -481,7 +481,7 @@ void setup() {
 
     const uint16_t sleepMin = idleMinutesInstalled(IDLE_SLEEP_MIN_DEFAULT);
     idleTimer.begin(millis(), sleepMin);
-    if (sleepMin) Serial.printf("[SLEEP] after %u min with nothing happening, on battery power, the magnet is released and this controller switches off\n", sleepMin);
+    if (sleepMin) Serial.printf("[SLEEP] after %u min with nothing happening, on battery power, the magnet is released and this detbmx-gate switches off\n", sleepMin);
     else Serial.println("[SLEEP] auto sleep is off");
 }
 

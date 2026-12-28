@@ -1,5 +1,5 @@
 #pragma once
-// Master or slave: which of the gate controllers on one RS-485 bus is in charge, and how the
+// Master or slave: which of the detbmx-gate on one RS-485 bus is in charge, and how the
 // master runs a start on all of them.
 // Plain C++ with no Arduino dependency, so the firmware and the host tests share it.
 //

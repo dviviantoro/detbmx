@@ -24,7 +24,7 @@
     var h = (location.hash || '#home').slice(1);
     if (ALIAS[h]) { h = ALIAS[h]; if (history.replaceState) history.replaceState(null, '', '#' + h); }
     if (PAGES.indexOf(h) < 0 && h !== 'signals-timer' && h !== 'hardware-cases') h = 'home';
-    // one page element holds both: the gate controller's lights and the timer set's screens
+    // one page element holds both: the detbmx-gate's lights and the timer set's screens
     var page = h === 'signals-timer' ? 'signals' : h === 'hardware-cases' ? 'hardware' : h;
     if (page === 'signals' && App.showSignals) App.showSignals(h === 'signals' ? 'gate' : 'timer');
     PAGES.forEach(function (s) { $('step-' + s).hidden = s !== page; });

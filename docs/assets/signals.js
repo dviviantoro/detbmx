@@ -1,5 +1,5 @@
-/* The gate controller's lights page and the timer set's screens page (one page element): which of the two is shown,
-   the light towers, the cycling display and the sound buttons. The battery and state pictures on the rings are drawn by the same code as the light indicator program
+/* The detbmx-gate's lights page and the timer set's screens page (one page element): which of the two is shown,
+   the light towers, the cycling display and the sound buttons. The battery and state pictures on the rings are drawn by the same code as the detbmx-light program
    (lib/gate_protocol/light_view.h, ported in gate-core.js), so they show what the real rings show. */
 (function () {
   'use strict';

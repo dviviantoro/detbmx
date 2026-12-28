@@ -3,7 +3,7 @@
 #include <Preferences.h>
 
 // Remembers the MAC address of the one device this unit sends to (a gate
-// controller's light indicator). The address comes with the install (the website
+// controller's detbmx-light). The address comes with the install (the website
 // writes it next to the program, see installed_peer.h), or is typed in the serial
 // monitor. Either way it is kept through power cycles:
 //
@@ -13,7 +13,7 @@
 
 class PeerPairing {
 public:
-    // `peerName` is only used in messages, for example "light indicator".
+    // `peerName` is only used in messages, for example "detbmx-light".
     void begin(const char *peerName);
 
     bool paired() const { return paired_; }

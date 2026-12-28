@@ -9,7 +9,7 @@
 //
 //   0   "DBMU"                 4   marks an update file (a program image starts with 0xE9)
 //   4   version = 1            1
-//   5   kind of board          1   1 gate controller, 2 light indicator, 3 display, 4 checkpoint
+//   5   kind of board          1   1 detbmx-gate, 2 detbmx-light, 3 display, 4 checkpoint
 //   6   settings length S      2   0 to BUNDLE_SETTINGS_MAX, low byte first
 //   8   program length P       4   low byte first
 //   12  program SHA-256        32  the board checks the program against it while it arrives
@@ -19,13 +19,13 @@
 //
 // The items. Technical settings (the website sends them with every update unless told not to):
 //   0x01 sleep time    2   minutes: 15, 30 or 60
-//   0x02 random wait   4   shortest and longest, ms, 500 to 8000, shortest not above longest   (gate controller)
+//   0x02 random wait   4   shortest and longest, ms, 500 to 8000, shortest not above longest   (detbmx-gate)
 //   0x03 range         3   board from and to in cm (10 to 250, first smaller) and trigger share in % (10 to 95, or 0 =
 //                          automatic: the checkpoint works out its own margin)   (checkpoint)
 // Basic settings (only when the person asked for them; left alone otherwise):
 //   0x10 name, hotspot    the new number of the name (1 length byte + text, empty = keep), the hotspot name (empty = keep),
 //                         its password (empty = an open network), one byte of flags: bit 0 = keep the old hotspot as a backup
-//   0x11 partner       6   the partner's address; all zero = forget it   (gate controller: the light, checkpoint: the display)
+//   0x11 partner       6   the partner's address; all zero = forget it   (detbmx-gate: the light, checkpoint: the display)
 // Each item at most once. A board that has no such setting refuses the file.
 
 #include "board_net.h"

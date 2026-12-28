@@ -160,7 +160,7 @@ test("the checkpoint installer carries the timer's address, its settings and the
   assert.equal(minutesOf(await flashed(els["cp-install"])), 60, "another time gives a new checkpoint installer");
 });
 
-test("the gate controller installer carries the light's address and the sleep time, and follows the dropdown", async () => {
+test("the detbmx-gate installer carries the light's address and the sleep time, and follows the dropdown", async () => {
   const { els } = page({ "detbmx-idle-gate": "60" });
   els["gaddr-input"].value = "A4:CF:12:9B:7E:01";
   els["gaddr-input"].fire("input");
@@ -208,7 +208,7 @@ async function gateInstaller(els) {
   await settle();
 }
 
-test("the gate controller installer carries the 1.2 to 2.7 second wait unless something else is chosen", async () => {
+test("the detbmx-gate installer carries the 1.2 to 2.7 second wait unless something else is chosen", async () => {
   const { els } = page();
   await gateInstaller(els);
   const ctrl = await flashed(els["ctrl-install"]);

@@ -138,3 +138,11 @@ test("openSerial throws instead of spinning when the cable is pulled", async () 
   await assert.rejects(readLightMac(serial, { timeoutMs: 5000 }), /closed/);
   await serial.close();
 });
+
+test("the address line of a detbmx-light is read, and so is the wording of an older program", () => {
+  assert.equal(macFromBootLine(`[BOOT] detbmx-light, MAC ${LIGHT}`), LIGHT);
+  assert.equal(macFromBootLine("[BOOT] on its detbmx-gate's serial monitor type: pair <this MAC>"), null);
+  assert.equal(macFromBootLine("[BOOT] detbmx-gate 99ed5165, MAC 9C:96:D5:B1:B7:F8, volume 7/10"), null);
+  assert.equal(macFromBootLine(`[BOOT] light indicator, MAC ${LIGHT}`), LIGHT);
+});
+

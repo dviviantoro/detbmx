@@ -594,7 +594,7 @@ int main() {
   check(seen(CP2, 260), "set to 40%: something at 35% is");
   check(display::sensorState(1, display::sources[1].lastSeen) == display::SS_READY,
         "a board 75 cm away is ready when the settings say 50 to 90 cm");
-  check(said(CP2, "registered to timer AA:BB:CC") || said(CP2, "Registered to timer AA:BB:CC"),
+  check(said(CP2, "Registered to detbmx-display AA:BB:CC"),
         "the address in the same record is used");
 
   // ---- a checkpoint installed before there were settings keeps working ----
@@ -705,7 +705,7 @@ int main() {
   runUntil(t + 7500);
   check(display::state == display::ST_RUNNING && display::startSlot == 0, "the next rider starts a new race without any reset");
   check((int32_t)(display::startMs - finishedStart) > 6500, "the finished time is gone: the timer counts from the new crossing");
-  check(said(DISPLAY, "START by checkpoint") && said(DISPLAY, "the finished time is cleared") && !said(DISPLAY, "reset -> ready"),
+  check(said(DISPLAY, "START by detbmx-checkpoint") && said(DISPLAY, "the finished time is cleared") && !said(DISPLAY, "reset -> ready"),
         "the serial log shows a start, not a reset");
   cross(CP2, t + 9000);
   runUntil(t + 10000);
@@ -761,7 +761,7 @@ int main() {
   check(showsSoon("b0.9.9"), "the display's full battery shows b0:99, not FU");
   check(showsSoon("b1.6.3"), "checkpoint 1 shows b1:63");
   check(showsSoon("b2. .5"), "checkpoint 2 shows b2: 5, no zero in front");
-  check(said(DISPLAY, "display battery 100% (1260"), "the serial log gives the display's own battery");
+  check(said(DISPLAY, "detbmx-display battery 100% (1260"), "the serial log gives the display's own battery");
 
   dividerMv[DISPLAY] = dividerMv[CP1] = dividerMv[CP2] = 1648;   // all three low
   runUntil(world + 6000);
@@ -827,7 +827,7 @@ int main() {
 
   for (int i = 0; i < BOARDS; i++) installIdle((BoardId)i, 15);
   double on = startAll();
-  check(said(DISPLAY, "Display auto sleep: after 15 min") && said(CP1, "Checkpoint auto sleep: after 15 min"),
+  check(said(DISPLAY, "detbmx-display auto sleep: after 15 min") && said(CP1, "detbmx-checkpoint auto sleep: after 15 min"),
         "each board says on its serial port how long it waits");
   runUntil(on + 14 * MINUTE);
   check(!asleep(DISPLAY) && !asleep(CP1) && !asleep(CP2), "after 14 minutes of nothing no board has gone to sleep");
@@ -845,7 +845,7 @@ int main() {
         "no wake-up source is left: only the power switch starts a board again");
   check(boards[CP1].sensorStopped && boards[CP2].sensorStopped && boards[CP1].wifiOff && boards[DISPLAY].wifiOff,
         "the checkpoints stop their sensors and every board switches its radio off");
-  check(said(DISPLAY, "Display auto sleep: nothing happened for 15 min") && said(CP2, "Checkpoint auto sleep: nothing happened for 15 min"),
+  check(said(DISPLAY, "detbmx-display auto sleep: nothing happened for 15 min") && said(CP2, "detbmx-checkpoint auto sleep: nothing happened for 15 min"),
         "and each says why on the serial port");
   const size_t said1 = boards[DISPLAY].out.size() + boards[CP1].out.size();
   runUntil(world + 1 * MINUTE);
@@ -911,7 +911,7 @@ int main() {
   runUntil(on + 3 * MINUTE);
   check(!asleep(DISPLAY) && !asleep(CP1) && !asleep(CP2),
         "no record, 0 minutes, and a damaged record: none of the three boards ever sleeps");
-  check(said(DISPLAY, "Display auto sleep: off") && said(CP1, "Checkpoint auto sleep: off"), "and they say that it is off");
+  check(said(DISPLAY, "detbmx-display auto sleep: off") && said(CP1, "detbmx-checkpoint auto sleep: off"), "and they say that it is off");
 
   // USB power: no battery to measure, so no sleep. The moment a battery is measured, the overdue sleep happens.
   for (int i = 0; i < BOARDS; i++) installIdle((BoardId)i, 2);

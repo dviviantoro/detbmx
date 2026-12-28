@@ -1,7 +1,7 @@
-# Gate controller flash layout: two program slots, so that the controller can be updated over the air (include
+# detbmx-gate flash layout: two program slots, so that the controller can be updated over the air (include
 # board_update, lib/board_update), then four 4 KB areas that the website writes when it installs the program, and
 # the voice clips. nvs and otadata stay where they always were.
-#   peer  the address of the light indicator; see lib/device_status/installed_peer.h
+#   peer  the address of the detbmx-light; see lib/device_status/installed_peer.h
 #   idle  how long the controller may be quiet before it goes to sleep; see include/idle_sleep.h
 #   wait  the shortest and longest random wait before "go"; see lib/gate_protocol/gate_wait.h
 #   net   the controller's name, the hotspot it joins to be updated and the website to update from; see

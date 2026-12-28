@@ -1,13 +1,13 @@
 // Talks to a board over its USB serial port, from the browser (Web Serial,
 // Chrome or Edge).
-//   readLightMac()  listens to the light indicator and returns its MAC address
+//   readLightMac()  listens to the detbmx-light and returns its MAC address
 // It works on a "transport" so it can be tested without hardware:
 //   { write(text), nextLine(timeoutMs) -> string | null on timeout, close() }
 // openSerial() makes a transport from a Web Serial port.
 
 const MAC = "[0-9A-Fa-f]{2}(?:[:-][0-9A-Fa-f]{2}){5}";
-// Only the light's own line: the gate controller prints "[BOOT] gate controller ..., MAC ..." too.
-const BOOT_LINE = new RegExp(`\\[BOOT\\] light indicator[^\\n]*MAC\\s+(${MAC})`);
+// Only the light's own line: the detbmx-gate prints "[BOOT] detbmx-gate ..., MAC ..." too.
+const BOOT_LINE = new RegExp(`\\[BOOT\\] (?:detbmx-light|light indicator)[^\\n]*MAC\\s+(${MAC})`);   // an older program says "light indicator"
 
 /** "aa-bb-cc-dd-ee-ff" -> "AA:BB:CC:DD:EE:FF"; null if it is not a MAC address. */
 export function normaliseMac(text) {
@@ -15,7 +15,7 @@ export function normaliseMac(text) {
   return match ? match[1].toUpperCase().replace(/-/g, ":") : null;
 }
 
-/** The MAC address in a line the light indicator printed at boot, or null. */
+/** The MAC address in a line the detbmx-light printed at boot, or null. */
 export function macFromBootLine(line) {
   const match = BOOT_LINE.exec(line);
   return match ? normaliseMac(match[1]) : null;
@@ -24,7 +24,7 @@ export function macFromBootLine(line) {
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
- * Waits for the light indicator to print its address line, which it repeats every
+ * Waits for the detbmx-light to print its address line, which it repeats every
  * two seconds.
  * Resolves to the MAC address, or null when nothing arrived in time.
  */

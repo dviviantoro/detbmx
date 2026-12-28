@@ -67,7 +67,7 @@ inline bool validSuffix(const char *s) {
     return true;
 }
 
-// "detbmx-gate-001" for a gate controller. `kind` is "gate", "light", "display" or "checkpoint".
+// "detbmx-gate-001" for a detbmx-gate. `kind` is "gate", "light", "display" or "checkpoint".
 inline bool validName(const char *name, const char *kind) {
     if (!name || !validKind(kind)) return false;
     char prefix[24];
@@ -281,7 +281,7 @@ enum class Verdict : uint8_t {
     NotAnImage,     // does not start like a program image
     WrongChip,      // a program for another chip
     SizeMismatch,   // the bytes that arrived are not as many as were announced
-    WrongKind,      // no sign of being a program for this kind of board (a light's program sent to a gate controller)
+    WrongKind,      // no sign of being a program for this kind of board (a light's program sent to a detbmx-gate)
     BadChecksum     // not the program the website announced
 };
 
@@ -401,7 +401,7 @@ inline size_t jsonEscape(const char *in, char *out, size_t cap) {
 
 // ---- The radio's transmit power while the board joins the hotspot (board_update.cpp) ----
 // In steps of 0.25 dBm. The chip starts at about 20 dBm, and the boards of this kit do not all work there (include/radio.h:
-// on the timer boards nothing got through above 8.5 dBm; one gate controller board sent badly at 8.5 and well at 5 and from
+// on the timer boards nothing got through above 8.5 dBm; one detbmx-gate board sent badly at 8.5 and well at 5 and from
 // 13). So a join that fails is tried again at the next power on this list: 8.5, 5, 13, 2 and 20 dBm. The first two are
 // radio.h's RADIO_TX_POWER and RADIO_TX_POWER_GATE (board_update.cpp checks that they still are).
 constexpr size_t TX_COUNT = 5;
@@ -413,7 +413,7 @@ inline bool knownTxPower(int8_t power) {
 }
 
 // The powers in the order to try them: first the one that worked last time (`kept`, 0 = nothing kept; one that is not on
-// the list is ignored), else the first of the kind of board (the gate controller has only ever been tried at the chip's
+// the list is ignored), else the first of the kind of board (the detbmx-gate has only ever been tried at the chip's
 // own power, so it starts there; the others at 8.5 dBm), then the others, each once. Writes TX_COUNT values.
 inline void txPowerOrder(const char *kind, int8_t kept, int8_t out[TX_COUNT]) {
     const int8_t first = knownTxPower(kept) ? kept : (kind && !strcmp(kind, "gate")) ? 80 : TX_LADDER[0];

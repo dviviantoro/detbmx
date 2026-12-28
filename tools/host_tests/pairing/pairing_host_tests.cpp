@@ -1,4 +1,4 @@
-// How a gate controller learns which light is its own: from the install (the website writes the address next to
+// How a detbmx-gate learns which light is its own: from the install (the website writes the address next to
 // the program) or typed on its serial line. Compiles the real lib/device_status/peer_pairing.cpp.
 // Run by tools/run-gate-host-tests.sh.
 #include <Arduino.h>
@@ -68,7 +68,7 @@ static void newBoard() {
 static std::string boot() {
     PeerPairing pairing;
     Serial.out.clear();
-    pairing.begin("light indicator");
+    pairing.begin("detbmx-light");
     if (!pairing.paired()) return "";
     char text[18];
     formatMac(pairing.mac(), text);
@@ -77,7 +77,7 @@ static std::string boot() {
 
 static void type(const char *line) {
     PeerPairing pairing;
-    pairing.begin("light indicator");
+    pairing.begin("detbmx-light");
     Serial.in = std::string(line) + "\n";
     pairing.pollConsole();
 }
