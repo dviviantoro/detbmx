@@ -13,11 +13,11 @@
   var ALIAS = { 'gate-start': 'gate-place', race: 'place' };
   var PAGES = ['home', 'timer', 'gate', 'signals', 'hardware'].concat(TIMER_STEPS, GATE_STEPS);
   var TITLES = {
-    home: '', timer: 'detbmx_timer', gate: 'detbmx_gate',
-    signals: 'detbmx_gate · detbmx_lights', 'signals-timer': 'detbmx_timer · Screens', hardware: 'Hardware', 'hardware-cases': 'Hardware · Cases',
-    build: 'detbmx_timer · 1 Build', install: 'detbmx_timer · 2 Load programs', place: 'detbmx_timer · 3 Installation', update: 'detbmx_timer · Update',
-    'gate-build': 'detbmx_gate · 1 Build', 'gate-install': 'detbmx_gate · 2 Load programs',
-    'gate-place': 'detbmx_gate · 3 Installation', 'gate-update': 'detbmx_gate · Update'
+    home: '', timer: 'detbmx-display', gate: 'detbmx-gate',
+    signals: 'detbmx-gate · detbmx-light', 'signals-timer': 'detbmx-display · Screens', hardware: 'Hardware', 'hardware-cases': 'Hardware · Cases',
+    build: 'detbmx-display · 1 Build', install: 'detbmx-display · 2 Load programs', place: 'detbmx-display · 3 Installation', update: 'detbmx-display · Update',
+    'gate-build': 'detbmx-gate · 1 Build', 'gate-install': 'detbmx-gate · 2 Load programs',
+    'gate-place': 'detbmx-gate · 3 Installation', 'gate-update': 'detbmx-gate · Update'
   };
 
   function route() {

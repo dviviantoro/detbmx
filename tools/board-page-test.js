@@ -127,7 +127,7 @@ async function main() {
   await scenario('gate', {}, async h => {
     ok(await h.text('nm') === 'detbmx-gate-001', 'the page is headed with the board name');
     const info = await h.text('info');
-    ok(/detbmx_gate/.test(info) && /A4:CF:12:9B:7E:01/.test(info) && /2026\.12\.19-168ec18/.test(info) && /11\.8 V/.test(info) && /DetBMX-Hotspot/.test(info) && /172\.20\.10\.4/.test(info), 'it shows kind, address, program, battery, hotspot and IP');
+    ok(/detbmx-gate/.test(info) && /A4:CF:12:9B:7E:01/.test(info) && /2026\.12\.19-168ec18/.test(info) && /11\.8 V/.test(info) && /DetBMX-Hotspot/.test(info) && /172\.20\.10\.4/.test(info), 'it shows kind, address, program, battery, hotspot and IP');
     ok(/detbmx-gate-001\.local/.test(info), 'and the .local address');
     ok(/Choose the update file from the DetBMX website/.test(await h.text('upd-msg')) && /Choose the update file/.test(await h.text('b-file-l')), 'it asks for the update file');
     // nothing else: no settings, no name and hotspot, no website, no search for other boards
@@ -220,7 +220,7 @@ async function main() {
   });
   await scenario('checkpoint', {}, async h => {
     const info = await h.text('info');
-    ok(/detbmx_laser/.test(info) && /detbmx-checkpoint-001\.local/.test(info), 'a checkpoint shows what it is');
+    ok(/detbmx-checkpoint/.test(info) && /detbmx-checkpoint-001\.local/.test(info), 'a checkpoint shows what it is');
     ok(await h.ev('document.querySelectorAll("input:not([type=file]),select").length') === 0 && !/cm|%/.test(await h.ev('document.body.innerText')), 'and no range or partner on the page');
     const u = updateFile('checkpoint', [Bundle.sleepItem(30), Bundle.rangeItem(40, 150, 60)]);
     await chooseFile(h, u.file);

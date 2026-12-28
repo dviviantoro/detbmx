@@ -42,10 +42,10 @@
     ota_step4: ["At the track, switch on your phone's hotspot (2.4 GHz), then the microcontroller. It waits for you after 2 seconds.", "Di lintasan, nyalakan hotspot HP-mu (2,4 GHz), lalu mikrokontrolernya. Setelah 2 detik ia menunggumu."],
     ota_step5: ["On a phone or laptop on the same hotspot, press Open. Not opening? Use the address your hotspot lists.", "Di HP atau laptop di hotspot yang sama, tekan Open. Tak terbuka? Pakai alamat yang dicantumkan hotspot."],
     ota_step6: ["On its page press “Choose the update file…” and pick your file. It restarts by itself. “Finish and restart the microcontroller” leaves without updating.", "Di halamannya tekan “Pilih file update…” dan pilih file-mu. Ia restart sendiri. “Selesai dan nyalakan ulang mikrokontroler” keluar tanpa update."],
-    ota_k_gate: ["detbmx_gate", "detbmx_gate"],
-    ota_k_light: ["detbmx_lights", "detbmx_lights"],
-    ota_k_display: ["detbmx_timer", "detbmx_timer"],
-    ota_k_checkpoint: ["detbmx_laser", "detbmx_laser"],
+    ota_k_gate: ["detbmx-gate", "detbmx-gate"],
+    ota_k_light: ["detbmx-light", "detbmx-light"],
+    ota_k_display: ["detbmx-display", "detbmx-display"],
+    ota_k_checkpoint: ["detbmx-checkpoint", "detbmx-checkpoint"],
     ota_sig_gate: ["Waiting for you: one beep when it joins the hotspot; the magnet stays held.", "Menunggumu: satu bip saat masuk ke hotspot; magnet tetap menahan."],
     ota_sig_light: ["Waiting for you: one cyan ring.", "Menunggumu: satu cincin cyan."],
     ota_sig_display: ["Waiting for you: it shows UPd.", "Menunggumu: menampilkan UPd."],
@@ -74,7 +74,7 @@
     // what is wrong with what is typed
     ota_badWait: ["The wait must be 0.5 to 8 seconds, the shortest not above the longest.", "Jeda harus 0,5 sampai 8 detik, yang tersingkat tidak lebih dari yang terlama."],
     ota_badRange: ["Range: 10 to 250 cm, the first smaller than the second; trigger automatic, or 10 to 95 %.", "Jangkauan: 10 sampai 250 cm, yang pertama lebih kecil dari yang kedua; pemicu otomatis, atau 10 sampai 95 %."],
-    ota_autoOld: ["Automatic needs a detbmx_laser already on this version. Older one? Untick it and type a percentage.", "Otomatis butuh detbmx_laser yang sudah memakai versi ini. Yang lebih lama? Hilangkan centang dan ketik persentase."],
+    ota_autoOld: ["Automatic needs a detbmx-checkpoint already on this version. Older one? Untick it and type a percentage.", "Otomatis butuh detbmx-checkpoint yang sudah memakai versi ini. Yang lebih lama? Hilangkan centang dan ketik persentase."],
     ota_passNoSsid: ["A password needs a hotspot name.", "Kata sandi butuh nama hotspot."],
     ota_badPeer: ["That is not a microcontroller address (example: A4:CF:12:9B:7E:02).", "Itu bukan alamat mikrokontroler (contoh: A4:CF:12:9B:7E:02)."],
 
@@ -105,7 +105,7 @@
     ota_good3: ["If the new program fails within 6 seconds, the old one returns at the next power-on.", "Kalau program baru gagal dalam 6 detik, program lama kembali saat dinyalakan berikutnya."],
     ota_good4: ["A new hotspot password is in the file as plain text: keep the file private. Anyone on your hotspot can update a microcontroller.", "Kata sandi hotspot baru ada di file sebagai teks biasa: simpan file sendiri. Siapa pun di hotspotmu bisa meng-update mikrokontroler."],
     ota_good5: ["A new name or hotspot is used from the next start: switch the new hotspot on first.", "Nama atau hotspot baru dipakai mulai start berikutnya: nyalakan hotspot baru dulu."],
-    ota_good6: ["detbmx_gate and detbmx_timer: hold the pedal (or button) 0.7 s to leave update mode (or at power-on, to skip it). detbmx_lights and detbmx_laser have no button.", "detbmx_gate dan detbmx_timer: tahan pedal (atau tombol) 0,7 dtk untuk keluar dari mode update (atau saat dinyalakan, untuk melewatinya). detbmx_lights dan detbmx_laser tak punya tombol."]
+    ota_good6: ["detbmx-gate and detbmx-display: hold the pedal (or button) 0.7 s to leave update mode (or at power-on, to skip it). detbmx-light and detbmx-checkpoint have no button.", "detbmx-gate dan detbmx-display: tahan pedal (atau tombol) 0,7 dtk untuk keluar dari mode update (atau saat dinyalakan, untuk melewatinya). detbmx-light dan detbmx-checkpoint tak punya tombol."]
   };
 
   for (var k in N) App.T[k] = N[k];

@@ -231,9 +231,9 @@ svg.led .seg.on { fill: var(--led); stroke: rgba(255,74,28,.4); stroke-width: 6;
 .side .say { margin: 16px 0 4px; font-size: 17px; line-height: 1.45; min-height: 5.8em; color: var(--ink); }
 .side .now { margin: 0 0 12px; font-size: 13.5px; color: var(--mute); min-height: 1.4em; }
 .cpstat { list-style: none; margin: 0 0 18px; padding: 0; display: grid; gap: 8px; }
-.cpstat li { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 10px; padding: 9px 12px; background: var(--inset); border: 1px solid var(--line); border-radius: 10px; }
-.cpstat b { font: 800 14px/1 var(--f-head); }
-.cpstat .dm { font: 700 13.5px/1 var(--f-num); font-variant-numeric: tabular-nums; color: var(--mute); min-width: 3.6em; text-align: right; letter-spacing: .04em; }
+.cpstat li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 9px 12px; background: var(--inset); border: 1px solid var(--line); border-radius: 10px; }
+.cpstat b { font: 800 14px/1 var(--f-head); flex: 1 1 auto; white-space: nowrap; }   /* a name with a hyphen must not break over lines */
+.cpstat .dm { font: 700 13.5px/1 var(--f-num); font-variant-numeric: tabular-nums; color: var(--mute); min-width: 3.6em; text-align: right; margin-left: auto; letter-spacing: .04em; }
 .pill { display: inline-block; padding: 4px 11px; border-radius: 999px; background: var(--panel2); color: var(--mute); font: 800 11px/1.3 var(--f-head); letter-spacing: .08em; text-transform: uppercase; }
 .pill.ready { background: rgba(15,157,95,.1); color: var(--ok-ink); box-shadow: inset 0 0 0 1px rgba(15,157,95,.35); }
 .pill.warn { background: rgba(255,106,60,.1); color: var(--bad-ink); box-shadow: inset 0 0 0 1px rgba(255,106,60,.4); }
