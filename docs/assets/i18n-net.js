@@ -10,12 +10,12 @@
 
   var N = {
     // ---- Load programs (USB): the hotspot and the name, for later updates ----
-    net_help: ["Hotspot: for updating over Wi-Fi later. Default: detbmx / detbmx123. An empty name means no Wi-Fi.", "Hotspot: untuk update lewat Wi-Fi nanti. Bawaan: detbmx / detbmx123. Nama kosong berarti tanpa Wi-Fi."],
+    net_help: ["For updates over Wi-Fi later. Default: detbmx / detbmx123. No name = no Wi-Fi.", "Untuk update lewat Wi-Fi nanti. Bawaan: detbmx / detbmx123. Tanpa nama = tanpa Wi-Fi."],
     net_ssid: ["Hotspot name", "Nama hotspot"],
     net_pass: ["Hotspot password", "Kata sandi hotspot"],
     net_showPass: ["Show the password", "Tampilkan kata sandi"],
     net_hidePass: ["Hide the password", "Sembunyikan kata sandi"],
-    net_passNote: ["The password is stored unprotected and the default is public: use your own if others are near. 2.4 GHz only (iPhone: Maximise Compatibility). This page forgets it when the tab closes.", "Kata sandi disimpan tanpa perlindungan dan yang bawaan itu publik: pakai milikmu kalau ada orang lain di dekat. Hanya 2,4 GHz (iPhone: Maximise Compatibility). Halaman ini melupakannya saat tab ditutup."],
+    net_passNote: ["The default password is public: use your own. 2.4 GHz only (iPhone: Maximise Compatibility).", "Kata sandi bawaan itu publik: pakai milikmu. Hanya 2,4 GHz (iPhone: Maximise Compatibility)."],
     net_badSsid: ["The hotspot name must be 1 to 32 characters.", "Nama hotspot harus 1 sampai 32 karakter."],
     net_badPass: ["The hotspot password must be 8 to 63 characters (or empty, for an open hotspot).", "Kata sandi hotspot harus 8 sampai 63 karakter (atau kosong, untuk hotspot terbuka)."],
     net_badName: ["Fix the microcontroller name below first.", "Perbaiki dulu nama mikrokontroler di bawah."],
@@ -26,25 +26,25 @@
     net_nameOff: ["Type a hotspot name above to give this microcontroller a name for later updates.", "Ketik nama hotspot di atas untuk memberi mikrokontroler ini nama untuk update nanti."],
 
     // ---- the pointer on Load programs ----
-    ota_usbOnly: ["For a new microcontroller with no program. One that has a program updates over Wi-Fi.", "Untuk mikrokontroler baru yang belum berisi program. Yang sudah berisi di-update lewat Wi-Fi."],
-    ota_goUpdate: ["Update a microcontroller over Wi-Fi →", "Update mikrokontroler lewat Wi-Fi →"],
+    ota_usbOnly: ["New microcontroller? Use USB. Already loaded? Update over Wi-Fi.", "Mikrokontroler baru? Pakai USB. Sudah terisi? Update lewat Wi-Fi."],
+    ota_goUpdate: ["Update over Wi-Fi →", "Update lewat Wi-Fi →"],
 
     // ---- the Update pages ----
     navUpdate: ["Update", "Update"],
-    ota_title: ["Update a microcontroller, no cable", "Update mikrokontroler, tanpa kabel"],
-    ota_intro: ["For a microcontroller that already has a program. Choose settings here, download an update file, then send it from its own page.", "Untuk mikrokontroler yang sudah berisi program. Pilih pengaturan di sini, unduh file update, lalu kirim dari halamannya sendiri."],
-    ota_newBoard: ["A new microcontroller, or one from before Wi-Fi updates, needs USB first.", "Mikrokontroler baru, atau yang dibuat sebelum ada update Wi-Fi, harus lewat USB dulu."],
-    ota_goUsb: ["← Load over USB (first time)", "← Isi lewat USB (pertama kali)"],
+    ota_title: ["Update over Wi-Fi", "Update lewat Wi-Fi"],
+    ota_intro: ["No cable. Choose settings, download a file, send it.", "Tanpa kabel. Pilih pengaturan, unduh file, kirim."],
+    ota_newBoard: ["New microcontroller? Use USB first.", "Mikrokontroler baru? Pakai USB dulu."],
+    ota_goUsb: ["← Load by USB", "← Isi lewat USB"],
     ota_back: ["Back to the start", "Kembali ke awal"],
-    ota_step1: ["In each card, check the sleep time and the wait (gate) or range (detbmx_laser). They go into the file with the program.", "Di tiap kartu, cek waktu tidur dan tunggu (gerbang) atau jangkauan (detbmx_laser). Semuanya masuk ke file bersama programnya."],
-    ota_step2: ["Only if needed, open the basic settings: name, hotspot, partner address. An empty field keeps what it has.", "Hanya kalau perlu, buka pengaturan dasar: nama, hotspot, alamat pasangan. Isian kosong berarti tetap memakai yang lama."],
-    ota_step3: ["Press “Download the update file”. Do it at home: at the track you need no internet.", "Tekan “Unduh file update”. Lakukan di rumah: di lintasan tidak perlu internet."],
-    ota_step4: ["At the track, switch on your phone's hotspot (2.4 GHz), then the microcontroller. After about 2 seconds it waits for you.", "Di lintasan, nyalakan hotspot HP-mu (2,4 GHz), lalu mikrokontrolernya. Setelah sekitar 2 detik ia menunggumu."],
-    ota_step5: ["On a laptop or phone on the same hotspot, press Open. It uses the number you gave it (001 at first). Not opening? Use the address your hotspot lists.", "Di laptop atau HP di hotspot yang sama, tekan Open. Ia memakai nomor yang kamu beri (mula-mula 001). Tak terbuka? Pakai alamat yang dicantumkan hotspot."],
-    ota_step6: ["On its page press “Choose the update file…” and pick your file. It saves the file and restarts. “Finish and restart the microcontroller” leaves without updating.", "Di halamannya tekan “Pilih file update…” dan pilih file-mu. Ia menyimpannya lalu restart. “Selesai dan nyalakan ulang mikrokontroler” keluar tanpa update."],
+    ota_step1: ["Check the settings in each card. They go into the file.", "Cek pengaturan di tiap kartu. Semuanya masuk ke file."],
+    ota_step2: ["Only if needed: open the basic settings (name, hotspot, partner). Empty = keep.", "Hanya jika perlu: buka pengaturan dasar (nama, hotspot, pasangan). Kosong = tetap."],
+    ota_step3: ["Press “Download the update file”. Do this at home.", "Tekan “Unduh file update”. Lakukan ini di rumah."],
+    ota_step4: ["At the track, switch on your phone's hotspot (2.4 GHz), then the microcontroller. It waits for you after 2 seconds.", "Di lintasan, nyalakan hotspot HP-mu (2,4 GHz), lalu mikrokontrolernya. Setelah 2 detik ia menunggumu."],
+    ota_step5: ["On a phone or laptop on the same hotspot, press Open. Not opening? Use the address your hotspot lists.", "Di HP atau laptop di hotspot yang sama, tekan Open. Tak terbuka? Pakai alamat yang dicantumkan hotspot."],
+    ota_step6: ["On its page press “Choose the update file…” and pick your file. It restarts by itself. “Finish and restart the microcontroller” leaves without updating.", "Di halamannya tekan “Pilih file update…” dan pilih file-mu. Ia restart sendiri. “Selesai dan nyalakan ulang mikrokontroler” keluar tanpa update."],
     ota_k_gate: ["detbmx_gate", "detbmx_gate"],
     ota_k_light: ["detbmx_lights", "detbmx_lights"],
-    ota_k_display: ["Display", "Display"],
+    ota_k_display: ["detbmx_timer", "detbmx_timer"],
     ota_k_checkpoint: ["detbmx_laser", "detbmx_laser"],
     ota_sig_gate: ["Waiting for you: one beep when it joins the hotspot; the magnet stays held.", "Menunggumu: satu bip saat masuk ke hotspot; magnet tetap menahan."],
     ota_sig_light: ["Waiting for you: one cyan ring.", "Menunggumu: satu cincin cyan."],
@@ -55,12 +55,12 @@
 
     // technical settings: in every update file
     ota_techTitle: ["Technical settings", "Pengaturan teknis"],
-    ota_techOn: ["Put these in the file; the microcontroller applies them with the program", "Masukkan ke file; mikrokontroler menerapkannya bersama program"],
+    ota_techOn: ["Send these with the program", "Kirim ini bersama program"],
 
     // basic settings: hidden until the person has read the warning; an empty field changes nothing
     ota_basicTitle: ["Basic settings (dangerous)", "Pengaturan dasar (berbahaya)"],
     ota_alertTitle: ["Careful: these change who the microcontroller is.", "Hati-hati: ini mengubah siapa mikrokontroler itu."],
-    ota_alertBody: ["A new number changes the address. A new hotspot with a typo never joins, and only USB fixes it. A new partner address changes who it talks to.", "Nomor baru mengubah alamatnya. Hotspot baru yang salah ketik tak pernah masuk dan hanya USB yang memperbaikinya. Alamat pasangan baru mengubah dengan siapa ia berbicara."],
+    ota_alertBody: ["New number = new address. A typo in a new hotspot = only USB can fix it. New partner = it talks to someone else.", "Nomor baru = alamat baru. Salah ketik di hotspot baru = hanya USB yang bisa memperbaiki. Pasangan baru = ia berbicara dengan yang lain."],
     ota_willChange: ["This file will change: {list}.", "File ini akan mengubah: {list}."],
     ota_basicOpen: ["Change the basic settings…", "Ubah pengaturan dasar…"],
     ota_openConfirm: ["Careful: the basic settings change who the microcontroller is.\n\n- A new number changes its address.\n- A new hotspot with a typo never joins; only USB can fix it.\n- A new partner address changes who it talks to.\n\nOpen the basic settings?", "Hati-hati: pengaturan dasar mengubah siapa mikrokontroler itu.\n\n- Nomor baru mengubah alamatnya.\n- Hotspot baru yang salah ketik tak pernah masuk; hanya USB yang bisa memperbaikinya.\n- Alamat pasangan baru mengubah dengan siapa ia berbicara.\n\nBuka pengaturan dasar?"],
@@ -74,7 +74,7 @@
     // what is wrong with what is typed
     ota_badWait: ["The wait must be 0.5 to 8 seconds, the shortest not above the longest.", "Jeda harus 0,5 sampai 8 detik, yang tersingkat tidak lebih dari yang terlama."],
     ota_badRange: ["Range: 10 to 250 cm, the first smaller than the second; trigger automatic, or 10 to 95 %.", "Jangkauan: 10 sampai 250 cm, yang pertama lebih kecil dari yang kedua; pemicu otomatis, atau 10 sampai 95 %."],
-    ota_autoOld: ["Automatic needs a detbmx_laser that already runs this version. For an older one, untick Automatic and type a percentage.", "Otomatis butuh detbmx_laser yang sudah memakai versi ini. Untuk yang lebih lama, hilangkan centang Otomatis dan ketik persentase."],
+    ota_autoOld: ["Automatic needs a detbmx_laser already on this version. Older one? Untick it and type a percentage.", "Otomatis butuh detbmx_laser yang sudah memakai versi ini. Yang lebih lama? Hilangkan centang dan ketik persentase."],
     ota_passNoSsid: ["A password needs a hotspot name.", "Kata sandi butuh nama hotspot."],
     ota_badPeer: ["That is not a microcontroller address (example: A4:CF:12:9B:7E:02).", "Itu bukan alamat mikrokontroler (contoh: A4:CF:12:9B:7E:02)."],
 
@@ -101,12 +101,11 @@
     ota_address: ["Opens http://{name}.local (on the hotspot, with the microcontroller in update mode)", "Membuka http://{name}.local (di hotspot, dengan mikrokontroler dalam mode update)"],
 
     ota_goodTitle: ["Good to know", "Perlu diketahui"],
-    ota_good1: ["Technical settings go with every file (untick to send only the program). Basic settings go only when filled in.", "Pengaturan teknis ikut di setiap file (hilangkan centang untuk mengirim program saja). Pengaturan dasar hanya ikut kalau diisi."],
-    ota_good2: ["The microcontroller checks the whole file first. A wrong or damaged file is refused and nothing is written.", "Mikrokontroler memeriksa seluruh file lebih dulu. File yang salah atau rusak ditolak dan tidak ada yang ditulis."],
-    ota_good3: ["A new program that stops working within 6 seconds is replaced by the old one at the next power-on.", "Program baru yang berhenti bekerja dalam 6 detik diganti program lama saat dinyalakan berikutnya."],
-    ota_good4: ["The file holds a new hotspot password in plain text: keep it private and delete it after use. Anyone on your hotspot can update a microcontroller. The page is plain http.", "File berisi kata sandi hotspot baru sebagai teks biasa: simpan sendiri dan hapus setelah dipakai. Siapa pun di hotspotmu bisa meng-update mikrokontroler. Halamannya memakai http biasa."],
-    ota_good5: ["A new name or hotspot is used from the next start: switch the new hotspot on before the microcontroller.", "Nama atau hotspot baru dipakai mulai start berikutnya: nyalakan hotspot baru sebelum mikrokontrolernya."],
-    ota_good6: ["detbmx_gate and detbmx_timer: hold the pedal (or button) 0.7 seconds to leave update mode, or at power-on to skip it. detbmx_lights and detbmx_laser have no button.", "detbmx_gate dan detbmx_timer: tahan pedal (atau tombol) 0,7 detik untuk keluar dari mode update, atau saat dinyalakan untuk melewatinya. detbmx_lights dan detbmx_laser tak punya tombol."]
+    ota_good2: ["A wrong or damaged file is refused. Nothing is written.", "File yang salah atau rusak ditolak. Tidak ada yang ditulis."],
+    ota_good3: ["If the new program fails within 6 seconds, the old one returns at the next power-on.", "Kalau program baru gagal dalam 6 detik, program lama kembali saat dinyalakan berikutnya."],
+    ota_good4: ["A new hotspot password is in the file as plain text: keep the file private. Anyone on your hotspot can update a microcontroller.", "Kata sandi hotspot baru ada di file sebagai teks biasa: simpan file sendiri. Siapa pun di hotspotmu bisa meng-update mikrokontroler."],
+    ota_good5: ["A new name or hotspot is used from the next start: switch the new hotspot on first.", "Nama atau hotspot baru dipakai mulai start berikutnya: nyalakan hotspot baru dulu."],
+    ota_good6: ["detbmx_gate and detbmx_timer: hold the pedal (or button) 0.7 s to leave update mode (or at power-on, to skip it). detbmx_lights and detbmx_laser have no button.", "detbmx_gate dan detbmx_timer: tahan pedal (atau tombol) 0,7 dtk untuk keluar dari mode update (atau saat dinyalakan, untuk melewatinya). detbmx_lights dan detbmx_laser tak punya tombol."]
   };
 
   for (var k in N) App.T[k] = N[k];
