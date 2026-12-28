@@ -167,7 +167,7 @@ async function main() {
   // ---- refusals of a plain program ----
   await scenario('gate', {}, async h => {
     await chooseFile(h, makeImage('light', 320 * 1024, '2026.12.21-abc1234'), 'light.bin');
-    await h.until('/another kind of board/.test(document.getElementById("upd-res").textContent)', 'a refusal of a program for another kind');
+    await h.until('/another kind of microcontroller/.test(document.getElementById("upd-res").textContent)', 'a refusal of a program for another kind');
     ok(!h.board.state.updated && await h.ev('!document.getElementById("file").disabled && !document.getElementById("b-leave").disabled'), 'a light\'s program is refused by a gate controller, and the page is usable again');
   });
   await scenario('gate', { batteryLow: true }, async h => {
@@ -231,7 +231,7 @@ async function main() {
     await h.shot('checkpoint-updated');
   });
   for (const [what, make, why] of [
-    ['an update file for another kind of board', () => updateFile('light', [Bundle.sleepItem(60)]).file, /another kind of board/],
+    ['an update file for another kind of board', () => updateFile('light', [Bundle.sleepItem(60)]).file, /another kind of microcontroller/],
     ['a program that does not match the checksum in its header', () => updateFile('gate', [Bundle.sleepItem(60)], { sha: '0'.repeat(64) }).file, /does not match its checksum/],
     ['a damaged header', () => { const f = updateFile('gate', [Bundle.sleepItem(60)]).file; f[7] ^= 1; return f; }, /damaged|not as big/],
     ['an update file that is cut short', () => { const f = updateFile('gate', [Bundle.sleepItem(60)]).file; return f.subarray(0, f.length - 100); }, /not as big/],

@@ -111,8 +111,8 @@ function createBoard(kind, opts) {
     const CODE = { gate: 1, light: 2, display: 3, checkpoint: 4 }[kind];
     if (body.length < 46) return { error: 'this is not an update file (too small)' };
     if (body.toString('latin1', 0, 4) !== 'DBMU') return { error: 'the update file is damaged' };
-    if (body[4] !== 1) return { error: 'this update file is newer than this program understands: update this board by USB or with a plain program file' };
-    if (body[5] !== CODE) return { error: body[5] >= 1 && body[5] <= 4 ? 'this is an update file for another kind of board' : 'the update file is damaged' };
+    if (body[4] !== 1) return { error: 'this update file is newer than this program understands: update this microcontroller by USB or with a plain program file' };
+    if (body[5] !== CODE) return { error: body[5] >= 1 && body[5] <= 4 ? 'this is an update file for another kind of microcontroller' : 'the update file is damaged' };
     const sLen = body.readUInt16LE(6), pLen = body.readUInt32LE(8);
     if (sLen > 480) return { error: 'the update file is damaged' };
     if (body.length !== 46 + sLen + pLen) return { error: 'the update file is not as big as it says' };
@@ -129,7 +129,7 @@ function createBoard(kind, opts) {
       at += 2 + len;
       if (![1, 2, 3, 0x10, 0x11].includes(tag)) return { error: 'the update file has a setting this program does not know' };
       if (items[tag]) return { error: 'the update file is damaged' };
-      const wrong = { error: 'the update file has a setting that is not allowed' }, notHere = { error: 'the update file has a setting this board does not have' };
+      const wrong = { error: 'the update file has a setting that is not allowed' }, notHere = { error: 'the update file has a setting this microcontroller does not have' };
       if (tag === 1) {
         if (len !== 2 || ![15, 30, 60].includes(d.readUInt16LE(0))) return wrong;
         items[1] = { minutes: d.readUInt16LE(0) };
@@ -148,7 +148,7 @@ function createBoard(kind, opts) {
         if (len !== 6) return wrong;
         const zero = d.every(v => v === 0);
         if (!zero && (d[0] & 1)) return wrong;
-        if (!zero && Buffer.compare(d, Buffer.from(own)) === 0) return { error: "the partner address in the file is this board's own address" };
+        if (!zero && Buffer.compare(d, Buffer.from(own)) === 0) return { error: "the partner address in the file is this microcontroller's own address" };
         items[0x11] = { mac: zero ? '' : Array.from(d).map(v => (v < 16 ? '0' : '') + v.toString(16).toUpperCase()).join(':') };
       } else {
         let q = 0;
@@ -177,9 +177,9 @@ function createBoard(kind, opts) {
     if (state.batteryLow) return 'the battery is too low to update safely';
     if (body.length < MIN_IMAGE) return 'this is not a program (empty or too small)';
     if (body.length > SLOT) return 'this program does not fit';
-    if (body[0] !== 0xE9) return 'this file is not a program for this kind of board';
+    if (body[0] !== 0xE9) return 'this file is not a program for this kind of microcontroller';
     if (body.readUInt16LE(12) !== 5) return 'this program is for another chip';
-    if (!body.includes('DETBMX-FW:' + kind + ':')) return 'this is a program for another kind of board';
+    if (!body.includes('DETBMX-FW:' + kind + ':')) return 'this is a program for another kind of microcontroller';
     if (shaHeader && crypto.createHash('sha256').update(body).digest('hex') !== shaHeader.toLowerCase()) return 'the program does not match its checksum';
     return null;
   }

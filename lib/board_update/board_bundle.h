@@ -87,11 +87,11 @@ inline const char *bundleVerdictText(BundleVerdict v) {
         case BundleVerdict::Ok:              return "ok";
         case BundleVerdict::NeedMore:        return "the update file is not complete";
         case BundleVerdict::TooShort:        return "this is not an update file (too small)";
-        case BundleVerdict::BadVersion:      return "this update file is newer than this program understands: update this board by USB or with a plain program file";
-        case BundleVerdict::WrongBoard:      return "this is an update file for another kind of board";
+        case BundleVerdict::BadVersion:      return "this update file is newer than this program understands: update this microcontroller by USB or with a plain program file";
+        case BundleVerdict::WrongBoard:      return "this is an update file for another kind of microcontroller";
         case BundleVerdict::BadHeader:       return "the update file is damaged";
         case BundleVerdict::UnknownSetting:  return "the update file has a setting this program does not know";
-        case BundleVerdict::NotForThisBoard: return "the update file has a setting this board does not have";
+        case BundleVerdict::NotForThisBoard: return "the update file has a setting this microcontroller does not have";
         case BundleVerdict::BadSetting:      return "the update file has a setting that is not allowed";
         case BundleVerdict::SizeMismatch:    return "the update file is not as big as it says";
     }

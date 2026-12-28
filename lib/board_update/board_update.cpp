@@ -336,7 +336,7 @@ static void onProgramPiece() {
         const String shaText = srv->header("X-Sha256");
         plainHaveSha = shaText.length() > 0 && boardnet::parseSha256(shaText.c_str(), plainSha);
         if (shaText.length() > 0 && !plainHaveSha) return failUpload("the checksum of the program is not valid");
-        if (!targetSlot) return failUpload("this board has no second program slot (install it once by USB)");
+        if (!targetSlot) return failUpload("this microcontroller has no second program slot (install it once by USB)");
         if (H.batteryLow && H.batteryLow()) return failUpload("the battery is too low to update safely");
     } else if (raw.status == RAW_WRITE) {
         if (uploadError[0]) return;        // the rest of a refused file is read and dropped
@@ -363,7 +363,7 @@ static void onProgramPiece() {
                 uint8_t own[6];
                 esp_read_mac(own, ESP_MAC_WIFI_STA);
                 if (fileSettings.partner && fileSettings.partnerOn && memcmp(fileSettings.partnerMac, own, 6) == 0)
-                    return failUpload("the partner address in the file is this board's own address");
+                    return failUpload("the partner address in the file is this microcontroller's own address");
                 if (!startProgram(bundle.programSize(), bundle.programSha())) return;
             }
         }

@@ -290,10 +290,10 @@ inline const char *verdictText(Verdict v) {
         case Verdict::Ok:           return "ok";
         case Verdict::Empty:        return "this is not a program (empty or too small)";
         case Verdict::TooBig:       return "this program does not fit";
-        case Verdict::NotAnImage:   return "this file is not a program for this kind of board";
+        case Verdict::NotAnImage:   return "this file is not a program for this kind of microcontroller";
         case Verdict::WrongChip:    return "this program is for another chip";
         case Verdict::SizeMismatch: return "the program did not arrive completely";
-        case Verdict::WrongKind:    return "this is a program for another kind of board";
+        case Verdict::WrongKind:    return "this is a program for another kind of microcontroller";
         case Verdict::BadChecksum:  return "the program does not match its checksum";
     }
     return "?";
