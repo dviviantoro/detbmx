@@ -1,6 +1,6 @@
 {
   "name": "detbmx_laser",
-  "version": "2026.12.28-56f5aae",
+  "version": "2026.12.28-1ecaa5b",
   "builds": [
     { "chipFamily": "ESP32-C3", "parts": [ { "path": "checkpoint.bin", "offset": 0 } ] }
   ]
